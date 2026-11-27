@@ -52,4 +52,43 @@ describe('AutoRefresh', () => {
     expect(screen.queryByText('Offline')).toBeNull()
     expect(refresh).toHaveBeenCalledTimes(1)
   })
+
+  it('does not refresh on schedule or visibility while offline', () => {
+    render(<AutoRefresh timezone="UTC" />)
+    setOnline(false)
+    act(() => {
+      window.dispatchEvent(new Event('offline'))
+    })
+    act(() => {
+      vi.advanceTimersByTime(5 * 60_000)
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    expect(refresh).not.toHaveBeenCalled()
+  })
+
+  it('shows Offline on mount when the browser is already offline', () => {
+    setOnline(false)
+    render(<AutoRefresh timezone="UTC" />)
+    expect(screen.getByText('Offline')).toBeTruthy()
+  })
+
+  it('recovers within 30 seconds even without an online event', () => {
+    setOnline(false)
+    render(<AutoRefresh timezone="UTC" />)
+    setOnline(true)
+    act(() => {
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(refresh).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Offline')).toBeNull()
+  })
+
+  it('clears all timers on unmount', () => {
+    const { unmount } = render(<AutoRefresh timezone="UTC" />)
+    unmount()
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000)
+    })
+    expect(refresh).not.toHaveBeenCalled()
+  })
 })

@@ -13,7 +13,10 @@ export function AutoRefresh({ timezone }: { timezone: string }) {
   const [offline, setOffline] = useState(false)
 
   useEffect(() => {
-    const refresh = () => router.refresh()
+    // Scheduled refreshes are skipped while offline; the retry below restores them.
+    const refresh = () => {
+      if (navigator.onLine) router.refresh()
+    }
     const interval = window.setInterval(refresh, REFRESH_MS)
 
     let midnight = window.setTimeout(function atMidnight() {
@@ -24,30 +27,38 @@ export function AutoRefresh({ timezone }: { timezone: string }) {
     const onVisible = () => {
       if (document.visibilityState === 'visible') refresh()
     }
+
     let retry: number | undefined
-    const onOffline = () => {
+    const recover = () => {
+      // Clear the retry before refreshing so the online event and a retry tick cannot both refresh.
+      window.clearInterval(retry)
+      retry = undefined
+      setOffline(false)
+      router.refresh()
+    }
+    const goOffline = () => {
       setOffline(true)
       window.clearInterval(retry)
+      // Safety net for a missed online event: poll navigator.onLine every 30 s.
       retry = window.setInterval(() => {
-        if (navigator.onLine) refresh()
+        if (navigator.onLine) recover()
       }, OFFLINE_RETRY_MS)
     }
-    const onOnline = () => {
-      setOffline(false)
-      window.clearInterval(retry)
-      refresh()
-    }
+    // "Online but server unreachable" is handled by src/app/jarvis/error.tsx's own 30 s auto-retry.
+
+    // The page may load or be restored while already offline; the events would not fire then.
+    if (!navigator.onLine) goOffline()
 
     document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('offline', onOffline)
-    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', goOffline)
+    window.addEventListener('online', recover)
     return () => {
       window.clearInterval(interval)
       window.clearTimeout(midnight)
       window.clearInterval(retry)
       document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('offline', onOffline)
-      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', goOffline)
+      window.removeEventListener('online', recover)
     }
   }, [router, timezone])
 
