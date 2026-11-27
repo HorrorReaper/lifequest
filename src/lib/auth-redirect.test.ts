@@ -33,6 +33,22 @@ describe('safeNextPath', () => {
   })
 })
 
+describe('safeNextPath hardening', () => {
+  it.each([
+    ['tab', '/\t/evil.com'],
+    ['newline', '/\n/evil.com'],
+    ['carriage return', '/\r/evil.com'],
+    ['space', '/ /evil.com'],
+    ['later backslash', '/foo\\bar'],
+  ])('rejects a %s that the URL parser would strip or normalize', (_name, value) => {
+    expect(safeNextPath(value)).toBeNull()
+  })
+
+  it('still accepts a JARVIS path', () => {
+    expect(safeNextPath('/jarvis/focus')).toBe('/jarvis/focus')
+  })
+})
+
 describe('loginNextFor', () => {
   it('returns JARVIS paths so the kiosk lands back on its screen', () => {
     expect(loginNextFor('/jarvis')).toBe('/jarvis')

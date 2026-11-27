@@ -48,7 +48,7 @@ The middleware:
 
 Public short-circuits are `/`, `/login`, `/auth/callback`, `/api/waitlist`, `/api/landing-events`, `/api/push/reminders` and `/api/push/evening-review`. The API routes are listed because `/api/:path*` is in the proxy matcher; without the entry a request without a session would be redirected to `/login`. The two push routes are called by the scheduler and guard themselves with `CRON_SECRET`.
 
-A signed-out request to `/jarvis` or below is redirected to `/login?next=<path>` (`loginNextFor` in `src/lib/auth-redirect.ts`). `/login` passes the path through `safeNextPath` to `LoginForm`, which returns there after a password sign-in and forwards it to `/auth/callback` for Google sign-in.
+A signed-out request to `/jarvis` or below is redirected to `/login?next=<path>` (`loginNextFor` in `src/lib/auth-redirect.ts`). `/login` passes the path through `safeNextPath` to `LoginForm`, which returns there after a password sign-in and forwards it to `/auth/callback` for Google sign-in. `safeNextPath` rejects control characters, whitespace and backslashes anywhere in the value and requires the path to resolve to the same origin, because URL parsers strip tabs and newlines and would otherwise turn `/<TAB>/evil.com` into a cross-origin target.
 
 Server pages and route handlers still call `auth.getUser()` themselves. Middleware is routing/session support, not the only authorization control.
 
