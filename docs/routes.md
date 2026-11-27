@@ -48,6 +48,18 @@
 | `/analytics` | Journal stats, mood/activity charts, and a Skills tab with per-category XP levels |
 | `/learnings` | Redirects to `/journal/insights` |
 
+## JARVIS kiosk pages
+
+Own layout (`src/app/jarvis/layout.tsx`) without `AppShell`, top bar or bottom navigation, sized for a 1024×600 panel. All require a signed-in user with completed onboarding; a signed-out request goes to `/login?next=<path>`. Details in [JARVIS command center](features/jarvis.md).
+
+| Route | Access | Purpose |
+| --- | --- | --- |
+| `/jarvis` | User | Home: clock, daily progress, next three tasks, focus tile |
+| `/jarvis/focus` | User | Focus timer: 1–240 minutes, up to three linked tasks, no pause |
+| `/jarvis/tasks` | User | Tasks due today or overdue, and all open tasks (at most 50), with check-off and undo |
+| `/jarvis/automations` | User | "Demnächst" placeholder |
+| `/jarvis/assistant` | User | "Demnächst" placeholder |
+
 ## Journal pages
 
 | Route | Purpose |

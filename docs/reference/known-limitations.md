@@ -178,3 +178,14 @@ Metrics (`metrics`, `metric_values`; behaviour in `docs/features/journal.md`) ac
 - The legacy tables and function are still in the database. `metric_targets`, `metric_legacy_fields` and `public.backfill_metric_values()` are no longer read by the application (`metric_legacy_fields` and the function only matter for the post-deploy re-run in `docs/operations/deployment.md`) and are to be dropped in a later migration. `config.track_as_metric` stays in `template_fields.config` unread, which keeps a rollback possible.
 - Tracked fields on system templates are not migrated. The data migration converts only fields of user-owned templates (`journal_templates.user_id is not null`). The deployment pre-flight count in `docs/operations/deployment.md` must return 0 before the migration is applied; otherwise such fields would be skipped silently and the rollout is blocked.
 - `metrics.template_id` ownership is enforced only by the UI. RLS on `metrics` checks `user_id`, not that the linked template belongs to the same user (a system template is legitimately linked by everyone), so a hand-written request could link a metric to another user's template id. The settings dialog only offers the user's own templates and the system templates. Such a link changes nothing for the template's owner: the metric is only asked for in entries of a template the owner of the metric can open.
+
+## JARVIS
+
+Compromises of the kiosk dashboard ([JARVIS command center](../features/jarvis.md)).
+
+- No focus pause. A block can only run, be finished early or be cancelled; a cancelled block earns no XP.
+- The Tasks screen lists at most 50 open tasks (`OPEN_TASK_LIMIT` in `src/lib/jarvis/data.ts`), earliest due first. The tab counts, and the focus task picker, show only those; a task beyond the 50th is invisible there until others are done.
+- "Completed today" differs from the LifeQuest dashboard. JARVIS counts it from midnight in the profile timezone; the dashboard counts from UTC midnight. Around local midnight the two can disagree by the UTC offset.
+- The Offline badge relies on `navigator.onLine`. A network that is connected but has no internet may not trigger it. If the server cannot be reached, the failed refresh ends in `src/app/jarvis/error.tsx`, which retries every 30 seconds.
+- Home shows tasks due today or overdue only, when any exist; it does not top the three slots up from other open tasks. With one task due, the list has one row even though more are open.
+- The Automationen and Assistent screens are placeholders.
