@@ -15,3 +15,11 @@ export function safeNextPath(value: string | null | undefined): string | null {
 
   return value
 }
+
+/**
+ * Where to send a signed-out visitor after login, for routes that must not
+ * fall back to the dashboard. Only the JARVIS kiosk needs this today.
+ */
+export function loginNextFor(pathname: string): string | null {
+  return pathname === '/jarvis' || pathname.startsWith('/jarvis/') ? pathname : null
+}

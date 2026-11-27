@@ -34,6 +34,7 @@ The callback exchanges the code, ensures a profile exists, and routes the user t
 - `/quests`
 - `/learn`, `/learnings`
 - `/analytics`
+- `/jarvis`
 - `/api`
 
 A route left out of this matcher does not get its Supabase session refreshed (an expired access token sends the user to `/login` even though the refresh token is still valid) and the onboarding gate does not apply to it. Any new top-level authenticated route must be added here.
@@ -46,6 +47,8 @@ The middleware:
 4. Redirects incomplete profiles to `/onboarding`.
 
 Public short-circuits are `/`, `/login`, `/auth/callback`, `/api/waitlist`, `/api/landing-events`, `/api/push/reminders` and `/api/push/evening-review`. The API routes are listed because `/api/:path*` is in the proxy matcher; without the entry a request without a session would be redirected to `/login`. The two push routes are called by the scheduler and guard themselves with `CRON_SECRET`.
+
+A signed-out request to `/jarvis` or below is redirected to `/login?next=<path>` (`loginNextFor` in `src/lib/auth-redirect.ts`). `/login` passes the path through `safeNextPath` to `LoginForm`, which returns there after a password sign-in and forwards it to `/auth/callback` for Google sign-in.
 
 Server pages and route handlers still call `auth.getUser()` themselves. Middleware is routing/session support, not the only authorization control.
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeNextPath } from './auth-redirect'
+import { loginNextFor, safeNextPath } from './auth-redirect'
 
 describe('safeNextPath', () => {
   it('accepts a same-origin absolute path', () => {
@@ -30,5 +30,16 @@ describe('safeNextPath', () => {
     expect(safeNextPath(null)).toBeNull()
     expect(safeNextPath(undefined)).toBeNull()
     expect(safeNextPath('')).toBeNull()
+  })
+})
+
+describe('loginNextFor', () => {
+  it('returns JARVIS paths so the kiosk lands back on its screen', () => {
+    expect(loginNextFor('/jarvis')).toBe('/jarvis')
+    expect(loginNextFor('/jarvis/focus')).toBe('/jarvis/focus')
+  })
+  it('leaves every other route on the default flow', () => {
+    expect(loginNextFor('/dashboard')).toBeNull()
+    expect(loginNextFor('/jarvisx')).toBeNull()
   })
 })
