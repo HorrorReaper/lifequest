@@ -1,10 +1,12 @@
 import Image from 'next/image'
 import { Toaster } from '@/components/ui/sonner'
 import type { JarvisBackground } from '@/lib/jarvis/backgrounds'
+import { AutoRefresh } from './AutoRefresh'
 import { NavRail } from './NavRail'
 
 export function JarvisShell({
   background,
+  timezone,
   children,
 }: {
   background: JarvisBackground | null
@@ -24,6 +26,7 @@ export function JarvisShell({
           <main className="relative h-full flex-1 overflow-hidden">{children}</main>
         </div>
         <Toaster position="top-center" />
+        <AutoRefresh timezone={timezone} />
       </div>
     </div>
   )
