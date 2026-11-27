@@ -1,9 +1,10 @@
 'use client'
 
 import { useState } from 'react'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Dialog, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
 import type { JarvisTask } from '@/lib/jarvis/data'
+import { JarvisDialogContent } from './JarvisDialogContent'
 
 const MAX = 3
 
@@ -32,12 +33,7 @@ export function FocusTaskPicker({
       >
         {selected.length === 0 ? 'Aufgaben verknüpfen' : `${selected.length} Aufgabe${selected.length > 1 ? 'n' : ''} verknüpft`}
       </DialogTrigger>
-      {/* The dialog portals to <body>, outside the themed shell, so it carries the theme itself. */}
-      <DialogContent
-        data-jarvis-theme="cyan"
-        showCloseButton={false}
-        className="border border-[var(--jv-edge)] bg-[var(--jv-bg)] text-[var(--jv-text)] ring-0 sm:max-w-lg"
-      >
+      <JarvisDialogContent>
         <DialogHeader>
           <DialogTitle className="text-xl text-[var(--jv-text)]">Bis zu drei Aufgaben für diesen Block</DialogTitle>
         </DialogHeader>
@@ -67,7 +63,7 @@ export function FocusTaskPicker({
             Fertig
           </button>
         </DialogFooter>
-      </DialogContent>
+      </JarvisDialogContent>
     </Dialog>
   )
 }

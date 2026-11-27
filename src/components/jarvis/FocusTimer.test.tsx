@@ -83,6 +83,33 @@ describe('FocusTimer', () => {
     expect(await screen.findByText('1:30:00')).toBeTruthy()
   })
 
+  it('drops a linked task that is no longer open instead of keeping or sending it', async () => {
+    const { rerender } = render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    const u = user()
+    await u.click(screen.getByRole('button', { name: 'Aufgaben verknüpfen' }))
+    await u.click(await screen.findByRole('button', { name: 'Bericht' }))
+    await u.click(screen.getByRole('button', { name: 'Fertig' }))
+    expect(screen.getByRole('button', { name: '1 Aufgabe verknüpft' })).toBeTruthy()
+
+    rerender(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={[]} />)
+    expect(screen.getByRole('button', { name: 'Aufgaben verknüpfen' })).toBeTruthy()
+    await u.click(screen.getByRole('button', { name: 'Fokus starten' }))
+    await waitFor(() => expect(mocks.startFocusSession).toHaveBeenCalledWith(expect.anything(), 90, undefined))
+    expect(mocks.startCommittedFocusSession).not.toHaveBeenCalled()
+  })
+
+  it('shows the cancel dialog without a backdrop blur', async () => {
+    render(<FocusTimer userId="user-1" initialSession={session()} serverNow={NOW} openTasks={tasks} />)
+    await user().click(screen.getByRole('button', { name: 'Abbrechen' }))
+    const overlay = await waitFor(() => {
+      const el = document.querySelector('[data-slot="dialog-overlay"]')
+      if (!el) throw new Error('no overlay')
+      return el
+    })
+    expect(overlay.className).toContain('backdrop-blur-none')
+    expect(overlay.className).not.toContain('backdrop-blur-xs')
+  })
+
   it('reports a failed start instead of swallowing it', async () => {
     mocks.startFocusSession.mockRejectedValue(new Error('boom'))
     render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)

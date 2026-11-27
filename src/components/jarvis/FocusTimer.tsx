@@ -1,14 +1,15 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
-import { ProgressRing } from '@/components/ui/progress-ring'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { FOCUS_DEFAULT, FOCUS_PRESETS, clampFocusMinutes, formatCountdown } from '@/lib/jarvis/time'
+import { Dialog, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { FOCUS_DEFAULT, FOCUS_PRESETS, clampFocusMinutes } from '@/lib/jarvis/time'
 import type { JarvisTask } from '@/lib/jarvis/data'
 import type { FocusSessionRow } from '@/lib/supabase/database.types'
 import { cn } from '@/lib/utils'
+import { FocusCountdown } from './FocusCountdown'
 import { FocusTaskPicker } from './FocusTaskPicker'
+import { JarvisDialogContent } from './JarvisDialogContent'
 import { useFocusSession } from './useFocusSession'
 
 const bigButton = 'h-[72px] rounded-2xl px-8 text-lg font-medium transition-transform active:scale-[0.98] disabled:opacity-50'
@@ -26,19 +27,19 @@ export function FocusTimer({
   serverNow: number
   openTasks: JarvisTask[]
 }) {
-  const { session, remaining, busy, start, finish } = useFocusSession({ userId, initialSession, serverNow })
   const [minutes, setMinutes] = useState(FOCUS_DEFAULT)
-  const [taskIds, setTaskIds] = useState<string[]>([])
+  const [pickedIds, setTaskIds] = useState<string[]>([])
+  const clearPicked = useCallback(() => setTaskIds([]), [])
+  const { session, busy, start, finish } = useFocusSession({ userId, initialSession, serverNow, onFinished: clearPicked })
+  // Tasks completed elsewhere drop out of openTasks on refresh; never keep or send them.
+  const taskIds = useMemo(() => pickedIds.filter((id) => openTasks.some((t) => t.id === id)), [pickedIds, openTasks])
   const [confirmCancel, setConfirmCancel] = useState(false)
 
   if (session) {
-    const total = session.planned_minutes * 60
     const linked = openTasks.filter((t) => session.committed_task_ids.includes(t.id) || t.id === session.task_id)
     return (
       <div className="flex h-full items-center justify-center gap-12">
-        <ProgressRing value={total ? (total - remaining) / total : 0} size={340} strokeWidth={10} className="text-[var(--jv-accent)]">
-          <span className="jv-display text-6xl font-semibold text-[var(--jv-text)]">{formatCountdown(remaining)}</span>
-        </ProgressRing>
+        <FocusCountdown session={session} serverNow={serverNow} />
         <div className="flex w-80 flex-col gap-4">
           <p className="text-sm uppercase tracking-[0.2em] text-[var(--jv-muted)]">Fokus · {session.planned_minutes} Min</p>
           {linked.map((t) => (
@@ -52,12 +53,7 @@ export function FocusTimer({
           </button>
         </div>
         <Dialog open={confirmCancel} onOpenChange={setConfirmCancel}>
-          {/* The dialog portals to <body>, outside the themed shell, so it carries the theme itself. */}
-          <DialogContent
-            data-jarvis-theme="cyan"
-            showCloseButton={false}
-            className="border border-[var(--jv-edge)] bg-[var(--jv-bg)] text-[var(--jv-text)] ring-0 sm:max-w-lg"
-          >
+          <JarvisDialogContent>
             <DialogHeader>
               <DialogTitle className="text-xl leading-snug text-[var(--jv-text)]">
                 Fokus wirklich abbrechen? Abgebrochene Blöcke bringen keine XP.
@@ -78,7 +74,7 @@ export function FocusTimer({
                 Ja, abbrechen
               </button>
             </DialogFooter>
-          </DialogContent>
+          </JarvisDialogContent>
         </Dialog>
       </div>
     )

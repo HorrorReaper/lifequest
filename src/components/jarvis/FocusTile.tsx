@@ -1,20 +1,14 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
 import { Timer } from 'lucide-react'
-import { formatCountdown, remainingSeconds } from '@/lib/jarvis/time'
+import { formatCountdown } from '@/lib/jarvis/time'
 import type { FocusSessionRow } from '@/lib/supabase/database.types'
+import { useCountdown } from './useCountdown'
 
 /** Home tile: start a 90-minute block, or show the running one. */
 export function FocusTile({ session, serverNow }: { session: FocusSessionRow | null; serverNow: number }) {
-  const [offsetMs] = useState(() => serverNow - Date.now())
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!session) return
-    const timer = window.setInterval(() => setNow(Date.now()), 1000)
-    return () => window.clearInterval(timer)
-  }, [session])
+  const remaining = useCountdown(session, serverNow)
 
   return (
     <Link
@@ -25,7 +19,7 @@ export function FocusTile({ session, serverNow }: { session: FocusSessionRow | n
       {session ? (
         <span>
           <span className="block text-sm text-[var(--jv-muted)]">Fokus läuft</span>
-          <span className="jv-display text-3xl font-semibold">{formatCountdown(remainingSeconds(session, now, offsetMs))}</span>
+          <span className="jv-display text-3xl font-semibold">{formatCountdown(remaining)}</span>
         </span>
       ) : (
         <span className="text-xl font-medium">90-Min-Fokus starten</span>
