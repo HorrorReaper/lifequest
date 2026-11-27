@@ -9,14 +9,14 @@ export interface JarvisBackground {
 }
 
 export const JARVIS_BACKGROUNDS: JarvisBackground[] = [
-  { src: '/jarvis/backgrounds/01.jpg', alt: 'Hintergrund 1', credit: 'siehe THIRD_PARTY_NOTICES.md' },
-  { src: '/jarvis/backgrounds/02.jpg', alt: 'Hintergrund 2', credit: 'siehe THIRD_PARTY_NOTICES.md' },
-  { src: '/jarvis/backgrounds/03.jpg', alt: 'Hintergrund 3', credit: 'siehe THIRD_PARTY_NOTICES.md' },
-  { src: '/jarvis/backgrounds/04.jpg', alt: 'Hintergrund 4', credit: 'siehe THIRD_PARTY_NOTICES.md' },
-  { src: '/jarvis/backgrounds/05.jpg', alt: 'Hintergrund 5', credit: 'siehe THIRD_PARTY_NOTICES.md' },
-  { src: '/jarvis/backgrounds/06.jpg', alt: 'Hintergrund 6', credit: 'siehe THIRD_PARTY_NOTICES.md' },
-  { src: '/jarvis/backgrounds/07.jpg', alt: 'Hintergrund 7', credit: 'siehe THIRD_PARTY_NOTICES.md' },
-  { src: '/jarvis/backgrounds/08.jpg', alt: 'Hintergrund 8', credit: 'siehe THIRD_PARTY_NOTICES.md' },
+  { src: '/jarvis/backgrounds/01.jpg', alt: 'Vollmond über der Skyline einer Stadt bei Nacht', credit: 'Thula Na / Unsplash' },
+  { src: '/jarvis/backgrounds/02.jpg', alt: 'Beleuchtete Wolkenkratzer bei Nacht', credit: 'Matthias Cooper / Unsplash' },
+  { src: '/jarvis/backgrounds/03.jpg', alt: 'Futuristische Stadt bei Nacht mit Neonlichtern', credit: 'Nat / Unsplash' },
+  { src: '/jarvis/backgrounds/04.jpg', alt: 'Schneebedeckter Berg unter Sternenhimmel', credit: 'Benjamin Voros / Unsplash' },
+  { src: '/jarvis/backgrounds/05.jpg', alt: 'Silhouette eines Berggipfels bei Nacht', credit: 'Phil Botha / Unsplash' },
+  { src: '/jarvis/backgrounds/06.jpg', alt: 'Nordlichter über einem schneebedeckten Berg', credit: 'Lightscape / Unsplash' },
+  { src: '/jarvis/backgrounds/07.jpg', alt: 'Grünes Polarlicht über einem ruhigen See', credit: 'Niklas Jonasson / Unsplash' },
+  { src: '/jarvis/backgrounds/08.jpg', alt: 'Gebirgszüge unter violettem Abendhimmel', credit: 'Štefan Štefančík / Unsplash' },
 ]
 
 /** The same image all day; the next image tomorrow. */

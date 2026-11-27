@@ -49,3 +49,16 @@ See the pinned upstream
 and
 [`NOTICE.md`](https://github.com/hasaneyldrm/exercises-dataset/blob/7455efae41b330c265e7cd4b78dfa848e7ce5ebd/NOTICE.md)
 for the complete terms.
+
+## JARVIS background photos (Unsplash License)
+
+The JARVIS background photos are used under the Unsplash License (https://unsplash.com/license).
+
+- 01.jpg — Thula Na — https://unsplash.com/photos/ddJ9PNYjric
+- 02.jpg — Matthias Cooper — https://unsplash.com/photos/tfEAXoEJCYU
+- 03.jpg — Nat — https://unsplash.com/photos/dA0-qxdbyyY
+- 04.jpg — Benjamin Voros — https://unsplash.com/photos/phIFdC6lA4E
+- 05.jpg — Phil Botha — https://unsplash.com/photos/a0TJ3hy-UD8
+- 06.jpg — Lightscape — https://unsplash.com/photos/LtnPejWDSAY
+- 07.jpg — Niklas Jonasson — https://unsplash.com/photos/ZPbfvIN4NXs
+- 08.jpg — Štefan Štefančík — https://unsplash.com/photos/-g7axSVst6Y
