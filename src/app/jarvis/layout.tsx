@@ -1,7 +1,9 @@
 import type { Metadata, Viewport } from 'next'
+import { unstable_rethrow } from 'next/navigation'
 import { Space_Grotesk } from 'next/font/google'
 import { JarvisShell } from '@/components/jarvis/JarvisShell'
 import { backgroundForDate } from '@/lib/jarvis/backgrounds'
+import { dateInTimezone } from '@/lib/dates'
 import { getJarvisContext } from '@/lib/jarvis/server'
 import './jarvis.css'
 
@@ -10,11 +12,28 @@ const display = Space_Grotesk({ subsets: ['latin'], variable: '--font-jarvis-dis
 export const metadata: Metadata = { title: 'JARVIS – Personal Command Center' }
 export const viewport: Viewport = { themeColor: '#05080d' }
 
+const FALLBACK_TIMEZONE = 'UTC'
+
 export default async function JarvisLayout({ children }: { children: React.ReactNode }) {
-  const ctx = await getJarvisContext()
+  // error.tsx does not wrap its own segment's layout, so a failed snapshot load must not
+  // escape here: the kiosk would show a blank error page. Next control-flow errors (the
+  // login redirect) still propagate. For anything else the shell renders with fallbacks;
+  // the page calls getJarvisContext() again, React's cache() replays the same rejection
+  // there, and error.tsx shows its retry screen inside the shell.
+  let timezone = FALLBACK_TIMEZONE
+  let today = dateInTimezone(new Date(), FALLBACK_TIMEZONE)
+  try {
+    const ctx = await getJarvisContext()
+    timezone = ctx.timezone
+    today = ctx.today
+  } catch (error) {
+    unstable_rethrow(error)
+    console.error('[jarvis] layout could not load the snapshot', error)
+  }
+
   return (
     <div lang="de" className={display.variable}>
-      <JarvisShell background={backgroundForDate(ctx.today)} timezone={ctx.timezone}>
+      <JarvisShell background={backgroundForDate(today)} timezone={timezone}>
         {children}
       </JarvisShell>
     </div>
