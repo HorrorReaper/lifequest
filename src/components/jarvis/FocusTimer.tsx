@@ -30,7 +30,7 @@ export function FocusTimer({
   const [minutes, setMinutes] = useState(FOCUS_DEFAULT)
   const [pickedIds, setTaskIds] = useState<string[]>([])
   const clearPicked = useCallback(() => setTaskIds([]), [])
-  const { session, busy, start, finish } = useFocusSession({ userId, initialSession, serverNow, onFinished: clearPicked })
+  const { session, busy, start, finish, offsetMs } = useFocusSession({ userId, initialSession, serverNow, onFinished: clearPicked })
   // Tasks completed elsewhere drop out of openTasks on refresh; never keep or send them.
   const taskIds = useMemo(() => pickedIds.filter((id) => openTasks.some((t) => t.id === id)), [pickedIds, openTasks])
   const [confirmCancel, setConfirmCancel] = useState(false)
@@ -39,7 +39,7 @@ export function FocusTimer({
     const linked = openTasks.filter((t) => session.committed_task_ids.includes(t.id) || t.id === session.task_id)
     return (
       <div className="flex h-full items-center justify-center gap-12">
-        <FocusCountdown session={session} serverNow={serverNow} />
+        <FocusCountdown session={session} serverNow={serverNow} offsetMs={offsetMs} />
         <div className="flex w-80 flex-col gap-4">
           <p className="text-sm uppercase tracking-[0.2em] text-[var(--jv-muted)]">Fokus · {session.planned_minutes} Min</p>
           {linked.map((t) => (

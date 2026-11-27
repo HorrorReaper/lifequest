@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { createClient } from '@/lib/supabase/client'
 import { finishFocusSession, startCommittedFocusSession, startFocusSession } from '@/lib/focus-session-actions'
 import { clampFocusMinutes } from '@/lib/jarvis/time'
+import { useClockOffset } from './useCountdown'
 import type { FocusSessionRow } from '@/lib/supabase/database.types'
 
 const MAX_COMMITTED_TASKS = 3
@@ -25,6 +26,7 @@ export function useFocusSession({
   const supabase = useMemo(() => createClient(), [])
   const router = useRouter()
   const [session, setSession] = useState(initialSession)
+  const offsetMs = useClockOffset(serverNow)
   const [busy, setBusy] = useState(false)
   const finishing = useRef(false)
   // The session the automatic close was already attempted for, so a failed attempt
@@ -60,8 +62,7 @@ export function useFocusSession({
   // against the server clock. An expired session found on load fires at once. If closing
   // fails, the manual "Abschließen" button stays available.
   useEffect(() => {
-    if (!session) return
-    const offsetMs = serverNow - Date.now()
+    if (!session || offsetMs === null) return
     const endMs = Date.parse(session.started_at) + session.planned_minutes * 60_000
     const timer = window.setTimeout(() => {
       if (autoClosed.current === session.id) return
@@ -69,7 +70,7 @@ export function useFocusSession({
       void finish('completed')
     }, Math.max(0, endMs - (Date.now() + offsetMs)))
     return () => window.clearTimeout(timer)
-  }, [finish, serverNow, session])
+  }, [finish, offsetMs, session])
 
   const start = useCallback(
     async (minutes: number, taskIds: string[]) => {
@@ -104,5 +105,5 @@ export function useFocusSession({
     [supabase, userId],
   )
 
-  return { session, busy, start, finish }
+  return { session, busy, start, finish, offsetMs }
 }

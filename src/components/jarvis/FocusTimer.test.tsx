@@ -110,6 +110,30 @@ describe('FocusTimer', () => {
     expect(overlay.className).not.toContain('backdrop-blur-xs')
   })
 
+  it('counts down and auto-finishes correctly when the block is started after minutes on the idle screen', async () => {
+    mocks.startFocusSession.mockImplementation(async () =>
+      session({ planned_minutes: 1, started_at: new Date(Date.now()).toISOString() }),
+    )
+    render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    await act(async () => {
+      vi.advanceTimersByTime(10 * 60_000)
+    })
+    await user().click(screen.getByRole('button', { name: 'Fokus starten' }))
+    expect(await screen.findByText(/^0?1:00$|^00:(59|60)$/)).toBeTruthy()
+
+    await act(async () => {
+      vi.advanceTimersByTime(30_000)
+    })
+    expect(screen.getByText(/^00:(29|30|31)$/)).toBeTruthy()
+    expect(mocks.finishFocusSession).not.toHaveBeenCalled()
+
+    await act(async () => {
+      vi.advanceTimersByTime(31_000)
+    })
+    await waitFor(() => expect(mocks.finishFocusSession).toHaveBeenCalledWith(expect.anything(), 's1', 'completed'))
+    expect(mocks.finishFocusSession).toHaveBeenCalledTimes(1)
+  })
+
   it('reports a failed start instead of swallowing it', async () => {
     mocks.startFocusSession.mockRejectedValue(new Error('boom'))
     render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)

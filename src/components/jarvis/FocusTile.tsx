@@ -4,11 +4,11 @@ import Link from 'next/link'
 import { Timer } from 'lucide-react'
 import { formatCountdown } from '@/lib/jarvis/time'
 import type { FocusSessionRow } from '@/lib/supabase/database.types'
-import { useCountdown } from './useCountdown'
+import { useClockOffset, useCountdown } from './useCountdown'
 
 /** Home tile: start a 90-minute block, or show the running one. */
 export function FocusTile({ session, serverNow }: { session: FocusSessionRow | null; serverNow: number }) {
-  const remaining = useCountdown(session, serverNow)
+  const remaining = useCountdown(session, serverNow, useClockOffset(serverNow))
 
   return (
     <Link
