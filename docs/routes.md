@@ -56,7 +56,7 @@ Own layout (`src/app/jarvis/layout.tsx`) without `AppShell`, top bar or bottom n
 | --- | --- | --- |
 | `/jarvis` | User | Home: clock, "Jetzt im Plan", daily progress, next three tasks, focus tile |
 | `/jarvis/tag` | User | Day plan timeline (`?ansicht=plan`, default) or seven-day agenda (`?ansicht=kalender`); display only |
-| `/jarvis/focus` | User | Focus timer: 1–240 minutes, up to three linked tasks, no pause |
+| `/jarvis/focus` | User | Focus timer: 1–240 minutes, up to three linked tasks, no pause; `?dauer=N&aufgabe=<taskId>` pre-fills duration and task (from a Tag plan block) |
 | `/jarvis/tasks` | User | Tasks due today or overdue, and all open tasks (at most 50), with check-off and undo |
 | `/jarvis/systeme` | User | Automationen ("Demnächst") and a link to the Assistent |
 | `/jarvis/systeme/assistent` | User | Assistant with two preset questions, answered by `POST /api/chat` (admin + assistant consent) |

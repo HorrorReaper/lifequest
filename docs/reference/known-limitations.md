@@ -192,7 +192,8 @@ Compromises of the kiosk dashboard ([JARVIS command center](../features/jarvis.m
 - Automationen is still a placeholder on `/jarvis/systeme`.
 - The Assistent offers only two preset questions: no voice input and no free text (the kiosk has no keyboard), and no conversation history or follow-up questions.
 - The Assistent uses the LifeQuest chat, so it works only for an admin account with the assistant enabled in Settings, and the chat's actions (creating or completing a task, creating or checking a habit) run without a confirmation step; JARVIS reports them afterwards.
-- The Tag screen only displays: the day plan cannot be edited there, blocks cannot be checked off, and a focus block cannot be started from a plan block.
+- The Tag screen only displays: the day plan cannot be edited there and blocks cannot be checked off. "Fokus starten" on a plan block only opens the pre-filled focus screen; the start is a second tap there.
+- Night mode times (20:00–06:00) and the 2-minute wake are constants in `src/lib/jarvis/night.ts`, not a setting. The panel's backlight stays on.
 - The agenda shows LifeQuest data only (day plans, task due dates, contact occasions). External calendars (Google, Outlook, ICS) are not connected.
 - Contact occasions show the event title and its kind, not the contact's name, because the occurrence data carries no name.
 - JARVIS shows no metrics.

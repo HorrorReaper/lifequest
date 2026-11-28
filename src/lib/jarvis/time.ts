@@ -44,3 +44,20 @@ export function greetingFor(hour: number): string {
   if (hour >= 18 && hour < 23) return 'Guten Abend'
   return 'Gute Nacht'
 }
+
+/**
+ * Duration and linked task pre-filled from a focus link (`?dauer=70&aufgabe=…`,
+ * built by the Tag plan). Only a single numeric `dauer` counts, clamped to
+ * 1–240; `aufgabe` only when it is one of the open tasks.
+ */
+export function focusPrefill(
+  params: { dauer?: string | string[]; aufgabe?: string | string[] },
+  openTaskIds: readonly string[],
+): { minutes: number; taskIds: string[] } {
+  const dauer = typeof params.dauer === 'string' && /^\d+$/.test(params.dauer) ? Number(params.dauer) : null
+  const aufgabe = typeof params.aufgabe === 'string' && openTaskIds.includes(params.aufgabe) ? params.aufgabe : null
+  return {
+    minutes: dauer === null ? FOCUS_DEFAULT : clampFocusMinutes(dauer),
+    taskIds: aufgabe ? [aufgabe] : [],
+  }
+}

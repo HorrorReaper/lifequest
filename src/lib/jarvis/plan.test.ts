@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatMinutesLeft, minutesNowInTimezone, planNow, toPlanBlocks } from './plan'
+import { focusHref, focusMinutesFor, formatMinutesLeft, minutesNowInTimezone, planNow, toPlanBlocks } from './plan'
 
 const raw = [
   { id: 'b2', start_time: '10:30', end_time: '12:00', title: 'Mails', category: 'work' },
@@ -68,6 +68,31 @@ describe('minutesNowInTimezone', () => {
   it('counts minutes since local midnight', () => {
     expect(minutesNowInTimezone(Date.parse('2026-11-28T09:15:00.000Z'), 'Europe/Berlin')).toBe(10 * 60 + 15)
     expect(minutesNowInTimezone(Date.parse('2026-11-28T23:30:00.000Z'), 'Europe/Berlin')).toBe(30)
+  })
+})
+
+describe('focusMinutesFor', () => {
+  const block = { id: 'b', startTime: '09:00', endTime: '10:30', title: 'Bericht', taskId: 't1' }
+
+  it('uses the time left of a running block', () => {
+    expect(focusMinutesFor(block, 9 * 60 + 20)).toBe(70)
+  })
+
+  it('uses the full length of a block that has not started', () => {
+    expect(focusMinutesFor(block, 8 * 60)).toBe(90)
+  })
+
+  it('stays within 1–240 minutes', () => {
+    expect(focusMinutesFor({ ...block, startTime: '06:00', endTime: '12:00' }, 5 * 60)).toBe(240)
+    expect(focusMinutesFor(block, 10 * 60 + 29)).toBe(1)
+  })
+})
+
+describe('focusHref', () => {
+  it('pre-fills the focus screen with the duration and the linked task', () => {
+    const block = { id: 'b', startTime: '09:00', endTime: '10:30', title: 'Bericht', taskId: 't 1' }
+    expect(focusHref(block, 9 * 60 + 20)).toBe('/jarvis/focus?dauer=70&aufgabe=t%201')
+    expect(focusHref({ ...block, taskId: null }, 8 * 60)).toBe('/jarvis/focus?dauer=90')
   })
 })
 
