@@ -21,11 +21,14 @@ export default async function JarvisLayout({ children }: { children: React.React
   // the page calls getJarvisContext() again, React's cache() replays the same rejection
   // there, and error.tsx shows its retry screen inside the shell.
   let timezone = FALLBACK_TIMEZONE
-  let today = dateInTimezone(new Date(), FALLBACK_TIMEZONE)
+  const renderedAt = new Date()
+  let today = dateInTimezone(renderedAt, FALLBACK_TIMEZONE)
+  let serverNow = renderedAt.getTime()
   try {
     const ctx = await getJarvisContext()
     timezone = ctx.timezone
     today = ctx.today
+    serverNow = ctx.serverNow
   } catch (error) {
     unstable_rethrow(error)
     console.error('[jarvis] layout could not load the snapshot', error)
@@ -33,7 +36,7 @@ export default async function JarvisLayout({ children }: { children: React.React
 
   return (
     <div lang="de" className={display.variable}>
-      <JarvisShell background={backgroundForDate(today)} timezone={timezone}>
+      <JarvisShell background={backgroundForDate(today)} timezone={timezone} serverNow={serverNow}>
         {children}
       </JarvisShell>
     </div>

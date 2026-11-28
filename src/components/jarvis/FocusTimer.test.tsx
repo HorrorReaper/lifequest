@@ -54,6 +54,17 @@ describe('FocusTimer', () => {
     expect(screen.getByText('25 Min')).toBeTruthy()
   })
 
+  it('starts from a duration and task pre-filled by the plan', async () => {
+    mocks.startCommittedFocusSession.mockResolvedValue(session({ planned_minutes: 70, committed_task_ids: ['t1'] }))
+    render(
+      <FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} initialMinutes={70} initialTaskIds={['t1']} />,
+    )
+    expect(screen.getByText('70 Min')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '1 Aufgabe verknüpft' })).toBeTruthy()
+    await user().click(screen.getByRole('button', { name: 'Fokus starten' }))
+    await waitFor(() => expect(mocks.startCommittedFocusSession).toHaveBeenCalledWith(expect.anything(), 70, ['t1']))
+  })
+
   it('starts a plain session with the chosen duration', async () => {
     render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
     await user().click(screen.getByRole('button', { name: 'Fokus starten' }))

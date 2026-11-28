@@ -20,13 +20,19 @@ export function FocusTimer({
   initialSession,
   serverNow,
   openTasks,
+  initialMinutes = FOCUS_DEFAULT,
+  initialTaskIds = [],
 }: {
   initialSession: FocusSessionRow | null
   serverNow: number
   openTasks: JarvisTask[]
+  /** Pre-filled from a plan block's focus link; 90 otherwise. */
+  initialMinutes?: number
+  /** Pre-filled linked task from a plan block; none otherwise. */
+  initialTaskIds?: string[]
 }) {
-  const [minutes, setMinutes] = useState(FOCUS_DEFAULT)
-  const [pickedIds, setTaskIds] = useState<string[]>([])
+  const [minutes, setMinutes] = useState(initialMinutes)
+  const [pickedIds, setTaskIds] = useState<string[]>(initialTaskIds)
   const clearPicked = useCallback(() => setTaskIds([]), [])
   const { session, busy, start, finish, offsetMs } = useFocusSession({ initialSession, serverNow, onFinished: clearPicked })
   // Tasks completed elsewhere drop out of openTasks on refresh; never keep or send them.

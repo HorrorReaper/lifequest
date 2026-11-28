@@ -40,6 +40,16 @@ describe('PlanTimeline', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
   })
 
+  it('offers a pre-filled focus start on the current and the next block only', () => {
+    render(<PlanTimeline blocks={blocks} timezone="UTC" serverNow={AT_1030} />)
+    const links = screen.getAllByRole('link', { name: 'Fokus starten' })
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['/jarvis/focus?dauer=30', '/jarvis/focus?dauer=60'])
+    const rows = screen.getAllByRole('listitem')
+    expect(within(rows[2]).getByRole('link', { name: 'Fokus starten' })).toBeTruthy()
+    expect(within(rows[3]).getByRole('link', { name: 'Fokus starten' })).toBeTruthy()
+    expect(within(rows[0]).queryByRole('link')).toBeNull()
+  })
+
   it('shows the empty state without blocks', () => {
     render(<PlanTimeline blocks={[]} timezone="UTC" serverNow={AT_1030} />)
     expect(screen.getByText('Kein Tagesplan für heute')).toBeTruthy()
