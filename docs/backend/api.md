@@ -143,6 +143,8 @@ Required controls:
 
 Context can include up to 15 tasks, 15 active habits, and 10 completed journal entries from the last 30 days, with bounded responses. It also lists the user's metrics (name, unit, target as text such as `at most 80 kg`, and up to the 14 newest values from the last 30 days, newest last), so numbers entered directly are visible alongside those written by journal entries. All metric values come from one `metric_values` query in `fetchAssistantMetrics`, shaped by `buildMetricAssistantContext` (both in `src/lib/metrics.ts`); a metric without recent values has an empty `recent` list. If the metric reads fail, the context has no metrics and the chat request still goes through.
 
+The context also has `plan`: today's day-plan blocks from `day_plans`, as `{ start, end, title, task_id }` ordered by start (`buildAssistantPlan` in `src/lib/jarvis/assistant.ts`). "Today" for the plan is the date in the profile's `timezone`, which the consent query reads alongside the consent fields (UTC when empty); the other context reads keep using the server date. If the plan read fails, `plan` is empty and the chat request still goes through. The system prompt asks the model to reply in the language of the user's last message and to use the day plan for questions about today. The JARVIS kiosk calls this route from `/jarvis/systeme/assistent` (see [JARVIS command center](../features/jarvis.md#assistent)).
+
 Supported model decisions:
 
 - `none`

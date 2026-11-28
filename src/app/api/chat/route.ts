@@ -4,6 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import type { Json } from '@/lib/supabase/database.types'
 import { isAdminUser } from '@/lib/admin'
+import { dateInTimezone } from '@/lib/dates'
+import { buildAssistantPlan, type AssistantPlanItem } from '@/lib/jarvis/assistant'
 import {
   fetchAssistantMetrics,
   type buildMetricAssistantContext,
@@ -120,6 +122,7 @@ interface ProfileXpRow {
 interface AiConsentRow {
   ai_assistant_enabled: boolean
   ai_consent_at: string | null
+  timezone: string | null
 }
 
 interface AssistantContext {
@@ -145,6 +148,8 @@ interface AssistantContext {
     responses: { label: string; value: string }[]
   }[]
   metrics: ReturnType<typeof buildMetricAssistantContext>
+  /** Today's day-plan blocks (profile timezone), ordered by start. */
+  plan: AssistantPlanItem[]
 }
 
 interface ActionResult {
@@ -307,10 +312,13 @@ function parseDecision(text: string): AssistantDecision {
 
 async function fetchAssistantContext(
   db: SupabaseClient,
-  userId: string
+  userId: string,
+  timezone: string
 ): Promise<AssistantContext> {
   const today = format(new Date(), 'yyyy-MM-dd')
   const thirtyDaysAgo = format(subDays(new Date(), 30), 'yyyy-MM-dd')
+  // The day plan is keyed by the user's local date, not the server's.
+  const planDate = dateInTimezone(new Date(), timezone || 'UTC')
 
   const [
     tasksResult,
@@ -318,6 +326,7 @@ async function fetchAssistantContext(
     habitLogsResult,
     journalsResult,
     metrics,
+    planBlocks,
   ] = await Promise.all([
     db
       .from('tasks')
@@ -350,6 +359,17 @@ async function fetchAssistantContext(
       .limit(10),
     // Last 30 days of every metric; a failed read means no metrics, not a failed chat.
     fetchAssistantMetrics(db, userId, thirtyDaysAgo),
+    // Today's day plan in the profile timezone; a failed read means no plan, not a failed chat.
+    db
+      .from('day_plans')
+      .select('blocks')
+      .eq('user_id', userId)
+      .eq('plan_date', planDate)
+      .maybeSingle()
+      .then(
+        (res) => (res.error ? null : ((res.data as { blocks?: unknown } | null)?.blocks ?? null)),
+        () => null
+      ),
   ])
 
   if (tasksResult.error) throw tasksResult.error
@@ -421,6 +441,7 @@ async function fetchAssistantContext(
         .slice(0, 8),
     })),
     metrics,
+    plan: buildAssistantPlan(planBlocks),
   }
 }
 
@@ -609,7 +630,7 @@ async function getAssistantDecision(
         {
           role: 'system',
           content:
-            'You are the LifeQuest assistant inside a gamified journaling and personal growth app. You can answer normally or choose exactly one supported app action. Supported actions: create_task, complete_task, create_habit, check_habit, analyze_journals, none. Use only task_id and habit_id values that exist in the provided context. If matching is ambiguous, choose none and ask a short clarification. For journal analysis, use the provided journal context and include practical themes, blockers, and next actions in reply. Do not give medical, legal, financial, or crisis advice.',
+            'You are the LifeQuest assistant inside a gamified journaling and personal growth app. You can answer normally or choose exactly one supported app action. Supported actions: create_task, complete_task, create_habit, check_habit, analyze_journals, none. Use only task_id and habit_id values that exist in the provided context. If matching is ambiguous, choose none and ask a short clarification. For journal analysis, use the provided journal context and include practical themes, blockers, and next actions in reply. Do not give medical, legal, financial, or crisis advice. Reply in the language of the user\'s last message. For questions about today, use the day plan in the context (times are local).',
         },
         {
           role: 'user',
@@ -673,7 +694,7 @@ export async function POST(request: Request) {
 
   const { data: consentData, error: consentError } = await db
     .from('profiles')
-    .select('ai_assistant_enabled,ai_consent_at')
+    .select('ai_assistant_enabled,ai_consent_at,timezone')
     .eq('id', user.id)
     .single()
 
@@ -701,7 +722,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const context = await fetchAssistantContext(db, user.id)
+    const context = await fetchAssistantContext(db, user.id, consent.timezone ?? 'UTC')
     const decision = await getAssistantDecision(apiKey, messages, context)
     const result = await executeAction(db, user.id, context, decision)
 
