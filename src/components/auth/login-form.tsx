@@ -57,11 +57,13 @@ export function LoginForm({
   accountDeleted = false,
   defaultSignUp = false,
   errorCode = null,
+  nextPath = null,
   ...props
 }: React.ComponentProps<'div'> & {
   accountDeleted?: boolean
   defaultSignUp?: boolean
   errorCode?: string | null
+  nextPath?: string | null
 }) {
   const router = useRouter()
   const supabase = createClient()
@@ -148,7 +150,7 @@ export function LoginForm({
     }
 
     setNavigatingLabel('Signing you in…')
-    router.push('/dashboard')
+    router.push(nextPath ?? '/dashboard')
     router.refresh()
   }
 
@@ -160,7 +162,9 @@ export function LoginForm({
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: `${window.location.origin}/auth/callback${
+          nextPath ? `?next=${encodeURIComponent(nextPath)}` : ''
+        }`,
       },
     })
 

@@ -1,0 +1,73 @@
+/* JARVIS theme tokens. A new theme is a new [data-jarvis-theme] block. */
+[data-jarvis-theme='cyan'] {
+  --jv-bg: #05080d;
+  --jv-panel: rgba(8, 14, 22, 0.72);
+  --jv-edge: rgba(79, 216, 235, 0.25);
+  --jv-accent: #4fd8eb;
+  --jv-text: #e6f1f5;
+  --jv-muted: #8aa0ad;
+  --jv-warn: #e0b45c;
+  /* Derived surfaces: readability gradient over the photo and the nav rail. */
+  --jv-scrim-strong: color-mix(in srgb, var(--jv-bg) 95%, transparent);
+  --jv-scrim-mid: color-mix(in srgb, var(--jv-bg) 70%, transparent);
+  --jv-scrim-weak: color-mix(in srgb, var(--jv-bg) 40%, transparent);
+  --jv-rail: color-mix(in srgb, var(--jv-bg) 80%, transparent);
+}
+
+[data-jarvis-theme] {
+  /* Shared primitives (dialog, tabs, sonner, progress ring) read the LifeQuest/shadcn
+     variables; point them at the JARVIS tokens so no LifeQuest colour leaks in. */
+  --background: var(--jv-bg);
+  --foreground: var(--jv-text);
+  --card: var(--jv-panel);
+  --card-foreground: var(--jv-text);
+  --popover: var(--jv-bg);
+  --popover-foreground: var(--jv-text);
+  --primary: var(--jv-accent);
+  --primary-foreground: var(--jv-bg);
+  --muted: color-mix(in srgb, var(--jv-accent) 15%, transparent);
+  --muted-foreground: var(--jv-muted);
+  --border: var(--jv-edge);
+  --input: var(--jv-edge);
+  --ring: var(--jv-accent);
+
+  background: var(--jv-bg);
+  color: var(--jv-text);
+  font-size: 18px;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+[data-jarvis-theme] .jv-display {
+  font-family: var(--font-jarvis-display), var(--font-inter), sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Photo readability: dark from the left (text side), lighter to the right. */
+[data-jarvis-theme] .jv-scrim {
+  background: linear-gradient(to right, var(--jv-scrim-strong), var(--jv-scrim-mid), var(--jv-scrim-weak));
+}
+
+/* Touch kiosk: no cursor, no overscroll bounce. */
+@media (pointer: coarse) {
+  [data-jarvis-theme],
+  [data-jarvis-theme] * {
+    cursor: none !important;
+  }
+}
+/* The page scrolls on the root, so the bounce has to be stopped there (:has needs Chromium 105+). */
+html:has([data-jarvis-theme]),
+html:has([data-jarvis-theme]) body {
+  overscroll-behavior: none;
+}
+
+@keyframes jv-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+.jv-screen {
+  animation: jv-fade-in 180ms ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jv-screen { animation: none; }
+}

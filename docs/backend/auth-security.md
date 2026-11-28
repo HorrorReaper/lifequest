@@ -34,6 +34,7 @@ The callback exchanges the code, ensures a profile exists, and routes the user t
 - `/quests`
 - `/learn`, `/learnings`
 - `/analytics`
+- `/jarvis`
 - `/api`
 
 A route left out of this matcher does not get its Supabase session refreshed (an expired access token sends the user to `/login` even though the refresh token is still valid) and the onboarding gate does not apply to it. Any new top-level authenticated route must be added here.
@@ -46,6 +47,8 @@ The middleware:
 4. Redirects incomplete profiles to `/onboarding`.
 
 Public short-circuits are `/`, `/login`, `/auth/callback`, `/api/waitlist`, `/api/landing-events`, `/api/push/reminders` and `/api/push/evening-review`. The API routes are listed because `/api/:path*` is in the proxy matcher; without the entry a request without a session would be redirected to `/login`. The two push routes are called by the scheduler and guard themselves with `CRON_SECRET`.
+
+A signed-out request to `/jarvis` or below is redirected to `/login?next=<path>` (`loginNextFor` in `src/lib/auth-redirect.ts`). `/login` (`src/app/login/page.tsx`) passes the value through `safeNextPath` and then `loginNextFor`, so only a safe `/jarvis` path or one below it reaches `LoginForm`; any other `next` is dropped and the user lands on the dashboard as usual. `LoginForm` returns to that path after a password sign-in and forwards it to `/auth/callback` for Google sign-in. Narrowing it keeps a crafted `/login?next=...` link from sending a freshly signed-in user to an arbitrary page of the app; the password-reset link does not go through `/login`, it targets `/auth/callback?next=/reset-password` directly. `safeNextPath` rejects control characters, whitespace and backslashes anywhere in the value and requires the path to resolve to the same origin, because URL parsers strip tabs and newlines and would otherwise turn `/<TAB>/evil.com` into a cross-origin target.
 
 Server pages and route handlers still call `auth.getUser()` themselves. Middleware is routing/session support, not the only authorization control.
 

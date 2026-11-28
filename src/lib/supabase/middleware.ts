@@ -2,6 +2,7 @@
 
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { loginNextFor } from '@/lib/auth-redirect'
 import {
   CHALLENGE_INTENT_COOKIE,
   challengeJoinPath,
@@ -67,6 +68,8 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublicRoute) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
+    const next = loginNextFor(request.nextUrl.pathname)
+    if (next) url.searchParams.set('next', next)
     return NextResponse.redirect(url)
   }
 
