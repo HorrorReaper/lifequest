@@ -93,4 +93,30 @@ describe('loadJarvisSnapshot', () => {
     })
     await expect(loadJarvisSnapshot(client, 'user-1', NOW)).rejects.toThrow('boom')
   })
+
+  it("adds today's plan blocks from day_plans", async () => {
+    const { client, calls } = fakeSupabase({
+      profiles: { data: { username: null, timezone: 'Europe/Berlin' } },
+      tasks: [{ data: [] }, { count: 0 }],
+      xp_events: { data: [] },
+      focus_sessions: { data: null },
+      day_plans: { data: { blocks: [{ id: 'b1', start_time: '09:00', end_time: '10:00', title: 'Bericht', category: 'work' }] } },
+    })
+    const snapshot = await loadJarvisSnapshot(client, 'user-1', NOW)
+    expect(snapshot.todayPlan).toEqual([{ id: 'b1', startTime: '09:00', endTime: '10:00', title: 'Bericht', taskId: null }])
+    const plan = calls.find((c) => c.table === 'day_plans')!
+    expect(plan.ops).toContainEqual(['eq', ['plan_date', '2026-11-27']])
+    expect(plan.ops).toContainEqual(['eq', ['user_id', 'user-1']])
+  })
+
+  it('has an empty plan without a day_plans row', async () => {
+    const { client } = fakeSupabase({
+      profiles: { data: { username: null, timezone: 'UTC' } },
+      tasks: [{ data: [] }, { count: 0 }],
+      xp_events: { data: [] },
+      focus_sessions: { data: null },
+      day_plans: { data: null },
+    })
+    expect((await loadJarvisSnapshot(client, 'user-1', NOW)).todayPlan).toEqual([])
+  })
 })

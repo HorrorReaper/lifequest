@@ -2,15 +2,15 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bot, CheckSquare, Home, Timer, Workflow, type LucideIcon } from 'lucide-react'
+import { CalendarDays, CheckSquare, Cpu, Home, Timer, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export const JARVIS_NAV: { href: string; label: string; icon: LucideIcon }[] = [
   { href: '/jarvis', label: 'Home', icon: Home },
+  { href: '/jarvis/tag', label: 'Tag', icon: CalendarDays },
   { href: '/jarvis/focus', label: 'Fokus', icon: Timer },
   { href: '/jarvis/tasks', label: 'Aufgaben', icon: CheckSquare },
-  { href: '/jarvis/automations', label: 'Automationen', icon: Workflow },
-  { href: '/jarvis/assistant', label: 'Assistent', icon: Bot },
+  { href: '/jarvis/systeme', label: 'Systeme', icon: Cpu },
 ]
 
 function isActive(pathname: string, href: string) {
