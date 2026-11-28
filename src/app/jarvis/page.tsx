@@ -2,6 +2,7 @@ import { Clock } from '@/components/jarvis/Clock'
 import { DailyProgressPanel } from '@/components/jarvis/DailyProgress'
 import { FocusTile } from '@/components/jarvis/FocusTile'
 import { Panel } from '@/components/jarvis/Panel'
+import { PlanNowPanel } from '@/components/jarvis/PlanNowPanel'
 import { TaskList } from '@/components/jarvis/TaskCheckRow'
 import { getJarvisContext } from '@/lib/jarvis/server'
 
@@ -10,8 +11,9 @@ export default async function JarvisHomePage() {
   const next = (ctx.dueTasks.length > 0 ? ctx.dueTasks : ctx.openTasks).slice(0, 3)
   return (
     <div className="jv-screen grid h-full grid-cols-[1fr_440px] gap-6 p-8">
-      <div className="flex flex-col justify-between">
+      <div className="flex min-h-0 flex-col justify-between gap-4">
         <Clock timezone={ctx.timezone} displayName={ctx.displayName} serverNow={ctx.serverNow} />
+        <PlanNowPanel blocks={ctx.todayPlan} timezone={ctx.timezone} serverNow={ctx.serverNow} />
         <FocusTile initialSession={ctx.activeFocus} serverNow={ctx.serverNow} />
       </div>
       <div className="flex min-h-0 flex-col gap-4">
