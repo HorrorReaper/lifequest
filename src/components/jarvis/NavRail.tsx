@@ -29,7 +29,7 @@ export function NavRail() {
             href={href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'flex h-[120px] w-24 flex-col items-center justify-center gap-2 text-[13px] font-medium tracking-wide transition-colors',
+              'flex h-[120px] w-full flex-col items-center justify-center gap-2 text-[13px] font-medium tracking-wide transition-colors',
               active ? 'text-[var(--jv-accent)]' : 'text-[var(--jv-muted)] active:text-[var(--jv-text)]',
             )}
           >

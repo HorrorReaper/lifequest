@@ -1,5 +1,5 @@
 import { AuthScene } from '@/components/auth/auth-scene'
-import { safeNextPath } from '@/lib/auth-redirect'
+import { loginNextFor, safeNextPath } from '@/lib/auth-redirect'
 import { LoginForm } from '@/components/auth/login-form'
 
 interface LoginPageProps {
@@ -17,7 +17,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         accountDeleted={account === 'deleted'}
         defaultSignUp={mode === 'signup'}
         errorCode={error ?? null}
-        nextPath={safeNextPath(next)}
+        // Only the JARVIS kiosk returns to its own path; everyone else lands on the dashboard.
+        nextPath={loginNextFor(safeNextPath(next) ?? '')}
       />
     </AuthScene>
   )

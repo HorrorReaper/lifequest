@@ -15,6 +15,22 @@
 }
 
 [data-jarvis-theme] {
+  /* Shared primitives (dialog, tabs, sonner, progress ring) read the LifeQuest/shadcn
+     variables; point them at the JARVIS tokens so no LifeQuest colour leaks in. */
+  --background: var(--jv-bg);
+  --foreground: var(--jv-text);
+  --card: var(--jv-panel);
+  --card-foreground: var(--jv-text);
+  --popover: var(--jv-bg);
+  --popover-foreground: var(--jv-text);
+  --primary: var(--jv-accent);
+  --primary-foreground: var(--jv-bg);
+  --muted: color-mix(in srgb, var(--jv-accent) 15%, transparent);
+  --muted-foreground: var(--jv-muted);
+  --border: var(--jv-edge);
+  --input: var(--jv-edge);
+  --ring: var(--jv-accent);
+
   background: var(--jv-bg);
   color: var(--jv-text);
   font-size: 18px;
@@ -39,7 +55,9 @@
     cursor: none !important;
   }
 }
-[data-jarvis-theme] {
+/* The page scrolls on the root, so the bounce has to be stopped there (:has needs Chromium 105+). */
+html:has([data-jarvis-theme]),
+html:has([data-jarvis-theme]) body {
   overscroll-behavior: none;
 }
 

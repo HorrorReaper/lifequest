@@ -17,7 +17,7 @@ export function JarvisShell({
     <div data-jarvis-theme="cyan" className="flex min-h-svh items-center justify-center">
       <div className="relative flex h-[600px] w-[1024px] overflow-hidden">
         {background && (
-          <Image src={background.src} alt={background.alt} fill priority sizes="1024px" className="object-cover" />
+          <Image src={background.src} alt={background.alt} fill preload sizes="1024px" className="object-cover" />
         )}
         {/* Readability scrim; colours come from the theme tokens. */}
         <div aria-hidden="true" className="jv-scrim absolute inset-0" />

@@ -28,4 +28,12 @@ describe('NavRail', () => {
     expect(screen.getByRole('link', { name: 'Aufgaben' }).getAttribute('aria-current')).toBe('page')
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('aria-current')).toBeNull()
   })
+
+  it('sizes the links to the rail, not to a fixed width that overflows its border', () => {
+    render(<NavRail />)
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.className).toContain('w-full')
+      expect(link.className).not.toContain('w-24')
+    }
+  })
 })
