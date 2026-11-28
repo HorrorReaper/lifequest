@@ -1,5 +1,6 @@
 import { minutesFromTime, splitPlanByTime } from '@/lib/dashboard-plan'
 import type { DayPlanBlock } from '@/lib/types'
+import { clampFocusMinutes } from './time'
 
 export interface JarvisPlanBlock {
   id: string
@@ -84,6 +85,19 @@ export function minutesNowInTimezone(nowMs: number, timezone: string): number {
   const hour = Number(parts.find((p) => p.type === 'hour')?.value ?? 0)
   const minute = Number(parts.find((p) => p.type === 'minute')?.value ?? 0)
   return hour * 60 + minute
+}
+
+/** Focus length for a block: the time left once it has started, its full length before. Clamped to 1–240. */
+export function focusMinutesFor(block: JarvisPlanBlock, nowMinutes: number): number {
+  const start = minutesFromTime(block.startTime)
+  const end = minutesFromTime(block.endTime)
+  return clampFocusMinutes(start <= nowMinutes ? end - nowMinutes : end - start)
+}
+
+/** Link to the focus screen, pre-filled with the block's duration and linked task. */
+export function focusHref(block: JarvisPlanBlock, nowMinutes: number): string {
+  const task = block.taskId ? `&aufgabe=${encodeURIComponent(block.taskId)}` : ''
+  return `/jarvis/focus?dauer=${focusMinutesFor(block, nowMinutes)}${task}`
 }
 
 export function formatMinutesLeft(minutes: number): string {

@@ -1,8 +1,9 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useRef } from 'react'
-import { Check } from 'lucide-react'
-import { formatMinutesLeft, planNow, type JarvisPlanBlock } from '@/lib/jarvis/plan'
+import { Check, Timer } from 'lucide-react'
+import { focusHref, formatMinutesLeft, planNow, type JarvisPlanBlock } from '@/lib/jarvis/plan'
 import { cn } from '@/lib/utils'
 import { PlanEmptyState } from './PlanNowPanel'
 import { useLocalMinutes } from './useLocalMinutes'
@@ -39,6 +40,7 @@ export function PlanTimeline({
       {now.ordered.map((block) => {
         const isCurrent = block.id === currentId
         const isPast = pastIds.has(block.id)
+        const canFocus = isCurrent || block.id === now.next?.id
         return (
           <li
             key={block.id}
@@ -71,6 +73,15 @@ export function PlanTimeline({
               </span>
             )}
             {isPast && block.taskId && block.taskCompleted === false && <span className="text-sm text-[var(--jv-warn)]">offen</span>}
+            {canFocus && (
+              <Link
+                href={focusHref(block, minutes)}
+                className="flex h-14 shrink-0 items-center gap-2 rounded-xl border border-[var(--jv-accent)]/60 px-4 text-base text-[var(--jv-accent)] active:scale-[0.98]"
+              >
+                <Timer className="size-5" aria-hidden="true" />
+                Fokus starten
+              </Link>
+            )}
           </li>
         )
       })}
