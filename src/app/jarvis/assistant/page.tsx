@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation'
 
 export default function AssistantPage() {
-  redirect('/jarvis/systeme')
+  redirect('/jarvis/systeme/assistent')
 }
