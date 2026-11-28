@@ -71,4 +71,13 @@ describe('LoginForm sign-in transition', () => {
       (screen.getByRole('button', { name: 'Sign In' }) as HTMLButtonElement).disabled
     ).toBe(false)
   })
+
+  it('goes to a safe next path after sign-in', async () => {
+    signInWithPassword.mockResolvedValue({ error: null })
+    render(<LoginForm nextPath="/jarvis" />)
+
+    await submitSignIn()
+
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/jarvis'))
+  })
 })

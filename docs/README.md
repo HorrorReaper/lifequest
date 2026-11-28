@@ -25,6 +25,7 @@ Last verified: 2026-07-26 against application commit `edb6610`.
 - [Workout tracker](./features/workouts.md)
 - [Nutrition tracker](./features/nutrition.md)
 - [Knowledge system and projects](./features/knowledge-projects.md)
+- [JARVIS command center](./features/jarvis.md)
 
 ## Backend and security
 

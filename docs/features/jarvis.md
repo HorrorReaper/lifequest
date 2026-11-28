@@ -1,0 +1,129 @@
+# JARVIS command center
+
+## Purpose
+
+JARVIS is a touch-first kiosk dashboard at `/jarvis`, built for a 7" 1024×600 panel (a Raspberry Pi running Chromium in kiosk mode). It shows the time, a background photo, the signed-in user's LifeQuest tasks with daily progress, and a focus timer, and it is reached through a five-item navigation rail on the left.
+
+It is a second front end on the same LifeQuest account and data. It adds no tables, RPCs or environment variables, and it uses the signed-in user's own Supabase session (no service role).
+
+It lives in its own route segment, `src/app/jarvis/`, outside the `(app)` group. The LifeQuest `AppShell`, top bar, bottom navigation and overlays are therefore not loaded on the kiosk. The shell is a fixed 1024×600 box centered on the page (`src/components/jarvis/JarvisShell.tsx`); on a larger window it sits in the middle of a dark page.
+
+The interface text is German (`lang="de"` on the layout).
+
+## Screens
+
+| Route | Source | What it shows |
+| --- | --- | --- |
+| `/jarvis` | `src/app/jarvis/page.tsx` | Home. Left: greeting, clock and date (`Clock.tsx`) above the focus tile. Right: daily progress ring with XP earned today, and "Als Nächstes" with up to three tasks. |
+| `/jarvis/focus` | `src/app/jarvis/focus/page.tsx` | Focus timer (`FocusTimer.tsx`): setup, or the running countdown. |
+| `/jarvis/tasks` | `src/app/jarvis/tasks/page.tsx` | Progress panel above two tabs: "Heute & überfällig" and "Alle offenen" (`TaskBoard.tsx`), each with a count. |
+| `/jarvis/automations` | `src/app/jarvis/automations/page.tsx` | "Demnächst" placeholder (`ComingSoon.tsx`) for later n8n workflow control. |
+| `/jarvis/assistant` | `src/app/jarvis/assistant/page.tsx` | "Demnächst" placeholder for a later AI assistant. |
+
+Behaviour of the home screen:
+
+- The clock shows the profile timezone's time (`HH:mm`, 24-hour) and the long German date. It renders once from the server's `serverNow` so the server render and hydration agree, then switches to the client clock and re-renders once per minute, on the minute.
+- The greeting depends on the local hour (`greetingFor` in `src/lib/jarvis/time.ts`): 05–10 Morgen, 11–17 Tag, 18–22 Abend, otherwise "Gute Nacht". The profile `username` is appended when set.
+- "Als Nächstes" lists the first three tasks that are due today or overdue. When none are due it lists the first three open tasks instead. When some are due, it does not top the list up from other open tasks (see [Known limitations](../reference/known-limitations.md#jarvis)). With no open tasks it says "Alles erledigt – stark."
+- The focus tile (`FocusTile.tsx`) links to `/jarvis/focus`. It reads "90-Min-Fokus starten" with no session, or "Fokus läuft" with the remaining time. It runs the same session hook as the focus screen (`useFocusSession`), so a block that runs out while Home is showing is closed as `completed` with the same XP toast instead of standing at 00:00.
+
+Each task row is 72 px tall with a 56 px check target, shows "Überfällig", "Heute" or `DD.MM.` for the due date, and the priority (Hoch, Mittel, Niedrig).
+
+Navigation (`NavRail.tsx`): a 96 px rail with Home, Fokus, Aufgaben, Automationen, Assistent; each item is 120 px tall and as wide as the rail inside its right border. Home is active only on exactly `/jarvis`; the other items are active on their path and anything below it (`aria-current="page"`).
+
+## Data
+
+`loadJarvisSnapshot` in `src/lib/jarvis/data.ts` builds one `JarvisSnapshot` per request: a profile query first (its timezone sets "today" and the day bounds), then four queries in parallel (open tasks, tasks completed today, XP today, the active focus session). All are filtered by `user_id` explicitly:
+
+| Field | Source |
+| --- | --- |
+| `timezone`, `displayName` | `profiles.timezone` (UTC when empty) and `profiles.username` |
+| `openTasks` | `tasks`: top-level (`parent_task_id` null), not cancelled, not completed; earliest due first, undated last, then newest first; **at most 50** |
+| `dueTasks` | the subset of `openTasks` with `due_date <= today` |
+| `progress` | completed-today count (`tasks` with `is_completed` and `completed_at` inside today's UTC bounds, same filters) plus `dueTasks.length` |
+| `xpToday` | sum of `xp_events.xp_amount` created inside today's bounds |
+| `activeFocus` | the user's `focus_sessions` row with `status = 'active'` |
+| `serverNow` | `Date.now()` at the time of the snapshot, used by the client clock |
+
+Any failed query throws, so the snapshot is all or nothing.
+
+`src/lib/jarvis/server.ts` wraps the loader in React `cache()` as `getJarvisContext()`, so the layout and the page share one snapshot per request. It redirects a signed-out user to `/login?next=/jarvis`.
+
+### "Today" and the day bounds
+
+"Today" is the date in `profiles.timezone`, not the browser's or the server's. `src/lib/jarvis/day.ts` converts that local day into the UTC instants `[start, end)` used by the queries (`dayBoundsUtc`); it resolves the offset twice so daylight-saving switch days come out right. `msUntilNextLocalMidnight` feeds the midnight refresh.
+
+### Progress
+
+`dailyProgress` in `src/lib/jarvis/progress.ts`: `done` = tasks completed today; `total` = completed today + open tasks due today or overdue; `ratio` = `done / total`, or 0 when `total` is 0 (the panel then reads "Heute ist nichts fällig"). Overdue tasks stay in `total` until they are done, while the completed count starts again at midnight, so the ring restarts each day.
+
+### Layout failures
+
+`src/app/jarvis/layout.tsx` also calls `getJarvisContext()`, to pick the background and timezone. `error.tsx` does not wrap its own segment's layout, so the layout catches a failed snapshot (rethrowing Next control-flow errors such as the login redirect with `unstable_rethrow`) and renders the shell with UTC fallbacks. Only the three data screens (Home, Fokus, Aufgaben) call `getJarvisContext()` again; React's `cache()` replays the same rejection there and `src/app/jarvis/error.tsx` takes over inside the shell, so the navigation rail stays visible. The two placeholder screens (Automationen, Assistent) load no data: on them a failed snapshot only shows as the shell's UTC fallbacks (background and midnight refresh by the UTC date), with no retry screen; the next scheduled refresh tries again.
+
+`error.tsx` shows "Verbindung wird wiederhergestellt …", retries on its own after 30 seconds (there is nobody at a kiosk to press a button) and has a "Jetzt neu laden" button.
+
+## Checking off tasks
+
+`src/components/jarvis/useTaskCheckOff.ts` (used by `TaskList` on Home and Tasks):
+
+1. The row turns done immediately (dimmed, struck through, button disabled).
+2. `completeTaskWithReward` (`src/lib/tasks.ts`) marks the task complete and awards 5 XP **once per task**; a task that was already rewarded earns nothing again.
+3. A toast shows "Erledigt · +N XP" with the XP actually gained (or "Erledigt" when none was paid) for 5 seconds with a "Rückgängig" action, and the page data is refreshed.
+4. Undo calls `toggleTask(…, false)` and reopens the task. XP already paid stays, and so do bets that were settled by the completion; checking the task off again pays nothing more.
+5. If saving fails, the row reverts and "Aufgabe konnte nicht gespeichert werden." appears. If undo fails, "Rückgängig hat nicht geklappt." appears.
+
+## Focus timer
+
+`/jarvis/focus` reuses the existing focus-session RPCs through `src/lib/focus-session-actions.ts`: `start_focus_session`, `start_committed_focus_session` and `finish_focus_session`. It changes no SQL.
+
+Setup:
+
+- Duration 1–240 minutes (`clampFocusMinutes` in `src/lib/jarvis/time.ts`), default 90, changed in steps of 5 with the minus and plus buttons, or by the presets 25, 50, 90 and 120.
+- "Aufgaben verknüpfen" opens a dialog with the open tasks; one to three can be linked (none is also allowed). Starting with linked tasks calls `start_committed_focus_session`; starting without calls `start_focus_session`. Both RPCs return the session row as jsonb (the already running session if there is one), and `src/lib/focus-session-actions.ts` passes it on as a `FocusSessionRow`, so nothing is read back.
+- A failed start shows "Fokus konnte nicht gestartet werden."
+
+Running:
+
+- A ring and the remaining time, with the linked tasks, "Abschließen" and "Abbrechen". Cancelling asks for confirmation first ("Abgebrochene Blöcke bringen keine XP."); "Abschließen" closes the block as completed before the time is up.
+- The block closes itself as `completed` when it reaches zero, through one `setTimeout` for the remaining time (not a per-second poll). A session that is already expired when the page loads is closed at once. The attempt is made once per session and snapshot (`${session.id}|${serverNow}`); if it fails, "Die Fokus-Sitzung konnte nicht beendet werden." appears, the "Abschließen" button stays available, and the next refresh tries once more. A toast reports "Fokus abgeschlossen · +N XP" when XP was paid.
+- The screen follows the refreshed snapshot. Each new `serverNow` replaces the local session with the snapshot's `activeFocus` (`useFocusSession` in `src/components/jarvis/useFocusSession.ts`), so a block started, cancelled or finished on another device shows up at the next refresh; a block cancelled elsewhere stops counting. Two exceptions keep a local change from being undone: while a start or finish is in flight the snapshot waits until it has settled, and a snapshot taken before the last local start or finish (compared in server time through the clock offset) is ignored.
+- There is **no pause**.
+- Linked task ids that are no longer in the open-task list (completed elsewhere) are dropped before sending and from the picker state, and the selection is cleared after a block finishes.
+
+Clock accuracy: a kiosk clock can drift, so the countdown follows the server. `useClockOffset` (`src/components/jarvis/useCountdown.ts`) measures server time minus client time once per `serverNow` value (it changes only when the page data refreshes), and `remainingSeconds` applies it. Only `FocusCountdown.tsx` (and the home tile) re-render each second through `useCountdown`; the rest of the focus screen does not. Before the offset is known the countdown renders from `serverNow`, so server and client markup match. A countdown that appears after the page was loaded starts from the real clock instead of the old snapshot. The offset is not exact: `serverNow` is taken when the server renders, and the client measures against it only after the response has arrived and hydrated, so the network and hydration delay is folded in. The countdown can therefore be about 1–3 seconds off and jump by a second when a refresh brings a new offset (see [Known limitations](../reference/known-limitations.md#jarvis)).
+
+Dialogs use `JarvisDialogContent`, which carries the theme (dialogs portal to `<body>`, outside the themed shell) and removes the backdrop blur through the optional `overlayClassName` prop of `DialogContent` in `src/components/ui/dialog.tsx`; blur is too expensive for the kiosk's GPU. `TabsList` in `src/components/ui/tabs.tsx` has a `size` variant (`default` or `touch`) that the task tabs use for larger touch targets.
+
+## Refresh
+
+`src/components/jarvis/AutoRefresh.tsx` calls `router.refresh()`:
+
+- every 5 minutes;
+- when the page becomes visible again;
+- one second after each local midnight in the profile timezone, so "today", the progress and the background roll over.
+
+Before every refresh, scheduled or on recovery, it probes the server: a `HEAD` request for `/logo.svg` with `cache: 'no-store'` and a 5-second timeout (`AbortController`). `navigator.onLine` alone is not enough: with Wi-Fi up but the internet down it stays true, and in Next 16.2 a `router.refresh()` that fails at network level falls back to a hard browser navigation, which would leave the kiosk on Chromium's error page. The probe file sits outside the `/jarvis/:path*` proxy matcher, so it needs no session. While `navigator.onLine` is false the probe fails without a request.
+
+When the probe fails (no network, a timeout, or a non-2xx response) the page is not refreshed. An "Offline" badge appears at the top right, and a 30-second retry starts that probes again and refreshes once as soon as the server answers, then clears the badge and stops. The badge also appears when the page loads offline or an `offline` event fires; the `online` event triggers the same probe-then-refresh. Overlapping triggers share one probe, so the `online` event and a retry tick cannot both refresh.
+
+`src/app/jarvis/error.tsx` and its 30-second retry take over only when the server answers with an error response while rendering, not when it cannot be reached.
+
+## Theme
+
+Tokens (`--jv-bg`, `--jv-panel`, `--jv-edge`, `--jv-accent`, `--jv-text`, `--jv-muted`, `--jv-warn`, plus derived scrim and rail colours) live in `src/app/jarvis/jarvis.css` under `[data-jarvis-theme='cyan']`. JARVIS components use only these variables. The shared primitives they reuse (dialog, tabs, the sonner toaster, the progress ring) read the LifeQuest/shadcn variables instead, so `[data-jarvis-theme]` maps those to the JARVIS tokens: `--background`, `--popover` and `--primary-foreground` to `--jv-bg`; `--foreground`, `--card-foreground` and `--popover-foreground` to `--jv-text`; `--card` to `--jv-panel`; `--primary` and `--ring` to `--jv-accent`; `--muted` (the progress-ring track) to 15 % of `--jv-accent`; `--muted-foreground` to `--jv-muted`; `--border` and `--input` to `--jv-edge`. No LifeQuest colour reaches the kiosk, whichever LifeQuest theme the browser profile has. A new theme is a new `[data-jarvis-theme='name']` block with the same `--jv-*` tokens, selected by the attribute in `JarvisShell.tsx` and `JarvisDialogContent.tsx`. The same file also holds the kiosk behaviour: no mouse cursor on coarse pointers, no text selection, a short fade-in per screen (off under reduced motion), and no overscroll bounce. The bounce is stopped on `html:has([data-jarvis-theme])` and its `body`, because the page scrolls on the root element (`:has()` needs Chromium 105, below the kiosk's 116). The display font (Space Grotesk) is loaded in the layout.
+
+## Backgrounds
+
+`src/lib/jarvis/backgrounds.ts` lists eight photos in `public/images/jarvis/backgrounds/` with a German alt text and a credit. They must not live under `public/jarvis/`: the proxy matcher `/jarvis/:path*` in `src/proxy.ts` also matches public files, and the image optimizer fetches the source without the session cookie, so it would be redirected to `/login` and every image would fail with a 400. `backgroundForDate` picks one per local day from the day number, so the picture is stable all day and changes at midnight, cycling through the list. `JarvisShell.tsx` renders the photo with `next/image` (`fill`, `sizes="1024px"`, `preload`, which replaced the `priority` prop deprecated in Next 16). The default image optimizer serves it as WebP; the global `images.formats` in `next.config.ts` is left at its default, so there is no AVIF variant. A dark gradient (`.jv-scrim`) keeps text readable over the photo. The photos are used under the Unsplash License; credits are in `THIRD_PARTY_NOTICES.md`. Adding a photo means a file, an entry in the list and an entry in the notices file.
+
+## Access and kiosk setup
+
+- Every route requires a signed-in user with completed onboarding. `/jarvis/:path*` is in the middleware matcher in `src/proxy.ts`. A signed-out request goes to `/login?next=<path>`, and after signing in the user lands back on that JARVIS path. `/login` honours only JARVIS paths as `next`; the `next` handling and why `safeNextPath` is strict are in [Authentication, authorization, and privacy](../backend/auth-security.md).
+- On the kiosk, open `/jarvis` on the production domain and sign in once; the session persists in the browser profile. No extra Supabase redirect URL or second deployment is needed.
+- Browser floor: Chromium 116 (the Pi's current version). Avoid CSS or JavaScript features newer than that.
+- Kiosk autostart, the display mode and the operating system are outside this repository.
+
+## Tests
+
+See [Testing and quality checks](../operations/testing.md#jarvis-tests).

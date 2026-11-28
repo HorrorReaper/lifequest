@@ -30,6 +30,7 @@ export const config = {
     '/learn/:path*',
     '/learnings/:path*',
     '/analytics/:path*',
+    '/jarvis/:path*',
     '/api/:path*',
   ],
 }

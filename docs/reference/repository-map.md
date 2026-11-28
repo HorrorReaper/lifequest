@@ -5,7 +5,7 @@
 ```text
 lifequest/
 ├── docs/                    Product and engineering documentation
-├── public/                  Static images, logo, and web manifest
+├── public/                  Static images, logo, and web manifest (`public/images/jarvis/backgrounds/`: the eight JARVIS photos)
 ├── src/
 │   ├── app/                 Next.js routes, layouts, and route handlers
 │   ├── components/          Feature and shared React components
@@ -38,6 +38,7 @@ src/app/
 │   ├── settings/            Profile, theme, consent, account
 │   └── routines/            Routine runner
 ├── api/                     HTTP route handlers
+├── jarvis/                  JARVIS kiosk dashboard: own layout, error boundary and five screens
 ├── auth/callback/           Supabase auth callback
 ├── login/                   Authentication UI
 ├── onboarding/              First-run flow
@@ -61,6 +62,7 @@ src/app/
 | `dashboard/` | Daily briefing and dashboard cards |
 | `dev/` | Private testing/development controls |
 | `habits/` | Habit manager, editor, analytics |
+| `jarvis/` | JARVIS kiosk UI: shell, navigation rail, clock, task check-off, focus timer, auto-refresh (`jarvis.css` theme tokens live in `src/app/jarvis/`) |
 | `journal/` | Field rendering, entry form, mobile wizard, archive, insights |
 | `metrics/` | Standalone metrics: create, log, history, settings dialogs and the list (`lib/metrics.ts` is the data layer) |
 | `layout/` | Standard app shell, navigation, quick actions |
@@ -83,6 +85,7 @@ src/app/
 | Path | Responsibility |
 | --- | --- |
 | `supabase/` | Browser/server/middleware clients and database types |
+| `jarvis/` | JARVIS data: snapshot loader and request cache (`data.ts`, `server.ts`), timezone day bounds (`day.ts`), progress, focus-time helpers (`time.ts`), background list |
 | `nutrition/` | Provider normalization, search, calculations, types |
 | `workouts/` | Workout dataset checks and shared logic |
 | `knowledge/` | Wiki-link parsing and knowledge helpers |
@@ -132,6 +135,7 @@ src/app/
 | Push notifications | `public/sw.js`, `lib/push-*.ts`, `app/api/push/test/route.ts`, `app/api/push/reminders/route.ts` (also served at `app/api/push/evening-review/route.ts`), `components/settings/PushReminderCard.tsx`, `scripts/verify-push-reminders.mjs` |
 | Landing-page traffic | `app/api/landing-events/route.ts`, `lib/landing-*.ts`, `components/admin/LandingTraffic.tsx` |
 | Feedback and beta activation | `components/feedback/FeedbackDialog.tsx`, `lib/feedback.ts`, `components/admin/BetaActivation.tsx`, `lib/activation.ts` |
+| JARVIS kiosk | `app/jarvis/`, `components/jarvis/`, `lib/jarvis/`, `public/images/jarvis/backgrounds/`, `lib/auth-redirect.ts` (login return path); see `docs/features/jarvis.md` |
 | Shared page header, completion control | `components/ui/page-header.tsx`, `components/ui/completion-toggle.tsx` |
 
 | Workout | `components/admin/workouts/`, `WorkoutHub.tsx` |
