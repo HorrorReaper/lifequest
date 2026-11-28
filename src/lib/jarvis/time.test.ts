@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   FOCUS_DEFAULT,
   clampFocusMinutes,
+  focusPrefill,
   formatCountdown,
   greetingFor,
   msUntilNextMinute,
@@ -59,5 +60,23 @@ describe('greetingFor', () => {
     expect(greetingFor(13)).toBe('Guten Tag')
     expect(greetingFor(19)).toBe('Guten Abend')
     expect(greetingFor(2)).toBe('Gute Nacht')
+  })
+})
+
+describe('focusPrefill', () => {
+  const open = ['t1', 't2']
+
+  it('takes a valid duration and an open task from the link', () => {
+    expect(focusPrefill({ dauer: '70', aufgabe: 't1' }, open)).toEqual({ minutes: 70, taskIds: ['t1'] })
+  })
+
+  it('falls back to the default and ignores unknown or closed tasks', () => {
+    expect(focusPrefill({}, open)).toEqual({ minutes: FOCUS_DEFAULT, taskIds: [] })
+    expect(focusPrefill({ dauer: 'abc', aufgabe: 'gone' }, open)).toEqual({ minutes: FOCUS_DEFAULT, taskIds: [] })
+  })
+
+  it('clamps the duration and ignores repeated parameters', () => {
+    expect(focusPrefill({ dauer: '999' }, open).minutes).toBe(240)
+    expect(focusPrefill({ dauer: ['30', '40'], aufgabe: ['t1', 't2'] }, open)).toEqual({ minutes: FOCUS_DEFAULT, taskIds: [] })
   })
 })
