@@ -117,7 +117,9 @@ describe('FocusTimer', () => {
     await act(async () => {
       vi.advanceTimersByTime(30_000)
     })
-    expect(screen.getByText(/^00:(29|30|31)$/)).toBeTruthy()
+    // Under load the countdown's mount effect can run only after this advance (React schedules
+    // passive effects on the real setImmediate); its first sync then follows on the next tick.
+    await waitFor(() => expect(screen.getByText(/^00:(29|30|31)$/)).toBeTruthy())
     expect(mocks.finishFocusSession).not.toHaveBeenCalled()
 
     await act(async () => {
