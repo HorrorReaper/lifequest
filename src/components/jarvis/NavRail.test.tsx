@@ -10,9 +10,21 @@ afterEach(cleanup)
 describe('NavRail', () => {
   it('lists the five screens in German', () => {
     render(<NavRail />)
-    for (const label of ['Home', 'Fokus', 'Aufgaben', 'Automationen', 'Assistent']) {
+    for (const label of ['Home', 'Tag', 'Fokus', 'Aufgaben', 'Systeme']) {
       expect(screen.getByRole('link', { name: label })).toBeTruthy()
     }
+    expect(screen.getAllByRole('link')).toHaveLength(5)
+  })
+
+  it('marks Tag and Systeme as current on their routes', () => {
+    pathname.value = '/jarvis/tag'
+    render(<NavRail />)
+    expect(screen.getByRole('link', { name: 'Tag' }).getAttribute('aria-current')).toBe('page')
+    cleanup()
+    pathname.value = '/jarvis/systeme'
+    render(<NavRail />)
+    expect(screen.getByRole('link', { name: 'Systeme' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('link', { name: 'Systeme' }).getAttribute('href')).toBe('/jarvis/systeme')
   })
 
   it('marks only Home as current on /jarvis', () => {
