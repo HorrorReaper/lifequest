@@ -12,7 +12,7 @@ export default async function JarvisHomePage() {
     <div className="jv-screen grid h-full grid-cols-[1fr_440px] gap-6 p-8">
       <div className="flex flex-col justify-between">
         <Clock timezone={ctx.timezone} displayName={ctx.displayName} serverNow={ctx.serverNow} />
-        <FocusTile session={ctx.activeFocus} serverNow={ctx.serverNow} />
+        <FocusTile initialSession={ctx.activeFocus} serverNow={ctx.serverNow} />
       </div>
       <div className="flex min-h-0 flex-col gap-4">
         <Panel>

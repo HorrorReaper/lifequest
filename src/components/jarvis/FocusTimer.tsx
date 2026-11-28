@@ -17,12 +17,10 @@ const stepButton =
   'grid size-[72px] place-items-center rounded-2xl border border-[var(--jv-edge)] transition-transform active:scale-[0.98]'
 
 export function FocusTimer({
-  userId,
   initialSession,
   serverNow,
   openTasks,
 }: {
-  userId: string
   initialSession: FocusSessionRow | null
   serverNow: number
   openTasks: JarvisTask[]
@@ -30,7 +28,7 @@ export function FocusTimer({
   const [minutes, setMinutes] = useState(FOCUS_DEFAULT)
   const [pickedIds, setTaskIds] = useState<string[]>([])
   const clearPicked = useCallback(() => setTaskIds([]), [])
-  const { session, busy, start, finish, offsetMs } = useFocusSession({ userId, initialSession, serverNow, onFinished: clearPicked })
+  const { session, busy, start, finish, offsetMs } = useFocusSession({ initialSession, serverNow, onFinished: clearPicked })
   // Tasks completed elsewhere drop out of openTasks on refresh; never keep or send them.
   const taskIds = useMemo(() => pickedIds.filter((id) => openTasks.some((t) => t.id === id)), [pickedIds, openTasks])
   const [confirmCancel, setConfirmCancel] = useState(false)

@@ -8,17 +8,11 @@ const mocks = vi.hoisted(() => ({
   startFocusSession: vi.fn(),
   startCommittedFocusSession: vi.fn(),
   finishFocusSession: vi.fn(),
-  maybeSingle: vi.fn(),
   refresh: vi.fn(),
   toast: Object.assign(vi.fn(), { error: vi.fn() }),
 }))
 
-vi.mock('@/lib/supabase/client', () => ({
-  createClient: () => {
-    const chain = { select: () => chain, eq: () => chain, maybeSingle: mocks.maybeSingle }
-    return { from: () => chain }
-  },
-}))
+vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh }) }))
 vi.mock('sonner', () => ({ toast: mocks.toast }))
 vi.mock('@/lib/focus-session-actions', () => ({
@@ -52,7 +46,7 @@ const user = () => userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
 describe('FocusTimer', () => {
   it('defaults to 90 minutes and steps by 5 within 1–240', async () => {
-    render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
     expect(screen.getByText('90 Min')).toBeTruthy()
     await user().click(screen.getByRole('button', { name: '5 Minuten mehr' }))
     expect(screen.getByText('95 Min')).toBeTruthy()
@@ -61,16 +55,15 @@ describe('FocusTimer', () => {
   })
 
   it('starts a plain session with the chosen duration', async () => {
-    render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
     await user().click(screen.getByRole('button', { name: 'Fokus starten' }))
     await waitFor(() => expect(mocks.startFocusSession).toHaveBeenCalledWith(expect.anything(), 90, undefined))
     expect(await screen.findByText('1:30:00')).toBeTruthy()
   })
 
-  it('starts a committed session with the linked tasks and reads the new session back', async () => {
-    mocks.startCommittedFocusSession.mockResolvedValue(undefined)
-    mocks.maybeSingle.mockResolvedValue({ data: session({ committed_task_ids: ['t1'] }), error: null })
-    render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+  it('starts a committed session with the linked tasks and shows the session the RPC returns', async () => {
+    mocks.startCommittedFocusSession.mockResolvedValue(session({ committed_task_ids: ['t1'] }))
+    render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
     const u = user()
     await u.click(screen.getByRole('button', { name: 'Aufgaben verknüpfen' }))
     await u.click(await screen.findByRole('button', { name: 'Bericht' }))
@@ -84,14 +77,14 @@ describe('FocusTimer', () => {
   })
 
   it('drops a linked task that is no longer open instead of keeping or sending it', async () => {
-    const { rerender } = render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    const { rerender } = render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
     const u = user()
     await u.click(screen.getByRole('button', { name: 'Aufgaben verknüpfen' }))
     await u.click(await screen.findByRole('button', { name: 'Bericht' }))
     await u.click(screen.getByRole('button', { name: 'Fertig' }))
     expect(screen.getByRole('button', { name: '1 Aufgabe verknüpft' })).toBeTruthy()
 
-    rerender(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={[]} />)
+    rerender(<FocusTimer initialSession={null} serverNow={NOW} openTasks={[]} />)
     expect(screen.getByRole('button', { name: 'Aufgaben verknüpfen' })).toBeTruthy()
     await u.click(screen.getByRole('button', { name: 'Fokus starten' }))
     await waitFor(() => expect(mocks.startFocusSession).toHaveBeenCalledWith(expect.anything(), 90, undefined))
@@ -99,7 +92,7 @@ describe('FocusTimer', () => {
   })
 
   it('shows the cancel dialog without a backdrop blur', async () => {
-    render(<FocusTimer userId="user-1" initialSession={session()} serverNow={NOW} openTasks={tasks} />)
+    render(<FocusTimer initialSession={session()} serverNow={NOW} openTasks={tasks} />)
     await user().click(screen.getByRole('button', { name: 'Abbrechen' }))
     const overlay = await waitFor(() => {
       const el = document.querySelector('[data-slot="dialog-overlay"]')
@@ -114,7 +107,7 @@ describe('FocusTimer', () => {
     mocks.startFocusSession.mockImplementation(async () =>
       session({ planned_minutes: 1, started_at: new Date(Date.now()).toISOString() }),
     )
-    render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
     await act(async () => {
       vi.advanceTimersByTime(10 * 60_000)
     })
@@ -136,7 +129,7 @@ describe('FocusTimer', () => {
 
   it('reports a failed start instead of swallowing it', async () => {
     mocks.startFocusSession.mockRejectedValue(new Error('boom'))
-    render(<FocusTimer userId="user-1" initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
     await user().click(screen.getByRole('button', { name: 'Fokus starten' }))
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith('Fokus konnte nicht gestartet werden.'))
     expect(screen.getByRole('button', { name: 'Fokus starten' })).toBeTruthy()
@@ -144,7 +137,7 @@ describe('FocusTimer', () => {
 
   it('finishes automatically at zero and shows the XP', async () => {
     render(
-      <FocusTimer userId="user-1" initialSession={session({ planned_minutes: 1 })} serverNow={NOW} openTasks={tasks} />,
+      <FocusTimer initialSession={session({ planned_minutes: 1 })} serverNow={NOW} openTasks={tasks} />,
     )
     await act(async () => {
       vi.advanceTimersByTime(61_000)
@@ -157,7 +150,6 @@ describe('FocusTimer', () => {
   it('closes an already expired session on load', async () => {
     render(
       <FocusTimer
-        userId="user-1"
         initialSession={session({ started_at: '2026-11-27T07:00:00.000Z' })}
         serverNow={NOW}
         openTasks={tasks}
@@ -170,7 +162,6 @@ describe('FocusTimer', () => {
     mocks.finishFocusSession.mockRejectedValue(new Error('offline'))
     render(
       <FocusTimer
-        userId="user-1"
         initialSession={session({ started_at: '2026-11-27T07:00:00.000Z' })}
         serverNow={NOW}
         openTasks={tasks}
@@ -185,8 +176,57 @@ describe('FocusTimer', () => {
     expect(mocks.finishFocusSession).toHaveBeenCalledTimes(1)
   })
 
+  it('adopts a session started elsewhere from a refreshed snapshot', async () => {
+    const { rerender } = render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    expect(screen.getByRole('button', { name: 'Fokus starten' })).toBeTruthy()
+    rerender(<FocusTimer initialSession={session()} serverNow={NOW + 60_000} openTasks={tasks} />)
+    expect(await screen.findByRole('button', { name: 'Abschließen' })).toBeTruthy()
+  })
+
+  it('returns to the start screen when a refreshed snapshot has no session any more', async () => {
+    const { rerender } = render(
+      <FocusTimer initialSession={session()} serverNow={NOW} openTasks={tasks} />,
+    )
+    expect(screen.getByRole('button', { name: 'Abschließen' })).toBeTruthy()
+    rerender(<FocusTimer initialSession={null} serverNow={NOW + 60_000} openTasks={tasks} />)
+    expect(await screen.findByRole('button', { name: 'Fokus starten' })).toBeTruthy()
+    // Cancelled elsewhere: the old block must not keep counting and close itself at zero.
+    await act(async () => {
+      vi.advanceTimersByTime(91 * 60_000)
+    })
+    expect(mocks.finishFocusSession).not.toHaveBeenCalled()
+  })
+
+  it('ignores a snapshot taken before a block was started on this screen', async () => {
+    const { rerender } = render(<FocusTimer initialSession={null} serverNow={NOW} openTasks={tasks} />)
+    await act(async () => {
+      vi.advanceTimersByTime(10_000)
+    })
+    await user().click(screen.getByRole('button', { name: 'Fokus starten' }))
+    expect(await screen.findByRole('button', { name: 'Abschließen' })).toBeTruthy()
+    // A refresh that was already in flight when the block started still says "no session".
+    rerender(<FocusTimer initialSession={null} serverNow={NOW + 5_000} openTasks={tasks} />)
+    expect(screen.getByRole('button', { name: 'Abschließen' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Fokus starten' })).toBeNull()
+  })
+
+  it('retries a failed automatic close once after each refresh', async () => {
+    mocks.finishFocusSession.mockRejectedValue(new Error('offline'))
+    const expired = session({ started_at: '2026-11-27T07:00:00.000Z' })
+    const { rerender } = render(
+      <FocusTimer initialSession={expired} serverNow={NOW} openTasks={tasks} />,
+    )
+    await waitFor(() => expect(mocks.finishFocusSession).toHaveBeenCalledTimes(1))
+    rerender(<FocusTimer initialSession={expired} serverNow={NOW + 300_000} openTasks={tasks} />)
+    await waitFor(() => expect(mocks.finishFocusSession).toHaveBeenCalledTimes(2))
+    await act(async () => {
+      vi.advanceTimersByTime(5_000)
+    })
+    expect(mocks.finishFocusSession).toHaveBeenCalledTimes(2)
+  })
+
   it('cancels only after confirmation', async () => {
-    render(<FocusTimer userId="user-1" initialSession={session()} serverNow={NOW} openTasks={tasks} />)
+    render(<FocusTimer initialSession={session()} serverNow={NOW} openTasks={tasks} />)
     const u = user()
     await u.click(screen.getByRole('button', { name: 'Abbrechen' }))
     expect(mocks.finishFocusSession).not.toHaveBeenCalled()

@@ -25,7 +25,7 @@ Behaviour of the home screen:
 - The clock shows the profile timezone's time (`HH:mm`, 24-hour) and the long German date. It renders once from the server's `serverNow` so the server render and hydration agree, then switches to the client clock and re-renders once per minute, on the minute.
 - The greeting depends on the local hour (`greetingFor` in `src/lib/jarvis/time.ts`): 05–10 Morgen, 11–17 Tag, 18–22 Abend, otherwise "Gute Nacht". The profile `username` is appended when set.
 - "Als Nächstes" lists the first three tasks that are due today or overdue. When none are due it lists the first three open tasks instead. When some are due, it does not top the list up from other open tasks (see [Known limitations](../reference/known-limitations.md#jarvis)). With no open tasks it says "Alles erledigt – stark."
-- The focus tile links to `/jarvis/focus`. It reads "90-Min-Fokus starten" with no session, or "Fokus läuft" with the remaining time.
+- The focus tile (`FocusTile.tsx`) links to `/jarvis/focus`. It reads "90-Min-Fokus starten" with no session, or "Fokus läuft" with the remaining time. It runs the same session hook as the focus screen (`useFocusSession`), so a block that runs out while Home is showing is closed as `completed` with the same XP toast instead of standing at 00:00.
 
 Each task row is 72 px tall with a 56 px check target, shows "Überfällig", "Heute" or `DD.MM.` for the due date, and the priority (Hoch, Mittel, Niedrig).
 
@@ -80,13 +80,14 @@ Any failed query throws, so the snapshot is all or nothing.
 Setup:
 
 - Duration 1–240 minutes (`clampFocusMinutes` in `src/lib/jarvis/time.ts`), default 90, changed in steps of 5 with the minus and plus buttons, or by the presets 25, 50, 90 and 120.
-- "Aufgaben verknüpfen" opens a dialog with the open tasks; one to three can be linked (none is also allowed). Starting with linked tasks calls `start_committed_focus_session` and reads the new session back, because that RPC returns nothing. Starting without calls `start_focus_session`, which returns the already running session if there is one.
+- "Aufgaben verknüpfen" opens a dialog with the open tasks; one to three can be linked (none is also allowed). Starting with linked tasks calls `start_committed_focus_session`; starting without calls `start_focus_session`. Both RPCs return the session row as jsonb (the already running session if there is one), and `src/lib/focus-session-actions.ts` passes it on as a `FocusSessionRow`, so nothing is read back.
 - A failed start shows "Fokus konnte nicht gestartet werden."
 
 Running:
 
 - A ring and the remaining time, with the linked tasks, "Abschließen" and "Abbrechen". Cancelling asks for confirmation first ("Abgebrochene Blöcke bringen keine XP."); "Abschließen" closes the block as completed before the time is up.
-- The block closes itself as `completed` when it reaches zero, through one `setTimeout` for the remaining time (not a per-second poll). A session that is already expired when the page loads is closed at once. The attempt is made once per session; if it fails, "Die Fokus-Sitzung konnte nicht beendet werden." appears and the "Abschließen" button stays available. A toast reports "Fokus abgeschlossen · +N XP" when XP was paid.
+- The block closes itself as `completed` when it reaches zero, through one `setTimeout` for the remaining time (not a per-second poll). A session that is already expired when the page loads is closed at once. The attempt is made once per session and snapshot (`${session.id}|${serverNow}`); if it fails, "Die Fokus-Sitzung konnte nicht beendet werden." appears, the "Abschließen" button stays available, and the next refresh tries once more. A toast reports "Fokus abgeschlossen · +N XP" when XP was paid.
+- The screen follows the refreshed snapshot. Each new `serverNow` replaces the local session with the snapshot's `activeFocus` (`useFocusSession` in `src/components/jarvis/useFocusSession.ts`), so a block started, cancelled or finished on another device shows up at the next refresh; a block cancelled elsewhere stops counting. Two exceptions keep a local change from being undone: while a start or finish is in flight the snapshot waits until it has settled, and a snapshot taken before the last local start or finish (compared in server time through the clock offset) is ignored.
 - There is **no pause**.
 - Linked task ids that are no longer in the open-task list (completed elsewhere) are dropped before sending and from the picker state, and the selection is cleared after a block finishes.
 
@@ -102,9 +103,11 @@ Dialogs use `JarvisDialogContent`, which carries the theme (dialogs portal to `<
 - when the page becomes visible again;
 - one second after each local midnight in the profile timezone, so "today", the progress and the background roll over.
 
-While `navigator.onLine` is false these scheduled refreshes are skipped. An "Offline" badge appears at the top right when the page loads offline or an `offline` event fires. While it shows, a 30-second retry checks `navigator.onLine` as a safety net for a missed `online` event; on reconnecting (the `online` event or the retry) the badge clears and the page refreshes once.
+Before every refresh, scheduled or on recovery, it probes the server: a `HEAD` request for `/logo.svg` with `cache: 'no-store'` and a 5-second timeout (`AbortController`). `navigator.onLine` alone is not enough: with Wi-Fi up but the internet down it stays true, and in Next 16.2 a `router.refresh()` that fails at network level falls back to a hard browser navigation, which would leave the kiosk on Chromium's error page. The probe file sits outside the `/jarvis/:path*` proxy matcher, so it needs no session. While `navigator.onLine` is false the probe fails without a request.
 
-"Online but the server is unreachable" is not covered by the badge; a failing refresh ends in `error.tsx` and its 30-second retry.
+When the probe fails (no network, a timeout, or a non-2xx response) the page is not refreshed. An "Offline" badge appears at the top right, and a 30-second retry starts that probes again and refreshes once as soon as the server answers, then clears the badge and stops. The badge also appears when the page loads offline or an `offline` event fires; the `online` event triggers the same probe-then-refresh. Overlapping triggers share one probe, so the `online` event and a retry tick cannot both refresh.
+
+`src/app/jarvis/error.tsx` and its 30-second retry take over only when the server answers with an error response while rendering, not when it cannot be reached.
 
 ## Theme
 

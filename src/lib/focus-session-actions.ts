@@ -32,10 +32,12 @@ export async function startCommittedFocusSession(
   supabase: SupabaseClient,
   minutes: number,
   taskIds: string[],
-): Promise<void> {
-  const { error } = await supabase.rpc('start_committed_focus_session', {
+): Promise<FocusSessionRow> {
+  // Returns the new session, or the already running one if there is one (as jsonb).
+  const { data, error } = await supabase.rpc('start_committed_focus_session', {
     p_planned_minutes: minutes,
     p_task_ids: taskIds,
   })
   if (error) throw error
+  return data as FocusSessionRow
 }
