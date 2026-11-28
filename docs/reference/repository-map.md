@@ -62,7 +62,7 @@ src/app/
 | `dashboard/` | Daily briefing and dashboard cards |
 | `dev/` | Private testing/development controls |
 | `habits/` | Habit manager, editor, analytics |
-| `jarvis/` | JARVIS kiosk UI: shell, navigation rail, clock, task check-off, focus timer, auto-refresh (`jarvis.css` theme tokens live in `src/app/jarvis/`) |
+| `jarvis/` | JARVIS kiosk UI: shell, navigation rail, clock, "Jetzt im Plan", Tag tabs, plan timeline, agenda, task check-off, focus timer, auto-refresh (`jarvis.css` theme tokens live in `src/app/jarvis/`) |
 | `journal/` | Field rendering, entry form, mobile wizard, archive, insights |
 | `metrics/` | Standalone metrics: create, log, history, settings dialogs and the list (`lib/metrics.ts` is the data layer) |
 | `layout/` | Standard app shell, navigation, quick actions |
@@ -85,7 +85,7 @@ src/app/
 | Path | Responsibility |
 | --- | --- |
 | `supabase/` | Browser/server/middleware clients and database types |
-| `jarvis/` | JARVIS data: snapshot loader and request cache (`data.ts`, `server.ts`), timezone day bounds (`day.ts`), progress, focus-time helpers (`time.ts`), background list |
+| `jarvis/` | JARVIS data: snapshot loader, Tag loader and request caches (`data.ts`, `day-data.ts`, `server.ts`), plan and agenda models (`plan.ts`, `agenda.ts`), timezone day bounds (`day.ts`), progress, focus-time helpers (`time.ts`), background list |
 | `nutrition/` | Provider normalization, search, calculations, types |
 | `workouts/` | Workout dataset checks and shared logic |
 | `knowledge/` | Wiki-link parsing and knowledge helpers |
