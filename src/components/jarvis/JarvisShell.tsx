@@ -3,14 +3,18 @@ import { Toaster } from '@/components/ui/sonner'
 import type { JarvisBackground } from '@/lib/jarvis/backgrounds'
 import { AutoRefresh } from './AutoRefresh'
 import { NavRail } from './NavRail'
+import { NightMode } from './NightMode'
 
 export function JarvisShell({
   background,
   timezone,
+  serverNow,
   children,
 }: {
   background: JarvisBackground | null
   timezone: string
+  /** Server clock at render time; seeds the night-mode clock. */
+  serverNow: number
   children: React.ReactNode
 }) {
   return (
@@ -27,6 +31,7 @@ export function JarvisShell({
         </div>
         <Toaster position="top-center" />
         <AutoRefresh timezone={timezone} />
+        <NightMode timezone={timezone} serverNow={serverNow} />
       </div>
     </div>
   )
