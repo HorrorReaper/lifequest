@@ -190,7 +190,8 @@ Compromises of the kiosk dashboard ([JARVIS command center](../features/jarvis.m
 - The Offline badge means "the reachability probe before a refresh failed" (`/logo.svg`, 5-second timeout, see [Refresh](../features/jarvis.md#refresh)). It appears only at the next scheduled refresh, visibility change or `offline` event, so a connection that drops between refreshes shows up to five minutes late. A server that answers the probe but fails the refresh with an error response still ends in `src/app/jarvis/error.tsx`, which retries every 30 seconds.
 - Home shows tasks due today or overdue only, when any exist; it does not top the three slots up from other open tasks. With one task due, the list has one row even though more are open.
 - Automationen and Assistent are placeholders, shown together on `/jarvis/systeme`.
-- The Tag screen only displays: the day plan cannot be edited there, blocks cannot be checked off, and a focus block cannot be started from a plan block.
+- The Tag screen only displays: the day plan cannot be edited there and blocks cannot be checked off. "Fokus starten" on a plan block only opens the pre-filled focus screen; the start is a second tap there.
+- Night mode times (20:00–06:00) and the 2-minute wake are constants in `src/lib/jarvis/night.ts`, not a setting. The panel's backlight stays on.
 - The agenda shows LifeQuest data only (day plans, task due dates, contact occasions). External calendars (Google, Outlook, ICS) are not connected.
 - Contact occasions show the event title and its kind, not the contact's name, because the occurrence data carries no name.
 - JARVIS shows no metrics.

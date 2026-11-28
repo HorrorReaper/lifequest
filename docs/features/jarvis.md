@@ -68,7 +68,7 @@ Any failed query throws, so the snapshot is all or nothing.
 
 ## Tag screen
 
-`/jarvis/tag` (`src/app/jarvis/tag/page.tsx`) shows the day plan and a seven-day agenda. Both views only display data; the plan is edited in LifeQuest under `/plan`, and nothing on this screen checks off tasks or starts a focus block. The view comes from `?ansicht` (`kalender` shows the agenda, anything else the plan); the tabs in `TagTabs.tsx` are links, so the selected view survives `router.refresh()`.
+`/jarvis/tag` (`src/app/jarvis/tag/page.tsx`) shows the day plan and a seven-day agenda. Both views only display data; the plan is edited in LifeQuest under `/plan`, and nothing on this screen checks off tasks. The plan view links to a pre-filled focus screen (see [Plan view](#plan-view)), but the block is only started there. The view comes from `?ansicht` (`kalender` shows the agenda, anything else the plan); the tabs in `TagTabs.tsx` are links, so the selected view survives `router.refresh()`.
 
 ### Data
 
@@ -85,6 +85,8 @@ When today's plan links tasks, one more query (`tasks`, `.in('id', …)`, filter
 `src/lib/jarvis/plan.ts` maps `DayPlanBlock`s with `toPlanBlocks`: a block links a task when `source_type` is `task`; an end earlier than the start counts as `24:00`; a block whose end equals its start, or with an unparsable time, is dropped. `planNow` uses `splitPlanByTime` from `src/lib/dashboard-plan.ts`, so blocks are sorted and classified exactly as on the LifeQuest dashboard (past = ended, current = the first block running now, upcoming = starting later), and adds the next block, the minutes left and the progress through the current block.
 
 `PlanTimeline.tsx` lists the blocks as rows: past rows are dimmed and, when they link a task, show "erledigt" with a check or "offen" in `--jv-warn`; the current row has an accent border, a progress bar and the time left; on mount and whenever the current block changes it is scrolled to the middle of the list. Without blocks the view shows the same empty state as the Home panel.
+
+The current block and the next block (`planNow().next`) carry a 56 px "Fokus starten" link built by `focusHref`: `/jarvis/focus?dauer=N`, plus `&aufgabe=<taskId>` when the block links a task. `focusMinutesFor` sets `N` to the time left for a running block and to the full length for a block that has not started, clamped to 1–240; it follows the minute tick, so the link stays current. The focus screen pre-fills duration and task from these parameters (see [Focus timer](#focus-timer)); the link itself starts nothing.
 
 "Now" is the minute of the day in the profile timezone (`minutesNowInTimezone`). `useLocalMinutes` (`src/components/jarvis/useLocalMinutes.ts`) renders first from the loader's `serverNow`, so server render and hydration agree, then switches to the client clock and re-renders once per minute, on the minute. It is shared by the plan view and the Home panel.
 
@@ -115,6 +117,7 @@ When today's plan links tasks, one more query (`tasks`, `.in('id', …)`, filter
 Setup:
 
 - Duration 1–240 minutes (`clampFocusMinutes` in `src/lib/jarvis/time.ts`), default 90, changed in steps of 5 with the minus and plus buttons, or by the presets 25, 50, 90 and 120.
+- Pre-fill from a plan block: `src/app/jarvis/focus/page.tsx` reads `?dauer` and `?aufgabe` through `focusPrefill` (`src/lib/jarvis/time.ts`). Only a single numeric `dauer` counts (clamped to 1–240, otherwise 90), and `aufgabe` only when it is one of the open tasks (otherwise no task). They become the timer's starting duration and linked task; a running session is still shown instead.
 - "Aufgaben verknüpfen" opens a dialog with the open tasks; one to three can be linked (none is also allowed). Starting with linked tasks calls `start_committed_focus_session`; starting without calls `start_focus_session`. Both RPCs return the session row as jsonb (the already running session if there is one), and `src/lib/focus-session-actions.ts` passes it on as a `FocusSessionRow`, so nothing is read back.
 - A failed start shows "Fokus konnte nicht gestartet werden."
 
@@ -129,6 +132,12 @@ Running:
 Clock accuracy: a kiosk clock can drift, so the countdown follows the server. `useClockOffset` (`src/components/jarvis/useCountdown.ts`) measures server time minus client time once per `serverNow` value (it changes only when the page data refreshes), and `remainingSeconds` applies it. Only `FocusCountdown.tsx` (and the home tile) re-render each second through `useCountdown`; the rest of the focus screen does not. Before the offset is known the countdown renders from `serverNow`, so server and client markup match. A countdown that appears after the page was loaded starts from the real clock instead of the old snapshot. The offset is not exact: `serverNow` is taken when the server renders, and the client measures against it only after the response has arrived and hydrated, so the network and hydration delay is folded in. The countdown can therefore be about 1–3 seconds off and jump by a second when a refresh brings a new offset (see [Known limitations](../reference/known-limitations.md#jarvis)).
 
 Dialogs use `JarvisDialogContent`, which carries the theme (dialogs portal to `<body>`, outside the themed shell) and removes the backdrop blur through the optional `overlayClassName` prop of `DialogContent` in `src/components/ui/dialog.tsx`; blur is too expensive for the kiosk's GPU. `TabsList` in `src/components/ui/tabs.tsx` has a `size` variant (`default` or `touch`) that the task tabs use for larger touch targets.
+
+## Night mode
+
+`src/components/jarvis/NightMode.tsx`, mounted in `JarvisShell.tsx`, covers the whole 1024×600 box from **20:00 to 06:00** in the profile timezone (`NIGHT_START_MINUTES` and `NIGHT_END_MINUTES` in `src/lib/jarvis/night.ts`; `isNight` handles the window across midnight). It shows a black screen with only the time (`HH:mm`, display font, 20 % opacity), no photo and no navigation. The clock moves to another of six positions every 5 minutes (`nightClockOffset`), so nothing burns into the panel.
+
+A tap anywhere wakes the kiosk for 2 minutes (`NIGHT_WAKE_MS`), after which night mode returns. The wake is handled on `click` on the overlay itself, so the tap never reaches the button underneath. "Now" comes from `useLocalMinutes`, seeded by the layout's `serverNow` (the snapshot's, or the render time when the snapshot failed), so the overlay switches on at 20:00 without a refresh. Auto-refresh keeps running underneath. The browser cannot switch the panel's backlight off, so black still glows slightly.
 
 ## Refresh
 
