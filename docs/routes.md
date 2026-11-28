@@ -58,9 +58,10 @@ Own layout (`src/app/jarvis/layout.tsx`) without `AppShell`, top bar or bottom n
 | `/jarvis/tag` | User | Day plan timeline (`?ansicht=plan`, default) or seven-day agenda (`?ansicht=kalender`); display only |
 | `/jarvis/focus` | User | Focus timer: 1–240 minutes, up to three linked tasks, no pause |
 | `/jarvis/tasks` | User | Tasks due today or overdue, and all open tasks (at most 50), with check-off and undo |
-| `/jarvis/systeme` | User | "Demnächst" cards for Automationen and Assistent |
+| `/jarvis/systeme` | User | Automationen ("Demnächst") and a link to the Assistent |
+| `/jarvis/systeme/assistent` | User | Assistant with two preset questions, answered by `POST /api/chat` (admin + assistant consent) |
 | `/jarvis/automations` | User | Redirects to `/jarvis/systeme` |
-| `/jarvis/assistant` | User | Redirects to `/jarvis/systeme` |
+| `/jarvis/assistant` | User | Redirects to `/jarvis/systeme/assistent` |
 
 ## Journal pages
 
@@ -111,7 +112,7 @@ All admin pages live under the immersive `AdminShell`.
 | `GET`/`POST /api/push/reminders` | Cron secret | Sends the morning (Daily Plan) and evening review reminders to everyone due now; called every 15 minutes by the scheduler |
 | `GET`/`POST /api/push/evening-review` | Cron secret | The same handler as `/api/push/reminders`, kept for a scheduler set up before it |
 | `DELETE /api/account` | User | Permanently deletes the authenticated account after email confirmation |
-| `POST /api/chat` | Admin + consent | Contextual AI assistant and supported app actions |
+| `POST /api/chat` | Admin + consent | Contextual AI assistant and supported app actions; context includes today's day plan (also used by the JARVIS Assistent) |
 | `POST /api/goals/[goalId]/quest-suggestions` | Admin | Generates three structured quest suggestions (goals themselves are open to all users; only this AI step is admin-only) |
 | `GET /api/admin/nutrition/foods/search?q=` | Trusted admin | Parallel USDA/Open Food Facts search |
 | `GET /api/admin/nutrition/foods/barcode/[code]` | Trusted admin | Barcode lookup with provider fallback |

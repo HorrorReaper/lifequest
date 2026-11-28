@@ -18,8 +18,10 @@ The interface text is German (`lang="de"` on the layout).
 | `/jarvis/tag` | `src/app/jarvis/tag/page.tsx` | Tag: two link tabs (`TagTabs.tsx`), Plan (`?ansicht=plan`, the default) and Kalender (`?ansicht=kalender`). See [Tag screen](#tag-screen). |
 | `/jarvis/focus` | `src/app/jarvis/focus/page.tsx` | Focus timer (`FocusTimer.tsx`): setup, or the running countdown. |
 | `/jarvis/tasks` | `src/app/jarvis/tasks/page.tsx` | Progress panel above two tabs: "Heute & überfällig" and "Alle offenen" (`TaskBoard.tsx`), each with a count. |
-| `/jarvis/systeme` | `src/app/jarvis/systeme/page.tsx` | Two "Demnächst" cards side by side (`ComingSoonPanel` in `ComingSoon.tsx`): Automationen (later n8n workflow control) and Assistent (a later AI assistant). |
-| `/jarvis/automations`, `/jarvis/assistant` | `src/app/jarvis/automations/page.tsx`, `src/app/jarvis/assistant/page.tsx` | Redirect to `/jarvis/systeme` (the former placeholders). |
+| `/jarvis/systeme` | `src/app/jarvis/systeme/page.tsx` | Two cards side by side: Automationen ("Demnächst", `ComingSoonPanel` in `ComingSoon.tsx`, later n8n workflow control) and Assistent, a link panel with "Öffnen" to `/jarvis/systeme/assistent`. |
+| `/jarvis/systeme/assistent` | `src/app/jarvis/systeme/assistent/page.tsx` | The assistant (`AssistantScreen.tsx`). See [Assistent](#assistent). |
+| `/jarvis/automations` | `src/app/jarvis/automations/page.tsx` | Redirects to `/jarvis/systeme` (the former placeholder). |
+| `/jarvis/assistant` | `src/app/jarvis/assistant/page.tsx` | Redirects to `/jarvis/systeme/assistent`. |
 
 Behaviour of the home screen:
 
@@ -62,7 +64,7 @@ Any failed query throws, so the snapshot is all or nothing.
 
 ### Layout failures
 
-`src/app/jarvis/layout.tsx` also calls `getJarvisContext()`, to pick the background and timezone. `error.tsx` does not wrap its own segment's layout, so the layout catches a failed snapshot (rethrowing Next control-flow errors such as the login redirect with `unstable_rethrow`) and renders the shell with UTC fallbacks. Only the three data screens (Home, Fokus, Aufgaben) call `getJarvisContext()` again; React's `cache()` replays the same rejection there and `src/app/jarvis/error.tsx` takes over inside the shell, so the navigation rail stays visible. The Tag screen loads its own data through `getJarvisDay()` (see [Tag screen](#tag-screen)); a failure there also ends in `error.tsx`. Systeme loads no data: on it a failed snapshot only shows as the shell's UTC fallbacks (background and midnight refresh by the UTC date), with no retry screen; the next scheduled refresh tries again.
+`src/app/jarvis/layout.tsx` also calls `getJarvisContext()`, to pick the background and timezone. `error.tsx` does not wrap its own segment's layout, so the layout catches a failed snapshot (rethrowing Next control-flow errors such as the login redirect with `unstable_rethrow`) and renders the shell with UTC fallbacks. Only the three data screens (Home, Fokus, Aufgaben) call `getJarvisContext()` again; React's `cache()` replays the same rejection there and `src/app/jarvis/error.tsx` takes over inside the shell, so the navigation rail stays visible. The Tag screen loads its own data through `getJarvisDay()` (see [Tag screen](#tag-screen)); a failure there also ends in `error.tsx`. Systeme and the Assistent screen load no snapshot data: on them a failed snapshot only shows as the shell's UTC fallbacks (background and midnight refresh by the UTC date), with no retry screen; the next scheduled refresh tries again.
 
 `error.tsx` shows "Verbindung wird wiederhergestellt …", retries on its own after 30 seconds (there is nobody at a kiosk to press a button) and has a "Jetzt neu laden" button.
 
@@ -97,6 +99,17 @@ When today's plan links tasks, one more query (`tasks`, `.in('id', …)`, filter
 3. tasks due that day: open before done, then by title (German collation). Done tasks are dimmed and struck through.
 
 `AgendaList.tsx` renders a day without entries as "Nichts geplant", and adds "Anlässe gerade nicht verfügbar" below the list when occasions could not be loaded. The list scrolls by touch.
+
+## Assistent
+
+`/jarvis/systeme/assistent` (`src/components/jarvis/AssistantScreen.tsx`) asks the LifeQuest chat (`POST /api/chat`, see [API](../backend/api.md)) preset questions; there is no keyboard on the kiosk. The questions are `ASSISTANT_QUESTIONS` in `src/lib/jarvis/assistant.ts`: "Was steht heute an?" and "Was sollte ich als Nächstes tun?". It is reached from the Assistent card on Systeme, and the rail keeps "Systeme" active.
+
+- Left: one large tile per question (about 140 px high); the last asked one is highlighted in the accent colour. Right: the answer panel. Before the first question it reads "Tippe links auf eine Frage.".
+- A tap calls `ask(question)` in `useAssistant.ts`, which posts `{ messages: [{ role: 'user', content: question }] }` to `/api/chat`. Each tap is a fresh, single question; there is no conversation history. While waiting the panel reads "JARVIS denkt nach …" and both tiles are disabled; a second ask is ignored. After 30 seconds the request is aborted.
+- The reply is rendered with `react-markdown`, limited to paragraphs, lists, emphasis and strong text, and scrolls by touch. The asked question stands above it.
+- The chat may run one of its actions. When the response reports `status: 'completed'` for `create_task`, `complete_task`, `create_habit` or `check_habit`, the panel shows "✓ Aufgabe angelegt", "✓ Aufgabe abgehakt", "✓ Habit angelegt" or "✓ Habit abgehakt" (`assistantActionNotice`), a toast repeats it and `router.refresh()` reloads the data. Journal analysis and `none` change nothing and show no notice.
+- Errors are shown in German (`assistantErrorMessage`), never the server's English text: 401 "Du bist abgemeldet. Melde dich in JARVIS neu an.", 403 (no admin account or the assistant not enabled) "Schalte den Assistenten in LifeQuest unter Einstellungen ein.", 503 "Der Assistent ist noch nicht eingerichtet.", the timeout "JARVIS hat zu lange auf eine Antwort gewartet.", anything else "JARVIS konnte gerade nicht antworten.". An "Erneut fragen" button repeats the last question.
+- Voice input is planned for later; it is meant to call the same `ask(question)`.
 
 ## Checking off tasks
 
