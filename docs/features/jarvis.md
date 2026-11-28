@@ -112,7 +112,7 @@ Tokens (`--jv-bg`, `--jv-panel`, `--jv-edge`, `--jv-accent`, `--jv-text`, `--jv-
 
 ## Backgrounds
 
-`src/lib/jarvis/backgrounds.ts` lists eight photos in `public/jarvis/backgrounds/` with a German alt text and a credit. `backgroundForDate` picks one per local day from the day number, so the picture is stable all day and changes at midnight, cycling through the list. A dark gradient (`.jv-scrim`) keeps text readable over the photo. The photos are used under the Unsplash License; credits are in `THIRD_PARTY_NOTICES.md`. Adding a photo means a file, an entry in the list and an entry in the notices file.
+`src/lib/jarvis/backgrounds.ts` lists eight photos in `public/images/jarvis/backgrounds/` with a German alt text and a credit. They must not live under `public/jarvis/`: the proxy matcher `/jarvis/:path*` in `src/proxy.ts` also matches public files, and the image optimizer fetches the source without the session cookie, so it would be redirected to `/login` and every image would fail with a 400. `backgroundForDate` picks one per local day from the day number, so the picture is stable all day and changes at midnight, cycling through the list. A dark gradient (`.jv-scrim`) keeps text readable over the photo. The photos are used under the Unsplash License; credits are in `THIRD_PARTY_NOTICES.md`. Adding a photo means a file, an entry in the list and an entry in the notices file.
 
 ## Access and kiosk setup
 

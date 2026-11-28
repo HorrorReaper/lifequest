@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { JARVIS_BACKGROUNDS, backgroundForDate } from './backgrounds'
 
@@ -22,5 +24,13 @@ describe('backgroundForDate', () => {
   })
   it('ships eight backgrounds', () => {
     expect(JARVIS_BACKGROUNDS).toHaveLength(8)
+  })
+  it('serves every photo from public/images, outside the /jarvis proxy matcher', () => {
+    // A file under public/jarvis/ is caught by the proxy's /jarvis/:path* matcher; the image
+    // optimizer's cookieless fetch is then redirected to /login and the image fails with 400.
+    for (const { src } of JARVIS_BACKGROUNDS) {
+      expect(src).toMatch(/^\/images\/jarvis\/backgrounds\/0[1-8]\.jpg$/)
+      expect(existsSync(join(process.cwd(), 'public', src))).toBe(true)
+    }
   })
 })

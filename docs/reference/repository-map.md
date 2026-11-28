@@ -5,7 +5,7 @@
 ```text
 lifequest/
 ├── docs/                    Product and engineering documentation
-├── public/                  Static images, logo, and web manifest (`public/jarvis/backgrounds/`: the eight JARVIS photos)
+├── public/                  Static images, logo, and web manifest (`public/images/jarvis/backgrounds/`: the eight JARVIS photos)
 ├── src/
 │   ├── app/                 Next.js routes, layouts, and route handlers
 │   ├── components/          Feature and shared React components
@@ -135,7 +135,7 @@ src/app/
 | Push notifications | `public/sw.js`, `lib/push-*.ts`, `app/api/push/test/route.ts`, `app/api/push/reminders/route.ts` (also served at `app/api/push/evening-review/route.ts`), `components/settings/PushReminderCard.tsx`, `scripts/verify-push-reminders.mjs` |
 | Landing-page traffic | `app/api/landing-events/route.ts`, `lib/landing-*.ts`, `components/admin/LandingTraffic.tsx` |
 | Feedback and beta activation | `components/feedback/FeedbackDialog.tsx`, `lib/feedback.ts`, `components/admin/BetaActivation.tsx`, `lib/activation.ts` |
-| JARVIS kiosk | `app/jarvis/`, `components/jarvis/`, `lib/jarvis/`, `public/jarvis/backgrounds/`, `lib/auth-redirect.ts` (login return path); see `docs/features/jarvis.md` |
+| JARVIS kiosk | `app/jarvis/`, `components/jarvis/`, `lib/jarvis/`, `public/images/jarvis/backgrounds/`, `lib/auth-redirect.ts` (login return path); see `docs/features/jarvis.md` |
 | Shared page header, completion control | `components/ui/page-header.tsx`, `components/ui/completion-toggle.tsx` |
 
 | Workout | `components/admin/workouts/`, `WorkoutHub.tsx` |

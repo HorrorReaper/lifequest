@@ -52,7 +52,7 @@ for the complete terms.
 
 ## JARVIS background photos (Unsplash License)
 
-The JARVIS background photos are used under the Unsplash License (https://unsplash.com/license).
+The JARVIS background photos in `public/images/jarvis/backgrounds/` are used under the Unsplash License (https://unsplash.com/license).
 
 - 01.jpg — Thula Na — https://unsplash.com/photos/ddJ9PNYjric
 - 02.jpg — Matthias Cooper — https://unsplash.com/photos/tfEAXoEJCYU

@@ -81,7 +81,7 @@ The layout is designed for exactly 1024×600 landscape. Larger viewports show th
 - **Touch:** targets of at least 56 px, primary actions 72 px or more.
 - **HUD details:** corner brackets and thin rings as static CSS/SVG.
 - **Backgrounds:**
-  - `public/jarvis/backgrounds/`, 1024×600, AVIF with a WebP fallback, each under about 150 KB
+  - `public/images/jarvis/backgrounds/`, 1024×600, AVIF with a WebP fallback, each under about 150 KB
   - one image per calendar day (chosen deterministically from the date), with a dark gradient overlay for legibility
   - credits in `THIRD_PARTY_NOTICES.md`
 - **Motion:**
