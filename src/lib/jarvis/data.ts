@@ -3,6 +3,7 @@ import { dateInTimezone, hourInTimezone } from '@/lib/dates'
 import type { TaskPriority } from '@/lib/tasks'
 import type { FocusSessionRow } from '@/lib/supabase/database.types'
 import { dayBoundsUtc } from './day'
+import { toPlanBlocks, type JarvisPlanBlock } from './plan'
 import { dailyProgress, type DailyProgress } from './progress'
 
 export interface JarvisTask {
@@ -27,6 +28,8 @@ export interface JarvisSnapshot {
   progress: DailyProgress
   xpToday: number
   activeFocus: FocusSessionRow | null
+  /** Today's day-plan blocks (profile timezone), for the Home "Jetzt im Plan" panel. */
+  todayPlan: JarvisPlanBlock[]
 }
 
 const OPEN_TASK_LIMIT = 50
@@ -58,7 +61,7 @@ export async function loadJarvisSnapshot(
   const { start, end } = dayBoundsUtc(today, timezone)
 
   // The same task filters as the LifeQuest dashboard: top-level, not cancelled.
-  const [openRes, completedRes, xpRes, focusRes] = await Promise.all([
+  const [openRes, completedRes, xpRes, focusRes, planRes] = await Promise.all([
     supabase
       .from('tasks')
       .select('id, title, due_date, priority')
@@ -91,8 +94,14 @@ export async function loadJarvisSnapshot(
       .eq('user_id', userId)
       .eq('status', 'active')
       .maybeSingle(),
+    supabase
+      .from('day_plans')
+      .select('blocks')
+      .eq('user_id', userId)
+      .eq('plan_date', today)
+      .maybeSingle(),
   ])
-  for (const res of [openRes, completedRes, xpRes, focusRes]) if (res.error) throw res.error
+  for (const res of [openRes, completedRes, xpRes, focusRes, planRes]) if (res.error) throw res.error
 
   const openTasks = ((openRes.data ?? []) as unknown[]).map(toTask)
   const dueTasks = openTasks.filter((task) => task.due_date !== null && task.due_date <= today)
@@ -113,5 +122,6 @@ export async function loadJarvisSnapshot(
     progress: dailyProgress(completedRes.count ?? 0, dueTasks.length),
     xpToday,
     activeFocus: (focusRes.data as FocusSessionRow | null) ?? null,
+    todayPlan: toPlanBlocks((planRes.data as { blocks?: unknown } | null)?.blocks),
   }
 }
