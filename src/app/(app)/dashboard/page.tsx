@@ -38,6 +38,7 @@ import { calculateRoutineProgress, fetchRoutines } from '@/lib/routines'
 import { RoutinesDashboardWidget } from '@/components/dashboard/RoutinesDashboardWidget'
 import { GoalsDashboardWidget } from '@/components/dashboard/GoalsDashboardWidget'
 import { fetchGoals } from '@/lib/goals'
+import { fetchAvatarState } from '@/lib/avatar'
 import { showAdminUi } from '@/lib/admin'
 import { fetchDashboardLearnings } from '@/lib/dashboard-learnings'
 import { AdminLearningWidget } from '@/components/dashboard/AdminLearningWidget'
@@ -162,10 +163,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const shows = (id: string) =>
     (id === 'goals' && openGoalForm) || isSectionVisible(sectionPrefs, id)
 
-  // Which prompts run, when, and where they lead. Read on every load so an
-  // admin's change at /admin/rituals is live on the next dashboard visit;
-  // a missing or malformed row falls back to the code's defaults.
-  const { data: ritualRows } = await supabase.from('ritual_settings').select('*')
+  const [avatarState, { data: ritualRows }] = await Promise.all([
+    fetchAvatarState(supabase, user.id),
+    // Which prompts run, when, and where they lead. Read on every load so an
+    // admin's change at /admin/rituals is live on the next dashboard visit;
+    // a missing or malformed row falls back to the code's defaults.
+    supabase.from('ritual_settings').select('*'),
+  ])
   const rituals = normalizeRitualSettings(ritualRows)
 
   // Its own sequential await, so skipping it shortens the page load rather
@@ -524,6 +528,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       />
       <div className="relative max-w-2xl mx-auto space-y-5">
         <DashboardGreeting
+          equippedItems={avatarState.equippedItems}
           username={profile.username}
           dateLabel={dateLabel}
           nowMinutes={nowMinutes}

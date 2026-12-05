@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getDefaultAvatarState } from '@/lib/avatar'
 
 const theme = vi.hoisted(() => ({ current: 'dark' }))
 const motionPreference = vi.hoisted(() => ({ reduce: false }))
@@ -21,6 +22,8 @@ import {
   STAGE_STEP_MS,
   WALK_SECONDS,
 } from './DashboardGreeting'
+
+const bare = getDefaultAvatarState().equippedItems
 
 // This test environment has no working localStorage of its own.
 const stored = new Map<string, string>()
@@ -44,23 +47,25 @@ afterEach(() => {
 })
 
 describe('DashboardGreeting', () => {
-  it('shows the onboarding hiker and a welcome by name, with no status chips', () => {
-    render(<DashboardGreeting username="Patrick" />)
+  it('shows the walking hiker in the gear worn and a welcome by name, with no status chips', () => {
+    render(<DashboardGreeting username="Patrick" equippedItems={{ ...bare, hat: 'trail-cap' }} />)
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome back, Patrick 👋')
-    expect(document.querySelector('[data-slot="hero-walker"] [data-slot="trail-walker"]')).toBeTruthy()
-    expect(screen.queryByTestId('avatar-figure')).toBeNull()
+    const hiker = document.querySelector('[data-slot="hero-walker"] [data-slot="trail-walker"]')
+    expect(hiker?.getAttribute('data-testid')).toBe('avatar-figure')
+    expect(hiker?.querySelector('[data-avatar-item="trail-cap"]')).toBeTruthy()
+    expect(screen.queryByRole('img', { name: 'Your avatar' })).toBeNull()
     expect(screen.queryByRole('listitem')).toBeNull()
   })
 
   it('falls back to Adventurer without a username', () => {
-    render(<DashboardGreeting username={null} />)
+    render(<DashboardGreeting username={null} equippedItems={bare} />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Adventurer')
   })
 
   it('greets by the time of day in the profile timezone', () => {
     const at = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3))
-    render(<DashboardGreeting username="Patrick" nowMinutes={at('17:40')} />)
+    render(<DashboardGreeting username="Patrick" equippedItems={bare} nowMinutes={at('17:40')} />)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good afternoon, Patrick 👋')
 
     expect(greetingFor(at('04:59'))).toBe('Good evening')
@@ -78,6 +83,7 @@ describe('DashboardGreeting', () => {
     render(
       <DashboardGreeting
         username="Patrick"
+        equippedItems={bare}
        
         progress={{ done: 5, total: 7, stage: 2 }}
       />
@@ -97,7 +103,7 @@ describe('DashboardGreeting', () => {
   })
 
   it('keeps walking until paused, and remembers the pause', () => {
-    const { unmount } = render(<DashboardGreeting username="Patrick" />)
+    const { unmount } = render(<DashboardGreeting username="Patrick" equippedItems={bare} />)
     const hero = () => document.querySelector('[data-hero-paused]') as HTMLElement
     expect(hero().getAttribute('data-hero-paused')).toBe('false')
     expect(document.querySelector('.hero-walker .trail-walker')).toBeTruthy()
@@ -108,14 +114,14 @@ describe('DashboardGreeting', () => {
     unmount()
 
     // Next visit: still paused, and the button offers to play.
-    render(<DashboardGreeting username="Patrick" />)
+    render(<DashboardGreeting username="Patrick" equippedItems={bare} />)
     expect(hero().getAttribute('data-hero-paused')).toBe('true')
     fireEvent.click(screen.getByRole('button', { name: 'Play the scene' }))
     expect(hero().getAttribute('data-hero-paused')).toBe('false')
   })
 
   it('walks the hiker in over WALK_SECONDS', () => {
-    render(<DashboardGreeting username="Patrick" />)
+    render(<DashboardGreeting username="Patrick" equippedItems={bare} />)
     const walker = document.querySelector('.hero-walker') as HTMLElement
     expect(walker.style.getPropertyValue('--hero-walk-in')).toBe(`${WALK_SECONDS}s`)
     expect(walker.querySelectorAll('[data-limb]')).toHaveLength(4)
@@ -126,6 +132,7 @@ describe('DashboardGreeting', () => {
     render(
       <DashboardGreeting
         username="Patrick"
+        equippedItems={bare}
        
         progress={{ done: 5, total: 7, stage: 2 }}
       />
@@ -137,6 +144,7 @@ describe('DashboardGreeting', () => {
     render(
       <DashboardGreeting
         username="Patrick"
+        equippedItems={bare}
        
         progress={{ done: 0, total: 0, stage: 0 }}
       />
@@ -146,7 +154,7 @@ describe('DashboardGreeting', () => {
 
   it('uses the Trail heading style and punctuation under the Trail theme', () => {
     theme.current = 'trail'
-    render(<DashboardGreeting username="Patrick" nowMinutes={19 * 60} />)
+    render(<DashboardGreeting username="Patrick" equippedItems={bare} nowMinutes={19 * 60} />)
 
     const heading = screen.getByRole('heading', { level: 1 })
     expect(heading.textContent).toBe('Good evening, Patrick.')

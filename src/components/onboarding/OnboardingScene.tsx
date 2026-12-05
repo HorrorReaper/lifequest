@@ -3,7 +3,7 @@
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { DashboardHeroScene, SCENE_HEIGHT } from '@/components/dashboard/DashboardHeroScene'
-import { TrailWalker } from '@/components/onboarding/TrailWalker'
+import { AvatarFigure, STARTER_OUTFIT } from '@/components/profile/AvatarFigure'
 import type { DayStage } from '@/lib/day-progress'
 import { cn } from '@/lib/utils'
 
@@ -28,7 +28,8 @@ interface OnboardingSceneProps {
 /**
  * The trail scene at the top of onboarding: the dashboard's landscape
  * (`DashboardHeroScene`, without the veil it keeps for the greeting text)
- * with the smiling `TrailWalker` walking on the path. It grows with the
+ * with the smiling hiker (`AvatarFigure`, in its starter outfit) walking on
+ * the path. It grows with the
  * answers, and the walker says hello on the welcome screen and by name once
  * there is one.
  *
@@ -73,7 +74,7 @@ export function OnboardingScene({
           className="transition-[height] duration-700 ease-out motion-reduce:transition-none"
           style={{ height: avatarHeight }}
         >
-          <TrailWalker className="h-full w-auto text-primary" />
+          <AvatarFigure equippedItems={STARTER_OUTFIT} walking decorative className="h-full w-auto text-primary" />
         </div>
       </div>
 

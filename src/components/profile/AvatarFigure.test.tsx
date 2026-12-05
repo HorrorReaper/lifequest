@@ -1,89 +1,95 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AvatarFigure, AvatarHead, AvatarItemArt } from '@/components/profile/AvatarFigure'
+import {
+  AvatarFigure,
+  AvatarHead,
+  AvatarItemArt,
+  STARTER_OUTFIT,
+} from '@/components/profile/AvatarFigure'
 import { AVATAR_ITEM_CATALOG, getDefaultAvatarState } from '@/lib/avatar'
 
 afterEach(cleanup)
 
+const nothing = getDefaultAvatarState().equippedItems
+const worn = (container: HTMLElement) =>
+  new Set([...container.querySelectorAll('[data-avatar-item]')].map((node) => node.getAttribute('data-avatar-item')))
+
 describe('AvatarFigure', () => {
-  it('draws the bare figure when nothing is equipped', () => {
-    const { container } = render(
-      <AvatarFigure equippedItems={getDefaultAvatarState().equippedItems} />
-    )
+  it('draws the hiker with hair and no gear when nothing is equipped', () => {
+    const { container } = render(<AvatarFigure equippedItems={nothing} />)
 
     expect(screen.getByRole('img', { name: 'Your avatar' })).toBeTruthy()
     expect(container.querySelectorAll('[data-avatar-item]')).toHaveLength(0)
+    expect(container.querySelector('[data-avatar-hair]')).toBeTruthy()
   })
 
-  it('draws art for each equipped item and nothing for empty slots', () => {
-    const { container } = render(
-      <AvatarFigure
-        equippedItems={{
-          hat: 'sun-hat',
-          jacket: 'rain-jacket',
-          backpack: null,
-          boots: 'hiking-boots',
-        }}
-      />
-    )
-
-    expect(container.querySelector('[data-avatar-item="sun-hat"]')).toBeTruthy()
-    expect(container.querySelector('[data-avatar-item="rain-jacket"]')).toBeTruthy()
-    expect(container.querySelector('[data-avatar-item="hiking-boots"]')).toBeTruthy()
-    const drawn = [...container.querySelectorAll('[data-avatar-item]')].map((node) =>
-      node.getAttribute('data-avatar-item')
-    )
-    expect(new Set(drawn)).toEqual(new Set(['sun-hat', 'rain-jacket', 'hiking-boots']))
-  })
-
-  it('draws one boot on each leg, so the boots move with the legs', () => {
-    const { container } = render(
-      <AvatarFigure
-        equippedItems={{ hat: null, jacket: null, backpack: null, boots: 'hiking-boots' }}
-      />
-    )
-
-    for (const side of ['left', 'right']) {
-      const leg = container.querySelector(`[data-avatar-part="leg"][data-side="${side}"]`)
-      expect(leg?.querySelectorAll('[data-avatar-item="hiking-boots"] rect')).toHaveLength(1)
+  it('draws every item in the catalog when worn, and a hat instead of hair', () => {
+    for (const item of AVATAR_ITEM_CATALOG) {
+      const { container, unmount } = render(
+        <AvatarFigure equippedItems={{ ...nothing, [item.slot]: item.id }} />
+      )
+      expect(worn(container)).toEqual(new Set([item.id]))
+      expect(Boolean(container.querySelector('[data-avatar-hair]'))).toBe(item.slot !== 'hat')
+      unmount()
     }
   })
 
-  it('replaces the bare feet with boots rather than drawing both', () => {
-    const bare = render(
-      <AvatarFigure equippedItems={getDefaultAvatarState().equippedItems} />
-    )
-    const bareFeet = bare.container.querySelectorAll('ellipse').length
-    cleanup()
-
-    const booted = render(
+  it('draws a whole outfit, and nothing for empty slots', () => {
+    const { container } = render(
       <AvatarFigure
-        equippedItems={{ hat: null, jacket: null, backpack: null, boots: 'trail-shoes' }}
+        equippedItems={{ hat: 'sun-hat', jacket: 'rain-jacket', backpack: null, boots: 'hiking-boots' }}
       />
     )
+    expect(worn(container)).toEqual(new Set(['sun-hat', 'rain-jacket', 'hiking-boots']))
+  })
 
-    expect(booted.container.querySelectorAll('ellipse').length).toBeLessThan(bareFeet)
+  it('puts a shoe in each leg and a sleeve in each arm, so they move with the limb', () => {
+    const { container } = render(
+      <AvatarFigure
+        equippedItems={{ hat: null, jacket: 'down-jacket', backpack: null, boots: 'hiking-boots' }}
+        walking
+      />
+    )
+    const limbs = [...container.querySelectorAll('[data-limb]')]
+    expect(limbs).toHaveLength(4)
+    const withShoe = limbs.filter((limb) => limb.querySelector('[data-avatar-item="hiking-boots"]'))
+    const withSleeve = limbs.filter((limb) => limb.querySelector('[data-avatar-item="down-jacket"]'))
+    expect(withShoe).toHaveLength(2)
+    expect(withSleeve).toHaveLength(2)
+  })
+
+  it('walks only when asked, and can be hidden as decoration', () => {
+    const standing = render(<AvatarFigure equippedItems={nothing} />)
+    expect(standing.container.querySelector('.trail-walker')).toBeNull()
+    expect(standing.container.querySelectorAll('[data-limb]')).toHaveLength(0)
+    cleanup()
+
+    const { container } = render(<AvatarFigure equippedItems={STARTER_OUTFIT} walking decorative />)
+    const svg = container.querySelector('svg') as SVGElement
+    expect(svg.classList.contains('trail-walker')).toBe(true)
+    expect(svg.getAttribute('data-slot')).toBe('trail-walker')
+    expect(svg.getAttribute('aria-hidden')).toBe('true')
+    expect(screen.queryByRole('img', { name: 'Your avatar' })).toBeNull()
+    expect(worn(container)).toEqual(new Set(['trail-cap', 'day-pack']))
   })
 
   it('ignores an equipped id that has no art instead of crashing', () => {
     const { container } = render(
-      <AvatarFigure
-        equippedItems={{ hat: 'not-a-real-item', jacket: null, backpack: null, boots: null }}
-      />
+      <AvatarFigure equippedItems={{ ...nothing, hat: 'not-a-real-item' }} />
     )
-
     expect(container.querySelector('[data-testid="avatar-figure"]')).toBeTruthy()
     expect(container.querySelectorAll('[data-avatar-item]')).toHaveLength(0)
+    expect(container.querySelector('[data-avatar-hair]')).toBeTruthy()
   })
 })
 
 describe('AvatarItemArt', () => {
-  it('renders art for every item in the catalog', () => {
+  it('renders art for every item in the catalog, worn by a faint hiker', () => {
     for (const item of AVATAR_ITEM_CATALOG) {
       const { container, unmount } = render(<AvatarItemArt item={item} />)
-      expect(
-        container.querySelector(`[data-avatar-item-preview="${item.id}"]`)
-      ).toBeTruthy()
+      expect(container.querySelector(`[data-avatar-item-preview="${item.id}"]`)).toBeTruthy()
+      expect(worn(container)).toEqual(new Set([item.id]))
+      expect(container.querySelector('[opacity="0.25"]')).toBeTruthy()
       unmount()
     }
   })
@@ -91,53 +97,29 @@ describe('AvatarItemArt', () => {
   it('falls back to the catalog emoji for an item without art', () => {
     render(
       <AvatarItemArt
-        item={{
-          id: 'unknown-item',
-          slot: 'hat',
-          name: 'Unknown',
-          emoji: '🎩',
-          cost: 1,
-          xpRequired: 0,
-        }}
+        item={{ id: 'unknown-item', slot: 'hat', name: 'Unknown', emoji: '🎩', cost: 1, xpRequired: 0 }}
       />
     )
-
     expect(screen.getByText('🎩')).toBeTruthy()
   })
 })
 
 describe('AvatarHead', () => {
-  it('shows the head with the hat that is worn', () => {
+  it('shows the head with the hat that is worn and nothing else', () => {
     const { container } = render(
       <AvatarHead
-        equippedItems={{ hat: 'sun-hat', jacket: 'rain-jacket', backpack: null, boots: null }}
+        equippedItems={{ hat: 'sun-hat', jacket: 'rain-jacket', backpack: 'day-pack', boots: 'trail-shoes' }}
       />
     )
-
-    expect(container.querySelector('[data-avatar-item="sun-hat"]')).toBeTruthy()
-  })
-
-  it('draws no body, so a bodiless head has no stray torso line under it', () => {
-    const { container } = render(
-      <AvatarHead
-        equippedItems={{ hat: null, jacket: null, backpack: null, boots: null }}
-      />
-    )
-
-    // The figure's torso/arms/legs are paths; only the face's smile remains.
-    const paths = [...container.querySelectorAll('path')].map((p) => p.getAttribute('d'))
-    expect(paths).toEqual(['M 54.5 40 Q 60 45 65.5 40'])
-    expect(container.querySelectorAll('ellipse')).toHaveLength(0)
-  })
-
-  it('leaves out gear that is not worn on the head', () => {
-    const { container } = render(
-      <AvatarHead
-        equippedItems={{ hat: null, jacket: 'rain-jacket', backpack: 'day-pack', boots: 'trail-shoes' }}
-      />
-    )
-
     expect(container.querySelector('[data-testid="avatar-head"]')).toBeTruthy()
-    expect(container.querySelectorAll('[data-avatar-item]')).toHaveLength(0)
+    expect(worn(container)).toEqual(new Set(['sun-hat']))
+    expect(container.querySelector('[data-avatar-hair]')).toBeNull()
+  })
+
+  it('shows hair and no body without a hat', () => {
+    const { container } = render(<AvatarHead equippedItems={nothing} />)
+    expect(container.querySelector('[data-avatar-hair]')).toBeTruthy()
+    // Only the face: the head, cheeks and eyes. No shirt or limbs.
+    expect(container.querySelectorAll('rect')).toHaveLength(0)
   })
 })
