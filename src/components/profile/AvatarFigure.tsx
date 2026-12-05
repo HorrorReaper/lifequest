@@ -1,102 +1,77 @@
 import type { ReactNode } from 'react'
-import { AVATAR_SLOTS, type AvatarItem, type AvatarSlot } from '@/lib/avatar'
+import type { AvatarItem, AvatarSlot } from '@/lib/avatar'
 
-// The drawn hiker and the gear that goes on it.
+// The avatar: the smiling hiker from onboarding, and the gear that goes on it.
 //
-// Unlike TrailDashboardHero -- which only ever renders while the Trail theme
-// is active and so can use literal colors throughout -- this figure appears
-// on /profile under every theme. The body is therefore drawn from theme
-// tokens (currentColor + var(--muted)) so it adapts, while each item keeps a
-// literal color so gear stays recognisable as itself rather than shifting
-// hue between themes. Those colors are deliberately mid-lightness (roughly
-// 34-62%) so they read against both the cream and the dark surfaces.
+// One drawing serves every place the avatar appears: the profile's picker,
+// the dashboard hero (walking), onboarding (walking, in a starter outfit),
+// the head in the bottom bar and the shop's thumbnails. All art is authored in
+// one 40 x 64 coordinate space; the head and the thumbnails are crops of it,
+// so they can never drift from the figure.
 //
-// All art is authored in one 120x160 coordinate space. PREVIEW_BOXES below
-// zooms that same art per slot for the picker's thumbnails, so a thumbnail
-// cannot drift from what the figure actually renders.
+// The shirt takes the text colour (`currentColor`), so `text-primary`
+// dresses it in the theme's accent. Skin, trousers and every item keep
+// literal colours, so gear stays recognisable as itself in every theme.
+//
+// Arms and legs are their own groups, turning at the shoulder and the hip.
+// Shoes and jacket sleeves are drawn inside them, so they move with the limb
+// when the figure walks (`.trail-walker` in src/app/globals.css swings each
+// `data-limb` group).
 
-const PREVIEW_BOXES: Record<AvatarSlot, string> = {
-  hat: '30 6 60 44',
-  jacket: '32 44 56 64',
-  backpack: '32 46 56 58',
-  boots: '38 108 44 38',
-}
+type Equipped = Record<AvatarSlot, string | null>
 
-type Side = 'left' | 'right'
-const SIDES: readonly Side[] = ['left', 'right']
+/** The limb nearer the viewer, and the one behind the body. */
+type Side = 'back' | 'front'
 
 interface ItemArt {
-  /** Drawn behind the body -- only packs, which peek out at the sides. */
+  /** Behind the body: packs. */
   behind?: ReactNode
-  /** Drawn over the body. */
+  /** Over the shirt (jackets) or the head (hats). */
   front?: ReactNode
-  /**
-   * Drawn over each leg, inside that leg's group, so it moves with the leg
-   * when the figure walks -- only boots.
-   */
-  legs?: Record<Side, ReactNode>
+  /** Inside each arm group: jacket sleeves. */
+  sleeves?: Record<Side, ReactNode>
+  /** Inside each leg group: shoes. */
+  feet?: Record<Side, ReactNode>
 }
 
-/** One boot per leg, both in the same colors. */
-function bootPair(
-  colors: { fill: string; stroke: string },
-  left: ReactNode,
-  right: ReactNode
+/** A shoe on each foot; the far one a shade darker. */
+function shoePair(
+  shape: (colors: { fill: string; stroke: string }) => ReactNode,
+  front: { fill: string; stroke: string },
+  back: { fill: string; stroke: string }
 ): Record<Side, ReactNode> {
-  const wrap = (node: ReactNode) => (
-    <g fill={colors.fill} stroke={colors.stroke} strokeWidth="2" strokeLinejoin="round">
-      {node}
-    </g>
-  )
-  return { left: wrap(left), right: wrap(right) }
+  return { front: shape(front), back: shape(back) }
 }
 
-/** The laces drawn across a boot, one line per y. */
-function laces(x1: number, x2: number, ys: number[]) {
-  return (
-    <g stroke="hsl(38 40% 72%)" strokeWidth="1.5">
-      {ys.map((y) => (
-        <path key={y} d={`M ${x1} ${y} L ${x2} ${y}`} />
-      ))}
-    </g>
-  )
-}
+const LACE = 'hsl(38 40% 72%)'
 
 const ITEM_ART: Record<string, ItemArt> = {
   // --- Hats ---------------------------------------------------------------
-  // Both hats band at y=28, not y=33: the eyes sit at y=33, so a brim there
-  // cut straight across the face. The head's half-width at y=28 is ~12.7, so
-  // a crown spanning x=47..73 meets the skull instead of overhanging it, and
-  // a control point at y=14 peaks the crown at y=21 -- exactly the top of the
-  // head circle.
   'trail-cap': {
     front: (
-      <g fill="hsl(152 32% 38%)" stroke="hsl(152 32% 24%)" strokeWidth="2" strokeLinejoin="round">
-        <path d="M 47 28 Q 60 14 73 28 Z" />
-        {/* Brim reaches x=86, so ~13 units clear the skull -- shorter than the
-            head's 15-unit radius. Running it out to 90 read as a plank.
-            Shifted 2 units above the crown's own y=28 base so its tip lands
-            on that same line instead of hanging below it -- the crown's arc
-            at x=68 (where the brim starts) is already up at y~23.7, so the
-            brim sitting any higher than its old y=28 start reads as tucked
-            under the crown rather than floating apart from it. */}
-        <path d="M 68 26 Q 80 25 86 28 Q 79 30 68 29 Z" />
+      <g fill="hsl(152 32% 38%)" stroke="hsl(152 32% 24%)" strokeWidth="0.7" strokeLinejoin="round">
+        <path d="M12.4 10.2 Q12.6 3 20 3.2 Q27.4 3 27.6 10.2 Z" />
+        {/* The brim points the way the hiker walks. */}
+        <path d="M25.6 9.2 Q30.6 8.6 33 10.4 Q29.6 11.6 25.6 10.8 Z" />
+        <circle cx="20" cy="3.4" r="0.8" />
       </g>
     ),
   },
   'sun-hat': {
     front: (
-      <g fill="hsl(38 52% 62%)" stroke="hsl(30 40% 40%)" strokeWidth="2" strokeLinejoin="round">
-        <ellipse cx="60" cy="29" rx="28" ry="5.5" />
-        <path d="M 48 29 Q 60 13 72 29 Z" />
+      <g fill="hsl(38 52% 62%)" stroke="hsl(30 40% 40%)" strokeWidth="0.7" strokeLinejoin="round">
+        <ellipse cx="20" cy="9.4" rx="12.4" ry="2.3" />
+        <path d="M14 9.4 Q14 1.8 20 1.8 Q26 1.8 26 9.4 Z" />
+        <path d="M14.2 7.6 Q20 8.6 25.8 7.6 L25.9 9 Q20 10 14.1 9 Z" fill="hsl(14 44% 46%)" stroke="none" />
       </g>
     ),
   },
   'winter-hood': {
     front: (
-      <g fill="hsl(212 26% 48%)" stroke="hsl(212 30% 30%)" strokeWidth="2" strokeLinejoin="round">
-        <path d="M 43 42 Q 41 17 60 17 Q 79 17 77 42 L 70 42 Q 72 26 60 26 Q 48 26 50 42 Z" />
-        <circle cx="60" cy="14" r="6" />
+      <g fill="hsl(212 26% 48%)" stroke="hsl(212 30% 30%)" strokeWidth="0.7" strokeLinejoin="round">
+        {/* Open at the face, so the eyes and smile stay visible. */}
+        <path d="M11 16.6 Q9.6 3.6 20 3.6 Q30.4 3.6 29 16.6 L26.8 16.6 Q27.8 7.2 20 7.2 Q12.2 7.2 13.2 16.6 Z" />
+        <circle cx="20" cy="2.6" r="2.4" fill="hsl(40 30% 90%)" stroke="hsl(40 14% 60%)" />
       </g>
     ),
   },
@@ -104,347 +79,327 @@ const ITEM_ART: Record<string, ItemArt> = {
   // --- Jackets ------------------------------------------------------------
   'rain-jacket': {
     front: (
-      <g fill="hsl(200 45% 48%)" stroke="hsl(202 45% 30%)" strokeWidth="2" strokeLinejoin="round">
-        <path d="M 45 58 Q 60 53 75 58 L 73 99 Q 60 103 47 99 Z" />
-        <path d="M 49 57 Q 60 66 71 57 Q 60 51 49 57 Z" />
-        <path d="M 60 60 L 60 100" stroke="hsl(200 40% 78%)" strokeWidth="1.5" />
+      <g fill="hsl(200 45% 48%)" stroke="hsl(202 45% 30%)" strokeWidth="0.7" strokeLinejoin="round">
+        <rect x="12.4" y="19.6" width="15.2" height="24.2" rx="6" />
+        <path d="M14.6 20.6 Q20 25 25.4 20.6" fill="hsl(200 45% 42%)" />
+        <path d="M21 23.6 V43.4" stroke="hsl(200 40% 80%)" />
       </g>
     ),
+    sleeves: {
+      front: (
+        <rect x="16.4" y="22.2" width="6.2" height="11.6" rx="2.9" fill="hsl(200 45% 48%)" stroke="hsl(202 45% 30%)" strokeWidth="0.7" />
+      ),
+      back: <rect x="18.6" y="22.4" width="5.8" height="11.2" rx="2.8" fill="hsl(200 45% 36%)" />,
+    },
   },
   'trail-vest': {
     front: (
-      <g fill="hsl(28 48% 50%)" stroke="hsl(26 46% 32%)" strokeWidth="2" strokeLinejoin="round">
-        <path d="M 49 58 Q 60 54 71 58 L 70 98 Q 60 101 50 98 Z" />
-        <rect x="52" y="76" width="7" height="8" rx="1.5" fill="hsl(26 46% 38%)" />
-        <rect x="61" y="76" width="7" height="8" rx="1.5" fill="hsl(26 46% 38%)" />
+      <g fill="hsl(28 48% 50%)" stroke="hsl(26 46% 32%)" strokeWidth="0.7" strokeLinejoin="round">
+        <path d="M14.4 21.4 Q17 20.2 18.4 21.6 L20.6 26 L22.8 21.6 Q24.4 20.2 26.6 21.6 L26.6 42 Q20.6 44.2 14.4 42 Z" />
+        <rect x="15.6" y="31" width="3.8" height="4.2" rx="0.9" fill="hsl(26 46% 40%)" />
+        <rect x="21.8" y="31" width="3.8" height="4.2" rx="0.9" fill="hsl(26 46% 40%)" />
       </g>
     ),
   },
   'down-jacket': {
     front: (
-      <g fill="hsl(348 30% 50%)" stroke="hsl(348 34% 32%)" strokeWidth="2" strokeLinejoin="round">
-        <path d="M 44 58 Q 60 52 76 58 L 74 100 Q 60 104 46 100 Z" />
-        <g stroke="hsl(348 30% 34%)" strokeWidth="1.5" fill="none">
-          <path d="M 45 70 Q 60 73 75 70" />
-          <path d="M 45 82 Q 60 85 75 82" />
-          <path d="M 46 94 Q 60 97 74 94" />
+      <g fill="hsl(348 30% 50%)" stroke="hsl(348 34% 32%)" strokeWidth="0.7" strokeLinejoin="round">
+        <rect x="11.8" y="19.2" width="16.4" height="25" rx="6.6" />
+        <g fill="none" stroke="hsl(348 30% 36%)" strokeWidth="0.6">
+          <path d="M12.2 26.4 Q20 28 27.8 26.4" />
+          <path d="M12.2 32.4 Q20 34 27.8 32.4" />
+          <path d="M12.4 38.4 Q20 40 27.6 38.4" />
         </g>
+        <path d="M14.4 20.2 Q20 23.2 25.6 20.2" fill="hsl(348 30% 44%)" />
       </g>
     ),
+    sleeves: {
+      front: (
+        <rect x="16" y="22" width="7" height="12" rx="3.3" fill="hsl(348 30% 50%)" stroke="hsl(348 34% 32%)" strokeWidth="0.7" />
+      ),
+      back: <rect x="18.2" y="22.2" width="6.6" height="11.6" rx="3.2" fill="hsl(348 30% 38%)" />,
+    },
   },
 
   // --- Backpacks ----------------------------------------------------------
   'day-pack': {
     behind: (
-      <rect
-        x="43"
-        y="60"
-        width="34"
-        height="30"
-        rx="9"
-        fill="hsl(88 30% 42%)"
-        stroke="hsl(88 34% 26%)"
-        strokeWidth="2"
-      />
+      <g fill="hsl(88 30% 42%)" stroke="hsl(88 34% 26%)" strokeWidth="0.7">
+        <rect x="7" y="22" width="9" height="17" rx="3" />
+        <rect x="8.4" y="30" width="5.6" height="5.4" rx="1.4" fill="hsl(88 30% 36%)" />
+      </g>
     ),
   },
   'hiking-pack': {
     behind: (
-      <g fill="hsl(28 42% 42%)" stroke="hsl(26 44% 26%)" strokeWidth="2" strokeLinejoin="round">
-        <rect x="40" y="57" width="40" height="38" rx="10" />
-        <rect x="46" y="76" width="28" height="12" rx="4" fill="hsl(28 42% 34%)" />
+      <g fill="hsl(28 42% 42%)" stroke="hsl(26 44% 26%)" strokeWidth="0.7" strokeLinejoin="round">
+        <rect x="5.4" y="19" width="11" height="22.4" rx="3.4" />
+        <rect x="6.4" y="31" width="6.6" height="7.6" rx="1.8" fill="hsl(28 42% 34%)" />
+        <path d="M6 24.6 H15.8" />
       </g>
     ),
   },
   'expedition-pack': {
     behind: (
-      <g fill="hsl(198 32% 40%)" stroke="hsl(200 36% 24%)" strokeWidth="2" strokeLinejoin="round">
-        <rect x="37" y="54" width="46" height="46" rx="11" />
-        <ellipse cx="60" cy="55" rx="20" ry="6" fill="hsl(198 32% 32%)" />
-        <rect x="45" y="80" width="30" height="13" rx="4" fill="hsl(198 32% 32%)" />
+      <g fill="hsl(198 32% 40%)" stroke="hsl(200 36% 24%)" strokeWidth="0.7" strokeLinejoin="round">
+        <rect x="3.8" y="15.6" width="12.8" height="27" rx="4" />
+        <ellipse cx="10.2" cy="15.4" rx="6.4" ry="2.6" fill="hsl(36 40% 52%)" stroke="hsl(30 40% 32%)" />
+        <rect x="4.8" y="31.4" width="7.6" height="8.6" rx="2" fill="hsl(198 32% 32%)" />
+        <path d="M4.4 23.6 H16" />
       </g>
     ),
   },
 
-  // --- Boots --------------------------------------------------------------
+  // --- Shoes --------------------------------------------------------------
   'trail-shoes': {
-    legs: bootPair(
+    feet: shoePair(
+      (c) => (
+        <g fill={c.fill} stroke={c.stroke} strokeWidth="0.7" strokeLinejoin="round">
+          <rect x="16.4" y="56.8" width="9" height="4.4" rx="1.8" />
+          <path d="M16.6 59.6 H25.2" stroke="hsl(38 40% 80%)" strokeWidth="0.6" />
+        </g>
+      ),
       { fill: 'hsl(30 20% 45%)', stroke: 'hsl(30 22% 28%)' },
-      <rect x="45" y="132" width="15" height="9" rx="3" />,
-      <rect x="61" y="132" width="15" height="9" rx="3" />
+      { fill: 'hsl(30 20% 40%)', stroke: 'hsl(30 22% 24%)' }
     ),
   },
   'hiking-boots': {
-    legs: bootPair(
+    feet: shoePair(
+      (c) => (
+        <g fill={c.fill} stroke={c.stroke} strokeWidth="0.7" strokeLinejoin="round">
+          <rect x="16.4" y="53" width="8.8" height="8.2" rx="2" />
+          <path d="M17.6 55.6 H22.6" stroke={LACE} strokeWidth="0.6" />
+        </g>
+      ),
       { fill: 'hsl(24 40% 34%)', stroke: 'hsl(24 44% 20%)' },
-      <>
-        <rect x="45" y="123" width="15" height="18" rx="3" />
-        {laces(47, 58, [129])}
-      </>,
-      <>
-        <rect x="61" y="123" width="15" height="18" rx="3" />
-        {laces(63, 74, [129])}
-      </>
+      { fill: 'hsl(24 40% 30%)', stroke: 'hsl(24 44% 18%)' }
     ),
   },
   'expedition-boots': {
-    legs: bootPair(
+    feet: shoePair(
+      (c) => (
+        <g fill={c.fill} stroke={c.stroke} strokeWidth="0.7" strokeLinejoin="round">
+          <rect x="16" y="49.6" width="9.4" height="11.6" rx="2.2" />
+          <path d="M16.2 59.4 H25.2" strokeWidth="1.2" />
+          <path d="M17.4 52.6 H22.4 M17.4 55.2 H22.4" stroke={LACE} strokeWidth="0.6" />
+        </g>
+      ),
       { fill: 'hsl(215 18% 35%)', stroke: 'hsl(215 22% 20%)' },
-      <>
-        <rect x="44" y="113" width="16" height="28" rx="4" />
-        {laces(46, 58, [120, 128])}
-      </>,
-      <>
-        <rect x="60" y="113" width="16" height="28" rx="4" />
-        {laces(62, 74, [120, 128])}
-      </>
+      { fill: 'hsl(215 18% 31%)', stroke: 'hsl(215 22% 18%)' }
     ),
   },
 }
 
-/** Shoulder straps, drawn over the body whenever any pack is worn. */
-const PACK_STRAPS = (
-  <g stroke="hsl(30 25% 30%)" strokeWidth="3" strokeLinecap="round" fill="none">
-    <path d="M 52 58 L 50 84" />
-    <path d="M 68 58 L 70 84" />
-  </g>
-)
+const SKIN = '#F1C9A5'
+const INK = '#2D2924'
 
-/** The bare body's look: drawn from theme tokens so it fits every theme. */
-function BodyStyle({ children }: { children: ReactNode }) {
-  return (
-    <g
-      fill="var(--muted)"
-      stroke="currentColor"
-      strokeOpacity="0.7"
-      strokeWidth="2.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      {children}
-    </g>
-  )
+/** Standing still, the legs and arms stand a little apart, as mid-stride. */
+const POSE = {
+  backLeg: 'rotate(16 20 40)',
+  backArm: 'rotate(-18 21.5 23)',
+  frontLeg: 'rotate(-16 20 40)',
+  frontArm: 'rotate(18 19.5 23)',
 }
 
-/**
- * Hips from y=100 to the soles at y=141, which is the length that sets how
- * far a foot travels per step when the figure walks (see the hero's stride in
- * src/components/dashboard/DashboardGreeting.tsx).
- */
-export const AVATAR_LEG_UNITS = 41
-
-/**
- * Each limb and the point it turns around when the figure walks: the
- * shoulders and the hips. The legs start at y=94, inside the torso and drawn
- * behind it, so a swinging or lifted leg never shows its top end.
- */
-const LIMBS: Record<
-  Side,
-  { arm: string; shoulder: string; leg: string; hip: string; footX: number }
-> = {
-  left: { arm: 'M 46 63 L 35 89', shoulder: '46px 63px', leg: 'M 54.4 94 L 52 134', hip: '54px 100px', footX: 50 },
-  right: { arm: 'M 74 63 L 85 89', shoulder: '74px 63px', leg: 'M 65.6 94 L 68 134', hip: '66px 100px', footX: 70 },
+function artOf(id: string | null | undefined): ItemArt | undefined {
+  return id ? ITEM_ART[id] : undefined
 }
 
-function Head() {
+/** One worn item's piece, marked with its id. */
+function Worn({ id, children }: { id: string | null; children: ReactNode }) {
+  if (!id || !children) return null
+  return <g data-avatar-item={id}>{children}</g>
+}
+
+function Face() {
   return (
     <>
-      <circle cx="60" cy="36" r="15" />
-      <g strokeWidth="1.8">
-        <circle cx="55" cy="33" r="0.6" fill="currentColor" fillOpacity="0.85" />
-        <circle cx="65" cy="33" r="0.6" fill="currentColor" fillOpacity="0.85" />
-        <path d="M 54.5 40 Q 60 45 65.5 40" fill="none" />
-      </g>
+      <circle cx="20" cy="12" r="7.5" fill={SKIN} />
+      <circle cx="15.8" cy="14.8" r="1.2" fill="#F2A99A" opacity="0.45" />
+      <circle cx="24.2" cy="14.8" r="1.2" fill="#F2A99A" opacity="0.45" />
+      <circle cx="17.6" cy="12.6" r="0.85" fill={INK} />
+      <circle cx="22.4" cy="12.6" r="0.85" fill={INK} />
+      <path d="M18.3 15.4 Q20 16.5 21.7 15.4" fill="none" stroke={INK} strokeWidth="0.9" strokeLinecap="round" />
     </>
   )
 }
 
-const TORSO = <path d="M 45 58 Q 60 53 75 58 L 73 99 Q 60 103 47 99 Z" />
+/** Shown when no hat is worn. */
+const HAIR = (
+  <path
+    data-avatar-hair=""
+    d="M12.6 11.4 Q12.4 4.2 20 4.3 Q27.6 4.2 27.4 11.4 Q26.4 8 22.6 7.6 Q21 9.4 17.6 8.6 Q14.2 8.4 12.6 11.4 Z"
+    fill="#5A4030"
+  />
+)
 
-// The `data-avatar-part` groups split the figure at the shoulders and hips.
-// The dashboard hero used to animate them; it shows the onboarding hiker now
-// (`TrailWalker`), so they stand still everywhere.
-
-function Arm({ side }: { side: Side }) {
-  return (
-    <g data-avatar-part="arm" data-side={side} style={{ transformOrigin: LIMBS[side].shoulder }}>
-      <BodyStyle>
-        <path d={LIMBS[side].arm} fill="none" />
-      </BodyStyle>
-    </g>
-  )
-}
-
-function Leg({ side, showFoot, children }: { side: Side; showFoot: boolean; children?: ReactNode }) {
-  return (
-    <g data-avatar-part="leg" data-side={side} style={{ transformOrigin: LIMBS[side].hip }}>
-      <BodyStyle>
-        <path d={LIMBS[side].leg} fill="none" />
-        {showFoot && <ellipse cx={LIMBS[side].footX} cy="137" rx="7" ry="4" />}
-      </BodyStyle>
-      {children}
-    </g>
-  )
-}
-
-/**
- * The bare hiker, standing. Shared so a thumbnail's silhouette can never
- * drift from the figure.
- *
- * `headOnly` genuinely omits the body rather than relying on a tighter
- * viewBox to hide it: an SVG's viewport does not reliably clip what falls
- * outside it here, which left the torso's top curve floating under an
- * otherwise bodiless head.
- */
-function BaseBody({ showFeet, headOnly = false }: { showFeet: boolean; headOnly?: boolean }) {
-  if (headOnly) {
-    return (
-      <BodyStyle>
-        <Head />
-      </BodyStyle>
-    )
-  }
+/** The head with hair or the hat that is worn. */
+function HeadWithHat({ hat }: { hat: string | null }) {
+  const art = artOf(hat)?.front
   return (
     <>
-      {SIDES.map((side) => (
-        <Leg key={side} side={side} showFoot={showFeet} />
-      ))}
-      <BodyStyle>
-        {TORSO}
-        <Head />
-      </BodyStyle>
-      {SIDES.map((side) => (
-        <Arm key={side} side={side} />
-      ))}
+      <Face />
+      {art ? <Worn id={hat}>{art}</Worn> : HAIR}
+    </>
+  )
+}
+
+interface HikerProps {
+  equipped: Equipped
+  /** Swing the limbs (`.trail-walker`) instead of standing in a stride. */
+  walking: boolean
+  /** Draw the body faint and only the gear at full strength (thumbnails). */
+  faintBody?: boolean
+}
+
+/** The whole figure, as SVG children of a 0 0 40 64 viewBox. */
+function Hiker({ equipped, walking, faintBody = false }: HikerProps) {
+  const jacket = artOf(equipped.jacket)
+  const pack = artOf(equipped.backpack)
+  const shoes = artOf(equipped.boots)
+  const body = faintBody ? 0.25 : undefined
+  const limb = (pose: string, which: 'a' | 'b') =>
+    walking ? { 'data-limb': which } : { transform: pose }
+
+  return (
+    <>
+      <g {...limb(POSE.backLeg, 'b')}>
+        <g opacity={body}>
+          <rect x="17" y="40" width="6" height="20" rx="3" fill="#2F3A35" />
+          {!shoes?.feet && <rect x="17" y="58" width="7.5" height="3" rx="1.5" fill="#232B27" />}
+        </g>
+        <Worn id={equipped.boots}>{shoes?.feet?.back}</Worn>
+      </g>
+
+      <g {...limb(POSE.backArm, 'a')}>
+        <rect x="19" y="23" width="5" height="15" rx="2.5" fill="#3B5550" opacity={body} />
+        <Worn id={equipped.jacket}>{jacket?.sleeves?.back}</Worn>
+      </g>
+
+      <Worn id={equipped.backpack}>{pack?.behind}</Worn>
+
+      <rect x="13" y="20" width="14" height="23" rx="6" fill="currentColor" opacity={body} />
+      <Worn id={equipped.jacket}>{jacket?.front}</Worn>
+      {pack?.behind && (
+        <path
+          d="M15.6 21.2 Q16.6 28 16 36.6"
+          fill="none"
+          stroke="hsl(30 25% 28%)"
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      )}
+
+      <g {...limb(POSE.frontLeg, 'a')}>
+        <g opacity={body}>
+          <rect x="17" y="40" width="6" height="20" rx="3" fill="#3D4A44" />
+          {!shoes?.feet && <rect x="17" y="58" width="7.5" height="3" rx="1.5" fill="#232B27" />}
+        </g>
+        <Worn id={equipped.boots}>{shoes?.feet?.front}</Worn>
+      </g>
+
+      <g {...limb(POSE.frontArm, 'b')}>
+        <g opacity={body}>
+          <rect x="17" y="23" width="5" height="15" rx="2.5" fill={SKIN} />
+          <rect x="16.6" y="22.4" width="5.8" height="5.6" rx="2.6" fill="currentColor" />
+        </g>
+        <Worn id={equipped.jacket}>{jacket?.sleeves?.front}</Worn>
+      </g>
+
+      {faintBody ? (
+        <>
+          <g opacity={body}>
+            <Face />
+          </g>
+          <Worn id={equipped.hat}>{artOf(equipped.hat)?.front}</Worn>
+        </>
+      ) : (
+        <HeadWithHat hat={equipped.hat} />
+      )}
     </>
   )
 }
 
 interface AvatarFigureProps {
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: Equipped
   className?: string
+  /**
+   * Walk on the spot: arms and legs swing and the body bobs
+   * (`.trail-walker`). Standing still otherwise, mid-stride.
+   */
+  walking?: boolean
+  /** Hide it from assistive technology where the scene around it is. */
+  decorative?: boolean
 }
 
-export function AvatarFigure({ equippedItems, className }: AvatarFigureProps) {
-  const backpackId = equippedItems.backpack
-  const hasBoots = Boolean(equippedItems.boots && ITEM_ART[equippedItems.boots])
-
-  function artFor(slot: AvatarSlot, layer: 'behind' | 'front') {
-    return wrapItem(slot, ITEM_ART[equippedItems[slot] ?? '']?.[layer])
-  }
-
-  function bootFor(side: Side) {
-    return wrapItem('boots', ITEM_ART[equippedItems.boots ?? '']?.legs?.[side])
-  }
-
-  function wrapItem(slot: AvatarSlot, node: ReactNode) {
-    const itemId = equippedItems[slot]
-    if (!itemId || !node) return null
-    return <g data-avatar-item={itemId}>{node}</g>
-  }
-
-  // Drawn in layers so the figure can walk: the legs (boots on them) sit
-  // behind the torso, and everything above the hips -- packs, torso, head,
-  // arms and gear -- is one `body` group that can bob as a whole. Standing
-  // still, it looks the same as one flat drawing.
+export function AvatarFigure({
+  equippedItems,
+  className,
+  walking = false,
+  decorative = false,
+}: AvatarFigureProps) {
   return (
     <svg
-      viewBox="0 0 120 160"
-      className={className}
-      role="img"
-      aria-label="Your avatar"
+      viewBox="0 0 40 64"
+      className={['block overflow-visible', walking && 'trail-walker', className]
+        .filter(Boolean)
+        .join(' ')}
       data-testid="avatar-figure"
+      data-slot={walking ? 'trail-walker' : undefined}
+      {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': 'Your avatar' })}
     >
-      <g data-avatar-part="body">
-        {AVATAR_SLOTS.map((slot) => (
-          <g key={`behind-${slot}`}>{artFor(slot, 'behind')}</g>
-        ))}
-      </g>
-
-      {SIDES.map((side) => (
-        <Leg key={side} side={side} showFoot={!hasBoots}>
-          {bootFor(side)}
-        </Leg>
-      ))}
-
-      <g data-avatar-part="body">
-        <BodyStyle>
-          {TORSO}
-          <Head />
-        </BodyStyle>
-        {SIDES.map((side) => (
-          <Arm key={side} side={side} />
-        ))}
-        {artFor('jacket', 'front')}
-        {backpackId && ITEM_ART[backpackId]?.behind && PACK_STRAPS}
-        {artFor('hat', 'front')}
-      </g>
+      <Hiker equipped={equippedItems} walking={walking} />
     </svg>
   )
 }
 
-/**
- * The head region of the shared coordinate space -- face plus whatever hat is
- * worn. Ends at y=52.5: the head's own stroke reaches 52.25, while the torso
- * path's top curve peaks at 53, so this keeps the whole head and excludes the
- * body. Cropping mid-curve instead left a stray line under a headshot that has
- * no body attached to explain it.
- */
-const HEAD_BOX = '32 6 56 46.5'
+/** Head and hat, centred in a square for a round frame. */
+const HEAD_BOX = '6.5 -3.5 27 27'
 
 interface AvatarHeadProps {
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: Equipped
   className?: string
-  /** Set when nesting inside another SVG, which also clips the body below the neck. */
-  x?: number
-  y?: number
-  width?: number
-  height?: number
 }
 
 /**
- * Just the avatar's head, reusing the figure's own art rather than a second
- * drawing of it. Small enough to sit inside another illustration -- the
- * dashboard's trail marker nests one via x/y/width/height.
+ * Just the avatar's head with the hat that is worn, or its hair. Drawn
+ * without a body rather than cropped out of the figure, so no shoulder shows
+ * under it.
  */
-export function AvatarHead({ equippedItems, className, x, y, width, height }: AvatarHeadProps) {
-  const hatId = equippedItems.hat
-  const hatArt = hatId ? ITEM_ART[hatId]?.front : null
-
+export function AvatarHead({ equippedItems, className }: AvatarHeadProps) {
   return (
     <svg
       viewBox={HEAD_BOX}
       className={className}
-      x={x}
-      y={y}
-      width={width}
-      height={height}
       role="img"
       aria-label="Your avatar"
       data-testid="avatar-head"
     >
-      <BaseBody showFeet={false} headOnly />
-      {hatArt && <g data-avatar-item={hatId}>{hatArt}</g>}
+      <HeadWithHat hat={equippedItems.hat} />
     </svg>
   )
 }
 
+/** Each slot's region of the figure, square, for the shop's thumbnails. */
+const PREVIEW_BOXES: Record<AvatarSlot, string> = {
+  hat: '6 -3 28 28',
+  jacket: '6 17 28 28',
+  backpack: '1 14 28 28',
+  boots: '7 40 26 26',
+}
+
+const NOTHING_WORN: Equipped = { hat: null, jacket: null, backpack: null, boots: null }
+
 /**
- * One item on its own, zoomed to its slot's region of the shared coordinate
- * space, over a faded silhouette of the body.
- *
- * The silhouette is not decoration: isolated gear is genuinely hard to read
- * -- a jacket alone is an anonymous cylinder and a hood is an arch -- and the
- * ghost restores the context that makes each shape identifiable at thumbnail
- * size.
+ * One item on its own, zoomed to its slot's region of the figure, worn by a
+ * faint hiker: isolated gear is hard to read at thumbnail size (a jacket alone
+ * is an anonymous block), and the body gives it its context.
  *
  * Falls back to the catalog emoji for an item that has no art yet, so adding
  * a catalog entry can never render an empty thumbnail.
  */
 export function AvatarItemArt({ item, className }: { item: AvatarItem; className?: string }) {
-  const art = ITEM_ART[item.id]
-
-  if (!art) {
+  if (!ITEM_ART[item.id]) {
     return (
       <span className={className} aria-hidden="true">
         {item.emoji}
@@ -459,13 +414,15 @@ export function AvatarItemArt({ item, className }: { item: AvatarItem; className
       aria-hidden="true"
       data-avatar-item-preview={item.id}
     >
-      {art.behind}
-      <g opacity="0.25">
-        <BaseBody showFeet={item.slot !== 'boots'} />
-      </g>
-      {art.front}
-      {art.legs?.left}
-      {art.legs?.right}
+      <Hiker equipped={{ ...NOTHING_WORN, [item.slot]: item.id }} walking={false} faintBody />
     </svg>
   )
+}
+
+/** What the hiker wears in onboarding, before anything is bought. */
+export const STARTER_OUTFIT: Equipped = {
+  hat: 'trail-cap',
+  jacket: null,
+  backpack: 'day-pack',
+  boots: null,
 }

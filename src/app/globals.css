@@ -818,8 +818,8 @@
   }
 }
 
-/* The smiling traveller of onboarding and the dashboard hero
-   (src/components/onboarding/TrailWalker.tsx):
+/* The avatar walking, in onboarding and the dashboard hero
+   (`AvatarFigure` with `walking`, src/components/profile/AvatarFigure.tsx):
    a gentle bob, and arms and legs swinging from the shoulder and hip, each
    pair half a cycle apart. Stands still under reduced motion. */
 @keyframes trail-walker-swing {

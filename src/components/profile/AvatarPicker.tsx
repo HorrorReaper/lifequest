@@ -86,7 +86,7 @@ export function AvatarPicker({
   return (
     <div className="space-y-5">
       <div className="flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-muted/30 p-4">
-        <AvatarFigure equippedItems={avatarState.equippedItems} className="h-44 w-auto" />
+        <AvatarFigure equippedItems={avatarState.equippedItems} className="h-44 w-auto text-primary" />
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Coins className="size-4 text-yellow-600 dark:text-yellow-400" />
           <span>{coins} coins</span>

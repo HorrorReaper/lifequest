@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties }
 import { Pause, Play } from 'lucide-react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '@/components/providers/theme-provider'
-import { TrailWalker } from '@/components/onboarding/TrailWalker'
+import { AvatarFigure } from '@/components/profile/AvatarFigure'
 import { Button } from '@/components/ui/button'
 import { DashboardHeroScene } from '@/components/dashboard/DashboardHeroScene'
+import type { AvatarSlot } from '@/lib/avatar'
 import { cn } from '@/lib/utils'
 import type { DayProgress, DayStage } from '@/lib/day-progress'
 
@@ -19,6 +20,8 @@ const fraunces = Fraunces({ subsets: ['latin'], weight: ['600'] })
 
 interface DashboardGreetingProps {
   username: string | null
+  /** Drives the hiker's gear: hat, jacket, pack and shoes. */
+  equippedItems: Record<AvatarSlot, string | null>
   /** Today in words, e.g. "Saturday, October 25", in the user's timezone. */
   dateLabel?: string
   /**
@@ -46,7 +49,8 @@ export function greetingFor(nowMinutes: number | undefined): string {
 /**
  * How long the hiker takes to walk onto the path, in seconds. It fades in one
  * body width left of its place and covers that distance at an even pace,
- * swinging its arms and legs as it does all the time (`TrailWalker`).
+ * swinging its arms and legs as it does all the time (`AvatarFigure` with
+ * `walking`).
  */
 export const WALK_SECONDS = 1.6
 
@@ -111,6 +115,7 @@ const pausePreference = {
  */
 export function DashboardGreeting({
   username,
+  equippedItems,
   dateLabel,
   nowMinutes,
   progress,
@@ -197,15 +202,20 @@ export function DashboardGreeting({
       </div>
 
       {/* Ends on the path, right of the words so it never sits on them: the
-          smiling hiker from onboarding (`TrailWalker`), which swings its arms
-          and legs on its own (`.trail-walker` in globals.css). The outer
+          avatar, the smiling hiker in the gear the user wears, swinging its
+          arms and legs on its own (`.trail-walker` in globals.css). The outer
           layer walks it in once (`.hero-walker`). */}
       <div
         data-slot="hero-walker"
         className={cn('absolute bottom-1 left-[58%] z-10', live && 'hero-walker')}
         style={{ '--hero-walk-in': `${WALK_SECONDS}s` } as CSSProperties}
       >
-        <TrailWalker className="h-24 w-auto text-primary sm:h-28" />
+        <AvatarFigure
+          equippedItems={equippedItems}
+          walking
+          decorative
+          className="h-24 w-auto text-primary sm:h-28"
+        />
       </div>
 
       <Button
