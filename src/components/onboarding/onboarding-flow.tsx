@@ -361,7 +361,7 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
 
     age: (
       <div className="space-y-6">
-        <StepTitle hint="Nobody else sees it.">How old are you?</StepTitle>
+        <StepTitle>How old are you?</StepTitle>
         <div className="flex flex-col items-center gap-2 text-center">
           <Label htmlFor="onboarding-age" className="sr-only">
             Your age
@@ -387,7 +387,7 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
 
     goal: (
       <div className="space-y-5">
-        <StepTitle hint="It becomes your first goal.">What do you want to improve?</StepTitle>
+        <StepTitle hint="This will become your first goal.">What do you want to improve?</StepTitle>
         <div role="group" aria-label="Area" className="flex flex-wrap gap-2">
           {ONBOARDING_GOAL_AREAS.map((item) => {
             const on = item.category === category
