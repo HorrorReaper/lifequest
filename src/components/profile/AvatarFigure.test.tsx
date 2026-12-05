@@ -88,6 +88,14 @@ describe('AvatarFigure', () => {
     expect(walking.container.querySelectorAll('[data-limb]')).toHaveLength(4)
   })
 
+  it('waves with the near arm raised in the wave pose', () => {
+    const { container } = render(<AvatarFigure equippedItems={nothing} pose="wave" />)
+    expect(container.querySelector('svg')?.getAttribute('data-pose')).toBe('wave')
+    expect(container.querySelectorAll('[data-waving]')).toHaveLength(1)
+    expect(container.querySelector('[transform="rotate(-125 19.5 23)"] [data-waving]')).toBeTruthy()
+    expect(container.querySelectorAll('[data-typing]')).toHaveLength(0)
+  })
+
   it('ignores an equipped id that has no art instead of crashing', () => {
     const { container } = render(
       <AvatarFigure equippedItems={{ ...nothing, hat: 'not-a-real-item' }} />

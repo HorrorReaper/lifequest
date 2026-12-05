@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils'
 /**
  * A speech bubble for words a character says: a card-coloured box with a
  * tail on its right edge, near the bottom, pointing at whoever speaks (place
- * the speaker to its right). Used by the dashboard hero, where the hiker says
- * the greeting.
+ * the speaker to its right). The hiker speaks through it in the dashboard
+ * hero (the greeting) and in the ritual dialogs (`RitualGreetingScene`).
  *
  * Only a frame: the content, including any heading inside, keeps its own
  * semantics. The tail is decorative.

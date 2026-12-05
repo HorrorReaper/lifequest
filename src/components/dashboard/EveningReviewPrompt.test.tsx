@@ -33,6 +33,22 @@ describe('EveningReviewPrompt', () => {
     expect(screen.getByText('How was your day, Alex?')).toBeTruthy()
   })
 
+  it('has the hiker wave by the campfire, cap and pack off, and say the title in a bubble', () => {
+    render(
+      <EveningReviewPrompt
+        {...defaultProps}
+        equippedItems={{ hat: 'trail-cap', jacket: 'rain-jacket', backpack: 'day-pack', boots: null }}
+      />
+    )
+    const scene = document.querySelector('[data-slot="ritual-greeting"]') as HTMLElement
+    expect(scene.getAttribute('data-time')).toBe('evening')
+    expect(scene.querySelector('[data-slot="speech-bubble"]')?.textContent).toContain('How was your day, Alex?')
+    const figure = scene.querySelector('[data-testid="avatar-figure"]') as SVGElement
+    expect(figure.getAttribute('data-pose')).toBe('wave')
+    const worn = [...figure.querySelectorAll('[data-avatar-item]')].map((node) => node.getAttribute('data-avatar-item'))
+    expect(new Set(worn)).toEqual(new Set(['rain-jacket']))
+  })
+
   it('stays closed before 8pm', () => {
     render(<EveningReviewPrompt {...defaultProps} isEvening={false} />)
 

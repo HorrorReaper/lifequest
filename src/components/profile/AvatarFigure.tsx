@@ -198,8 +198,9 @@ const INK = '#2D2924'
  * - `stride`: standing still, legs and arms a little apart, as mid-stride.
  * - `working`: at a desk, both arms reaching forward to a keyboard and the
  *   legs straight (the desk hides them); the eyes look down at the screen.
+ * - `wave`: standing, the near arm raised beside the head to say hello.
  */
-export type AvatarPose = 'stride' | 'working'
+export type AvatarPose = 'stride' | 'working' | 'wave'
 
 const POSES: Record<AvatarPose, { backLeg: string; backArm: string; frontLeg: string; frontArm: string }> = {
   stride: {
@@ -213,6 +214,12 @@ const POSES: Record<AvatarPose, { backLeg: string; backArm: string; frontLeg: st
     backArm: 'rotate(-32 21.5 23)',
     frontLeg: 'rotate(0 20 40)',
     frontArm: 'rotate(-40 19.5 23)',
+  },
+  wave: {
+    backLeg: 'rotate(6 20 40)',
+    backArm: 'rotate(-8 21.5 23)',
+    frontLeg: 'rotate(-6 20 40)',
+    frontArm: 'rotate(-125 19.5 23)',
   },
 }
 
@@ -284,12 +291,16 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
   const body = faintBody ? 0.25 : undefined
   const POSE = POSES[pose]
   const working = !walking && pose === 'working'
+  const waving = !walking && pose === 'wave'
   const limb = (transform: string, which: 'a' | 'b') =>
     walking ? { 'data-limb': which } : { transform }
   // At work the arms tap at the keyboard (`.hero-typing` in globals.css);
   // the extra layer turns on top of the pose's own rotation.
   const typing = (which: 'a' | 'b', children: ReactNode) =>
     working ? <g data-typing={which}>{children}</g> : children
+  // The raised hand waves a few times (`.avatar-waving`), the same way.
+  const frontArm = (children: ReactNode) =>
+    waving ? <g data-waving="">{children}</g> : typing('b', children)
 
   return (
     <>
@@ -334,8 +345,7 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
       </g>
 
       <g {...limb(POSE.frontArm, 'b')}>
-        {typing(
-          'b',
+        {frontArm(
           <>
             <g opacity={body}>
               <rect x="17" y="23" width="5" height="15" rx="2.5" fill={SKIN} />

@@ -869,3 +869,21 @@
     animation: none;
   }
 }
+
+/* Saying hello (`AvatarFigure` with pose "wave", in the morning and evening
+   ritual dialogs): the raised hand waves three times from the shoulder, then
+   stays up. */
+@keyframes avatar-wave {
+  0%, 100% { rotate: 0deg; }
+  50% { rotate: -16deg; }
+}
+.avatar-waving [data-waving] {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: avatar-wave 0.5s ease-in-out 0.3s 3;
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-waving [data-waving] {
+    animation: none;
+  }
+}
