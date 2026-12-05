@@ -168,7 +168,7 @@ describe('OnboardingFlow', () => {
     await answerUpToGoal()
 
     expect(heading()).toBe('How do you want to start today?')
-    expect(screen.getByText('Sounds awesome!')).toBeTruthy()
+    expect(screen.getByText('Everything set up, what do we want to start with?')).toBeTruthy()
     expect(enablePush).not.toHaveBeenCalled()
   })
 
