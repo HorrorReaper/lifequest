@@ -23,6 +23,28 @@ describe('DailyPlanPrompt', () => {
     expect(screen.getByRole('link', { name: 'Start briefing' }).getAttribute('href')).toBe('/plan')
   })
 
+  it('has the hiker wave at sunrise and say the title in a speech bubble, in the gear worn', () => {
+    render(
+      <DailyPlanPrompt
+        today={TODAY}
+        planCommitted={false}
+        copy={copy}
+        equippedItems={{ hat: 'sun-hat', jacket: null, backpack: 'day-pack', boots: null }}
+      />
+    )
+    const scene = document.querySelector('[data-slot="ritual-greeting"]') as HTMLElement
+    expect(scene.getAttribute('data-time')).toBe('morning')
+    const title = screen.getByText('Welcome back, Alex 👋')
+    expect(scene.querySelector('[data-slot="speech-bubble"]')?.contains(title)).toBe(true)
+    const figure = scene.querySelector('[data-testid="avatar-figure"]') as SVGElement
+    expect(figure.getAttribute('data-pose')).toBe('wave')
+    expect(figure.getAttribute('aria-hidden')).toBe('true')
+    const worn = [...figure.querySelectorAll('[data-avatar-item]')].map((node) => node.getAttribute('data-avatar-item'))
+    expect(new Set(worn)).toEqual(new Set(['sun-hat', 'day-pack']))
+    // "Not now" closes it; there is no corner X over the scene.
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull()
+  })
+
   it('stays closed once the plan is already committed', () => {
     render(<DailyPlanPrompt today={TODAY} planCommitted copy={copy} />)
 

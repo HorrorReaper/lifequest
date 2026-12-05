@@ -564,6 +564,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           today={today}
           planCommitted={planCommitted || !dailyPlanWindow}
           copy={promptCopy(rituals.daily_plan, profile.username)}
+          equippedItems={avatarState.equippedItems}
           heldBackBy={dailyPlanHeldBackBy}
         />
         <EveningReviewPrompt
@@ -575,6 +576,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           habitsCompleted={habitsCompletedToday}
           habitsTotal={briefingHabits.length}
           tasksCompletedToday={tasksCompletedToday}
+          equippedItems={avatarState.equippedItems}
           heldBackBy={eveningReviewHeldBackBy}
         />
         <WeeklyPlanPrompt

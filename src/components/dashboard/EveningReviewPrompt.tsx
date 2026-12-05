@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { Moon } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +15,8 @@ import {
   usePromptHeldBack,
   type PromptCopy,
 } from '@/components/dashboard/prompt-dismissal'
+import { RitualGreetingScene } from '@/components/dashboard/RitualGreetingScene'
+import type { AvatarSlot } from '@/lib/avatar'
 import { ritualDismissKey } from '@/lib/rituals'
 
 interface EveningReviewPromptProps {
@@ -31,6 +32,8 @@ interface EveningReviewPromptProps {
   habitsCompleted: number
   habitsTotal: number
   tasksCompletedToday: number
+  /** What the hiker who says hello wears; the starter outfit when left out. */
+  equippedItems?: Record<AvatarSlot, string | null>
   /**
    * The dismissal key of a weekly prompt that takes precedence today, or
    * null. See usePromptHeldBack.
@@ -54,6 +57,7 @@ export function EveningReviewPrompt({
   habitsCompleted,
   habitsTotal,
   tasksCompletedToday,
+  equippedItems,
   heldBackBy = null,
   onPreviewClose,
 }: EveningReviewPromptProps) {
@@ -73,15 +77,15 @@ export function EveningReviewPrompt({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) close() }}>
-      <DialogContent className="sm:max-w-sm">
+      {/* No corner X: the night sky fills the top, and "Not now" (or Escape)
+          closes the dialog. */}
+      <DialogContent showCloseButton={false} className="overflow-hidden sm:max-w-sm">
         <DialogHeader>
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-            <Moon className="size-6" />
-          </span>
-          <div className="space-y-2">
-            <DialogTitle>{copy.title}</DialogTitle>
-            <DialogDescription>{copy.description}</DialogDescription>
-          </div>
+          {/* The hiker waves by the campfire and says the title. */}
+          <RitualGreetingScene time="evening" equippedItems={equippedItems}>
+            <DialogTitle className="text-lg leading-snug font-semibold">{copy.title}</DialogTitle>
+          </RitualGreetingScene>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
         <div className="flex gap-2 rounded-xl bg-muted/50 p-3 text-sm text-muted-foreground">
           <span>

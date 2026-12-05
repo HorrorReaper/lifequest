@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ArrowRight, CalendarClock } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,8 @@ import {
   usePromptHeldBack,
   type PromptCopy,
 } from '@/components/dashboard/prompt-dismissal'
+import { RitualGreetingScene } from '@/components/dashboard/RitualGreetingScene'
+import type { AvatarSlot } from '@/lib/avatar'
 import { ritualDismissKey } from '@/lib/rituals'
 
 interface DailyPlanPromptProps {
@@ -23,6 +25,8 @@ interface DailyPlanPromptProps {
   today: string
   planCommitted: boolean
   copy: PromptCopy
+  /** What the hiker who says hello wears; the starter outfit when left out. */
+  equippedItems?: Record<AvatarSlot, string | null>
   /**
    * The dismissal key of a weekly prompt that takes precedence today, or
    * null. See usePromptHeldBack.
@@ -41,6 +45,7 @@ export function DailyPlanPrompt({
   today,
   planCommitted,
   copy,
+  equippedItems,
   heldBackBy = null,
   onPreviewClose,
 }: DailyPlanPromptProps) {
@@ -60,17 +65,15 @@ export function DailyPlanPrompt({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) close() }}>
-      <DialogContent className="overflow-hidden border-2 border-primary/20 shadow-2xl sm:max-w-sm">
-        <div className="pointer-events-none absolute -top-24 -right-24 h-48 w-48 rounded-full bg-linear-to-br from-primary/30 to-purple-500/30 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -left-24 h-48 w-48 rounded-full bg-linear-to-tr from-purple-500/20 to-primary/20 blur-3xl" />
+      {/* No corner X: the scene fills the top, and "Not now" (or Escape)
+          closes the dialog. */}
+      <DialogContent showCloseButton={false} className="overflow-hidden shadow-2xl sm:max-w-sm">
         <DialogHeader className="relative">
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-linear-to-br from-primary to-purple-500 text-primary-foreground">
-            <CalendarClock className="size-7" />
-          </span>
-          <div className="space-y-2">
-            <DialogTitle className="text-2xl font-bold tracking-tight">{copy.title}</DialogTitle>
-            <DialogDescription>{copy.description}</DialogDescription>
-          </div>
+          {/* The hiker waves at sunrise and says the title. */}
+          <RitualGreetingScene time="morning" equippedItems={equippedItems}>
+            <DialogTitle className="text-lg leading-snug font-semibold">{copy.title}</DialogTitle>
+          </RitualGreetingScene>
+          <DialogDescription>{copy.description}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="relative">
           <Button variant="ghost" onClick={close}>
