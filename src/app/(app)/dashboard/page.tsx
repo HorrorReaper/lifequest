@@ -23,7 +23,6 @@ import {
   partitionDashboardTasks,
   type TaskRow,
 } from '@/lib/dashboard-tasks'
-import { fetchAvatarState } from '@/lib/avatar'
 import { QuestDashboardWidget } from '@/components/quests/QuestDashboardWidget'
 import { fetchQuestPageData } from '@/lib/quests'
 import { fetchChallengePrograms, syncChallengeProgress } from '@/lib/challenge-programs'
@@ -163,13 +162,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const shows = (id: string) =>
     (id === 'goals' && openGoalForm) || isSectionVisible(sectionPrefs, id)
 
-  const [avatarState, { data: ritualRows }] = await Promise.all([
-    fetchAvatarState(supabase, user.id),
-    // Which prompts run, when, and where they lead. Read on every load so an
-    // admin's change at /admin/rituals is live on the next dashboard visit;
-    // a missing or malformed row falls back to the code's defaults.
-    supabase.from('ritual_settings').select('*'),
-  ])
+  // Which prompts run, when, and where they lead. Read on every load so an
+  // admin's change at /admin/rituals is live on the next dashboard visit;
+  // a missing or malformed row falls back to the code's defaults.
+  const { data: ritualRows } = await supabase.from('ritual_settings').select('*')
   const rituals = normalizeRitualSettings(ritualRows)
 
   // Its own sequential await, so skipping it shortens the page load rather
@@ -529,7 +525,6 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       <div className="relative max-w-2xl mx-auto space-y-5">
         <DashboardGreeting
           username={profile.username}
-          equippedItems={avatarState.equippedItems}
           dateLabel={dateLabel}
           nowMinutes={nowMinutes}
           progress={heroProgress}
