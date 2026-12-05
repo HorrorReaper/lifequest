@@ -151,6 +151,7 @@ describe('OnboardingFlow', () => {
     await answerUpToGoal()
 
     expect(heading()).toBe('Should we remind you?')
+    expect(screen.getByText('Sounds awesome!')).toBeTruthy()
     expect(screen.getByText('08:00')).toBeTruthy()
     expect(screen.getByText('20:00')).toBeTruthy()
     fireEvent.click(screen.getByRole('switch', { name: 'Evening review' }))
@@ -167,6 +168,7 @@ describe('OnboardingFlow', () => {
     await answerUpToGoal()
 
     expect(heading()).toBe('How do you want to start today?')
+    expect(screen.getByText('Sounds awesome!')).toBeTruthy()
     expect(enablePush).not.toHaveBeenCalled()
   })
 
