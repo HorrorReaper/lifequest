@@ -72,7 +72,8 @@ const SCENE: Record<OnboardingStep, { height: number; avatar: number }> = {
   age: { height: 280, avatar: 104 },
   goal: { height: 260, avatar: 100 },
   reminders: { height: 280, avatar: 104 },
-  start: { height: 200, avatar: 88 },
+  // Tall enough for the two-line bubble to clear the progress pill.
+  start: { height: 260, avatar: 100 },
   done: { height: 400, avatar: 128 },
 }
 
@@ -538,20 +539,20 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
         : 'Continue'
   const scene = SCENE[step]
   // The avatar says hello on the welcome screen, and by name once there is one.
-  // On the goal step it cheers on the age just given instead, and on the step
-  // after it (the reminders, or the first step where those are skipped) on the
-  // goal.
-  const afterGoal = steps[steps.indexOf('goal') + 1]
+  // On the goal step it cheers on the age just given instead, on the reminders
+  // on the goal, and on the last question it hands over.
   const greeting =
     step === 'welcome'
       ? 'Hey, nice to meet you!'
       : step === 'goal' && isValidAge(age)
         ? ageGreeting(Number(age))
-        : step === afterGoal && goal.trim().length > 0
+        : step === 'reminders' && goal.trim().length > 0
           ? 'Sounds awesome!'
-          : step !== 'done' && firstName.length > 0
-        ? `Hey ${firstName}!`
-        : null
+          : step === 'start'
+            ? 'Everything set up, what do we want to start with?'
+            : step !== 'done' && firstName.length > 0
+              ? `Hey ${firstName}!`
+              : null
 
   return (
     <div className="flex min-h-svh w-full max-w-md flex-col overflow-hidden bg-background sm:min-h-[min(860px,calc(100svh-4rem))] sm:rounded-[2rem] sm:border sm:shadow-xl">

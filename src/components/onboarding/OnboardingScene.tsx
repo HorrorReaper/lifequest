@@ -80,7 +80,12 @@ export function OnboardingScene({
       <div
         aria-live="polite"
         className="absolute z-20 transition-[bottom] duration-700 ease-out motion-reduce:transition-none"
-        style={{ left: `calc(28% + ${Math.round(avatarHeight * 0.4)}px)`, bottom: feet + avatarHeight - 2 }}
+        // A long line wraps before the scene's right edge instead of being cut off.
+        style={{
+          left: `calc(28% + ${Math.round(avatarHeight * 0.4)}px)`,
+          bottom: feet + avatarHeight - 2,
+          maxWidth: `calc(72% - ${Math.round(avatarHeight * 0.4) + 12}px)`,
+        }}
       >
         <AnimatePresence>
           {greeting && (
@@ -91,7 +96,7 @@ export function OnboardingScene({
               exit={{ opacity: 0 }}
               transition={{ type: 'spring', stiffness: 420, damping: 22 }}
               style={{ transformOrigin: '14px 100%' }}
-              className="relative m-0 whitespace-nowrap rounded-2xl bg-card px-3 py-2 text-sm font-semibold text-foreground shadow-md"
+              className="relative m-0 w-max max-w-full rounded-2xl bg-card px-3 py-2 text-sm font-semibold text-foreground shadow-md"
             >
               {greeting}
               <span
