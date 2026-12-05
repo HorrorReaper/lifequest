@@ -137,6 +137,8 @@ describe('OnboardingFlow', () => {
     fireEvent.click(primary())
 
     expect(heading()).toBe('What do you want to improve?')
+    expect(screen.getByText("You're in your prime!")).toBeTruthy()
+    expect(screen.queryByText('Hey Alex!')).toBeNull()
     expect(screen.getByLabelText('Your goal').getAttribute('placeholder')).toBe('Run a half marathon')
     fireEvent.click(screen.getByRole('button', { name: 'Finance' }))
     expect(screen.getByLabelText('Your goal').getAttribute('placeholder')).toBe('Save 3 months of expenses')

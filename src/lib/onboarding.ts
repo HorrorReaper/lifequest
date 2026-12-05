@@ -39,6 +39,18 @@ export function birthYearFromAge(age: number, today = new Date()): number {
   return today.getFullYear() - age
 }
 
+/** From this age on, the goal step says it is never too late instead. */
+export const PRIME_AGE_LIMIT = 40
+
+/**
+ * What the avatar says on the goal step, once the age is known: encouragement
+ * either way, never a remark on the age itself. Kept short, because the speech
+ * bubble does not wrap.
+ */
+export function ageGreeting(age: number): string {
+  return age < PRIME_AGE_LIMIT ? "You're in your prime!" : 'Never too late to start!'
+}
+
 /** The goal areas offered, in order, each with an example goal as placeholder. */
 export const ONBOARDING_GOAL_AREAS: ReadonlyArray<{
   category: GoalCategory
