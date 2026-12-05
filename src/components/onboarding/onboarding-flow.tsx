@@ -538,13 +538,18 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
         : 'Continue'
   const scene = SCENE[step]
   // The avatar says hello on the welcome screen, and by name once there is one.
-  // On the goal step it cheers on the age just given instead.
+  // On the goal step it cheers on the age just given instead, and on the step
+  // after it (the reminders, or the first step where those are skipped) on the
+  // goal.
+  const afterGoal = steps[steps.indexOf('goal') + 1]
   const greeting =
     step === 'welcome'
       ? 'Hey, nice to meet you!'
       : step === 'goal' && isValidAge(age)
         ? ageGreeting(Number(age))
-        : step !== 'done' && firstName.length > 0
+        : step === afterGoal && goal.trim().length > 0
+          ? 'Sounds awesome!'
+          : step !== 'done' && firstName.length > 0
         ? `Hey ${firstName}!`
         : null
 
