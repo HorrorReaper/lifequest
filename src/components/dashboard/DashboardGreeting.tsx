@@ -7,8 +7,11 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '@/components/providers/theme-provider'
 import { AvatarFigure } from '@/components/profile/AvatarFigure'
 import { Button } from '@/components/ui/button'
+import { SpeechBubble } from '@/components/ui/speech-bubble'
 import { DashboardHeroScene } from '@/components/dashboard/DashboardHeroScene'
+import { DashboardOfficeScene, OfficeDesk } from '@/components/dashboard/DashboardOfficeScene'
 import type { AvatarSlot } from '@/lib/avatar'
+import { TRAIL_SCENE, type HeroScene } from '@/lib/hero-scene'
 import { cn } from '@/lib/utils'
 import type { DayProgress, DayStage } from '@/lib/day-progress'
 
@@ -32,6 +35,11 @@ interface DashboardGreetingProps {
   nowMinutes?: number
   /** How much of today is done; picks the scene's stage. */
   progress?: DayProgress
+  /**
+   * Where the hiker is right now (`heroSceneFor`): on the trail, or at a
+   * desk in the office during a Deep Work block. Trail when left out.
+   */
+  scene?: HeroScene
 }
 
 /**
@@ -96,8 +104,8 @@ const pausePreference = {
 }
 
 /**
- * The top of the dashboard: a welcome over a small landscape the hiker from
- * onboarding walks through, which fills in as the day's steps get done (see
+ * The top of the dashboard: the hiker from onboarding says hello in a speech
+ * bubble while it walks through a small landscape, which fills in as the day's steps get done (see
  * `DashboardHeroScene` and `dayProgress`). Level, XP, coins and streak used
  * to live in a hero card here; they are in the top bar on every page now
  * (see `AppTopBar`).
@@ -112,6 +120,10 @@ const pausePreference = {
  * the corner pauses it for good (remembered per browser) -- moving content
  * beside other content needs a way to stop it. Anyone who asked for less
  * motion gets the finished scene, standing still, straight away.
+ *
+ * During a Deep Work block of today's plan the hiker sits in an office
+ * instead, cap and pack off, tapping at a laptop, and the bubble says what it
+ * is focused on and until when.
  */
 export function DashboardGreeting({
   username,
@@ -119,8 +131,10 @@ export function DashboardGreeting({
   dateLabel,
   nowMinutes,
   progress,
+  scene = TRAIL_SCENE,
 }: DashboardGreetingProps) {
   const { theme } = useTheme()
+  const office = scene.kind === 'office'
   const name = username ?? 'Adventurer'
   const opening = greetingFor(nowMinutes)
   const stage = progress?.stage ?? 0
@@ -178,22 +192,53 @@ export function DashboardGreeting({
       transition={{ duration: 0.4 }}
       className="relative h-40 overflow-hidden rounded-2xl border shadow-sm sm:h-44"
     >
-      <DashboardHeroScene stage={shownStage} className="absolute inset-0" />
+      {office ? (
+        <DashboardOfficeScene className="absolute inset-0" />
+      ) : (
+        <DashboardHeroScene stage={shownStage} className="absolute inset-0" />
+      )}
 
-      <div className="relative z-10 max-w-[56%] p-4 sm:p-5">
-        {theme === 'trail' ? (
-          <h1
-            id="dashboard-greeting"
-            className={`${fraunces.className} text-xl leading-snug text-foreground sm:text-2xl`}
+      {/* Up to the hiker's left edge (58%); the bubble's tail reaches into
+          the empty space beside the figure. */}
+      <div className="relative z-10 max-w-[58%] py-4 pr-3 pl-4 sm:py-5 sm:pl-5">
+        {/* In the office the bubble holds two more lines; on the narrowest
+            phones the date makes room for them and is only read out. */}
+        {dateLabel && (
+          <p
+            className={cn(
+              'mb-1.5 text-sm text-muted-foreground',
+              office && 'max-[359px]:sr-only'
+            )}
           >
-            {opening}, {name}.
-          </h1>
-        ) : (
-          <h1 id="dashboard-greeting" className="font-heading text-xl font-semibold sm:text-2xl">
-            {opening}, {name} 👋
-          </h1>
+            {dateLabel}
+          </p>
         )}
-        {dateLabel && <p className="text-sm text-muted-foreground">{dateLabel}</p>}
+        {/* The hiker's speech bubble, its tail pointing right at it. The
+            heading inside stays the page's h1. */}
+        <SpeechBubble data-slot="hero-bubble">
+          {theme === 'trail' ? (
+            <h1
+              id="dashboard-greeting"
+              className={`${fraunces.className} text-lg leading-snug sm:text-2xl`}
+            >
+              {opening}, {name}.
+            </h1>
+          ) : (
+            <h1
+              id="dashboard-greeting"
+              className="font-heading text-lg leading-snug font-semibold sm:text-2xl"
+            >
+              {opening}, {name} 👋
+            </h1>
+          )}
+          {/* The time first, so a long title is what gets cut short. */}
+          {scene.kind === 'office' && (
+            <p className="line-clamp-2 text-sm text-muted-foreground">
+              Deep work until {scene.until}
+              {scene.title ? `: ${scene.title}` : ''}
+            </p>
+          )}
+        </SpeechBubble>
         {progress && progress.total > 0 && (
           <p className="sr-only">
             Your day so far: {progress.done} of {progress.total} steps done.
@@ -201,22 +246,40 @@ export function DashboardGreeting({
         )}
       </div>
 
-      {/* Ends on the path, right of the words so it never sits on them: the
-          avatar, the smiling hiker in the gear the user wears, swinging its
-          arms and legs on its own (`.trail-walker` in globals.css). The outer
-          layer walks it in once (`.hero-walker`). */}
-      <div
-        data-slot="hero-walker"
-        className={cn('absolute bottom-1 left-[58%] z-10', live && 'hero-walker')}
-        style={{ '--hero-walk-in': `${WALK_SECONDS}s` } as CSSProperties}
-      >
-        <AvatarFigure
-          equippedItems={equippedItems}
-          walking
-          decorative
-          className="h-24 w-auto text-primary sm:h-28"
-        />
-      </div>
+      {office ? (
+        // At the desk: no walk-in, cap and pack off indoors, arms tapping at
+        // the laptop (`.hero-typing` in globals.css). The desk is laid over
+        // the figure in a box of the same size.
+        <div
+          data-slot="hero-worker"
+          className="hero-typing absolute bottom-1 left-[58%] z-10"
+        >
+          <AvatarFigure
+            equippedItems={{ ...equippedItems, hat: null, backpack: null }}
+            pose="working"
+            decorative
+            className="h-24 w-auto text-primary sm:h-28"
+          />
+          <OfficeDesk className="absolute inset-0 h-full w-full" />
+        </div>
+      ) : (
+        // Ends on the path, right of the words so it never sits on them: the
+        // avatar, the smiling hiker in the gear the user wears, swinging its
+        // arms and legs on its own (`.trail-walker` in globals.css). The outer
+        // layer walks it in once (`.hero-walker`).
+        <div
+          data-slot="hero-walker"
+          className={cn('absolute bottom-1 left-[58%] z-10', live && 'hero-walker')}
+          style={{ '--hero-walk-in': `${WALK_SECONDS}s` } as CSSProperties}
+        >
+          <AvatarFigure
+            equippedItems={equippedItems}
+            walking
+            decorative
+            className="h-24 w-auto text-primary sm:h-28"
+          />
+        </div>
+      )}
 
       <Button
         type="button"

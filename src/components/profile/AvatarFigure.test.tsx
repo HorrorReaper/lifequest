@@ -73,6 +73,21 @@ describe('AvatarFigure', () => {
     expect(worn(container)).toEqual(new Set(['trail-cap', 'day-pack']))
   })
 
+  it('holds a working pose with arms that tap, and ignores the pose while walking', () => {
+    const { container } = render(<AvatarFigure equippedItems={nothing} pose="working" />)
+    const svg = container.querySelector('svg') as SVGElement
+    expect(svg.getAttribute('data-pose')).toBe('working')
+    expect(container.querySelectorAll('[data-typing]')).toHaveLength(2)
+    // The eyes look down at the screen.
+    expect(container.querySelector('circle[cy="13.4"]')).toBeTruthy()
+    cleanup()
+
+    const walking = render(<AvatarFigure equippedItems={nothing} pose="working" walking />)
+    expect(walking.container.querySelector('svg')?.getAttribute('data-pose')).toBeNull()
+    expect(walking.container.querySelectorAll('[data-typing]')).toHaveLength(0)
+    expect(walking.container.querySelectorAll('[data-limb]')).toHaveLength(4)
+  })
+
   it('ignores an equipped id that has no art instead of crashing', () => {
     const { container } = render(
       <AvatarFigure equippedItems={{ ...nothing, hat: 'not-a-real-item' }} />

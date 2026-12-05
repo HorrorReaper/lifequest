@@ -805,7 +805,8 @@
   [data-hero-paused="true"] .hero-scroll-far,
   [data-hero-paused="true"] .hero-scroll-near,
   [data-hero-paused="true"] .trail-walker,
-  [data-hero-paused="true"] .trail-walker [data-limb]
+  [data-hero-paused="true"] .trail-walker [data-limb],
+  [data-hero-paused="true"] .hero-typing [data-typing]
 ) {
   animation-play-state: paused;
 }
@@ -844,6 +845,27 @@
 @media (prefers-reduced-motion: reduce) {
   .trail-walker,
   .trail-walker [data-limb] {
+    animation: none;
+  }
+}
+
+/* At the desk (the hero's office scene, `AvatarFigure` with pose "working"):
+   each arm taps a few degrees at the keyboard, turning at the shoulder on top
+   of the pose's own rotation, the two out of step. */
+@keyframes hero-typing-tap {
+  0%, 100% { rotate: 0deg; }
+  50% { rotate: -7deg; }
+}
+.hero-typing [data-typing] {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: hero-typing-tap 0.42s ease-in-out infinite;
+}
+.hero-typing [data-typing="b"] {
+  animation-delay: -0.21s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-typing [data-typing] {
     animation: none;
   }
 }

@@ -193,12 +193,27 @@ const ITEM_ART: Record<string, ItemArt> = {
 const SKIN = '#F1C9A5'
 const INK = '#2D2924'
 
-/** Standing still, the legs and arms stand a little apart, as mid-stride. */
-const POSE = {
-  backLeg: 'rotate(16 20 40)',
-  backArm: 'rotate(-18 21.5 23)',
-  frontLeg: 'rotate(-16 20 40)',
-  frontArm: 'rotate(18 19.5 23)',
+/**
+ * How the figure holds its limbs when it is not walking.
+ * - `stride`: standing still, legs and arms a little apart, as mid-stride.
+ * - `working`: at a desk, both arms reaching forward to a keyboard and the
+ *   legs straight (the desk hides them); the eyes look down at the screen.
+ */
+export type AvatarPose = 'stride' | 'working'
+
+const POSES: Record<AvatarPose, { backLeg: string; backArm: string; frontLeg: string; frontArm: string }> = {
+  stride: {
+    backLeg: 'rotate(16 20 40)',
+    backArm: 'rotate(-18 21.5 23)',
+    frontLeg: 'rotate(-16 20 40)',
+    frontArm: 'rotate(18 19.5 23)',
+  },
+  working: {
+    backLeg: 'rotate(0 20 40)',
+    backArm: 'rotate(-32 21.5 23)',
+    frontLeg: 'rotate(0 20 40)',
+    frontArm: 'rotate(-40 19.5 23)',
+  },
 }
 
 function artOf(id: string | null | undefined): ItemArt | undefined {
@@ -211,15 +226,23 @@ function Worn({ id, children }: { id: string | null; children: ReactNode }) {
   return <g data-avatar-item={id}>{children}</g>
 }
 
-function Face() {
+/** The face; `focused` lowers the eyes and keeps the smile small. */
+function Face({ focused = false }: { focused?: boolean }) {
+  const eyeY = focused ? 13.4 : 12.6
   return (
     <>
       <circle cx="20" cy="12" r="7.5" fill={SKIN} />
       <circle cx="15.8" cy="14.8" r="1.2" fill="#F2A99A" opacity="0.45" />
       <circle cx="24.2" cy="14.8" r="1.2" fill="#F2A99A" opacity="0.45" />
-      <circle cx="17.6" cy="12.6" r="0.85" fill={INK} />
-      <circle cx="22.4" cy="12.6" r="0.85" fill={INK} />
-      <path d="M18.3 15.4 Q20 16.5 21.7 15.4" fill="none" stroke={INK} strokeWidth="0.9" strokeLinecap="round" />
+      <circle cx="17.6" cy={eyeY} r="0.85" fill={INK} />
+      <circle cx="22.4" cy={eyeY} r="0.85" fill={INK} />
+      <path
+        d={focused ? 'M18.8 16 Q20 16.5 21.2 16' : 'M18.3 15.4 Q20 16.5 21.7 15.4'}
+        fill="none"
+        stroke={INK}
+        strokeWidth="0.9"
+        strokeLinecap="round"
+      />
     </>
   )
 }
@@ -234,11 +257,11 @@ const HAIR = (
 )
 
 /** The head with hair or the hat that is worn. */
-function HeadWithHat({ hat }: { hat: string | null }) {
+function HeadWithHat({ hat, focused = false }: { hat: string | null; focused?: boolean }) {
   const art = artOf(hat)?.front
   return (
     <>
-      <Face />
+      <Face focused={focused} />
       {art ? <Worn id={hat}>{art}</Worn> : HAIR}
     </>
   )
@@ -246,20 +269,27 @@ function HeadWithHat({ hat }: { hat: string | null }) {
 
 interface HikerProps {
   equipped: Equipped
-  /** Swing the limbs (`.trail-walker`) instead of standing in a stride. */
+  /** Swing the limbs (`.trail-walker`) instead of holding `pose`. */
   walking: boolean
+  pose?: AvatarPose
   /** Draw the body faint and only the gear at full strength (thumbnails). */
   faintBody?: boolean
 }
 
 /** The whole figure, as SVG children of a 0 0 40 64 viewBox. */
-function Hiker({ equipped, walking, faintBody = false }: HikerProps) {
+function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerProps) {
   const jacket = artOf(equipped.jacket)
   const pack = artOf(equipped.backpack)
   const shoes = artOf(equipped.boots)
   const body = faintBody ? 0.25 : undefined
-  const limb = (pose: string, which: 'a' | 'b') =>
-    walking ? { 'data-limb': which } : { transform: pose }
+  const POSE = POSES[pose]
+  const working = !walking && pose === 'working'
+  const limb = (transform: string, which: 'a' | 'b') =>
+    walking ? { 'data-limb': which } : { transform }
+  // At work the arms tap at the keyboard (`.hero-typing` in globals.css);
+  // the extra layer turns on top of the pose's own rotation.
+  const typing = (which: 'a' | 'b', children: ReactNode) =>
+    working ? <g data-typing={which}>{children}</g> : children
 
   return (
     <>
@@ -272,8 +302,13 @@ function Hiker({ equipped, walking, faintBody = false }: HikerProps) {
       </g>
 
       <g {...limb(POSE.backArm, 'a')}>
-        <rect x="19" y="23" width="5" height="15" rx="2.5" fill="#3B5550" opacity={body} />
-        <Worn id={equipped.jacket}>{jacket?.sleeves?.back}</Worn>
+        {typing(
+          'a',
+          <>
+            <rect x="19" y="23" width="5" height="15" rx="2.5" fill="#3B5550" opacity={body} />
+            <Worn id={equipped.jacket}>{jacket?.sleeves?.back}</Worn>
+          </>
+        )}
       </g>
 
       <Worn id={equipped.backpack}>{pack?.behind}</Worn>
@@ -299,11 +334,16 @@ function Hiker({ equipped, walking, faintBody = false }: HikerProps) {
       </g>
 
       <g {...limb(POSE.frontArm, 'b')}>
-        <g opacity={body}>
-          <rect x="17" y="23" width="5" height="15" rx="2.5" fill={SKIN} />
-          <rect x="16.6" y="22.4" width="5.8" height="5.6" rx="2.6" fill="currentColor" />
-        </g>
-        <Worn id={equipped.jacket}>{jacket?.sleeves?.front}</Worn>
+        {typing(
+          'b',
+          <>
+            <g opacity={body}>
+              <rect x="17" y="23" width="5" height="15" rx="2.5" fill={SKIN} />
+              <rect x="16.6" y="22.4" width="5.8" height="5.6" rx="2.6" fill="currentColor" />
+            </g>
+            <Worn id={equipped.jacket}>{jacket?.sleeves?.front}</Worn>
+          </>
+        )}
       </g>
 
       {faintBody ? (
@@ -314,7 +354,7 @@ function Hiker({ equipped, walking, faintBody = false }: HikerProps) {
           <Worn id={equipped.hat}>{artOf(equipped.hat)?.front}</Worn>
         </>
       ) : (
-        <HeadWithHat hat={equipped.hat} />
+        <HeadWithHat hat={equipped.hat} focused={working} />
       )}
     </>
   )
@@ -328,6 +368,8 @@ interface AvatarFigureProps {
    * (`.trail-walker`). Standing still otherwise, mid-stride.
    */
   walking?: boolean
+  /** How it holds itself when not walking; ignored while walking. */
+  pose?: AvatarPose
   /** Hide it from assistive technology where the scene around it is. */
   decorative?: boolean
 }
@@ -336,6 +378,7 @@ export function AvatarFigure({
   equippedItems,
   className,
   walking = false,
+  pose = 'stride',
   decorative = false,
 }: AvatarFigureProps) {
   return (
@@ -346,9 +389,10 @@ export function AvatarFigure({
         .join(' ')}
       data-testid="avatar-figure"
       data-slot={walking ? 'trail-walker' : undefined}
+      data-pose={walking ? undefined : pose}
       {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': 'Your avatar' })}
     >
-      <Hiker equipped={equippedItems} walking={walking} />
+      <Hiker equipped={equippedItems} walking={walking} pose={pose} />
     </svg>
   )
 }

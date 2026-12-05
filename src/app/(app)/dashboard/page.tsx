@@ -43,6 +43,7 @@ import { showAdminUi } from '@/lib/admin'
 import { fetchDashboardLearnings } from '@/lib/dashboard-learnings'
 import { AdminLearningWidget } from '@/components/dashboard/AdminLearningWidget'
 import { parseTodayPlanNotes, PRIORITY_LABELS } from '@/lib/today-plan'
+import { heroSceneFor } from '@/lib/hero-scene'
 import { plannedTaskProgress, type PlannedReflection } from '@/lib/dashboard-plan'
 import { dayProgress } from '@/lib/day-progress'
 import { FirstRunWelcome } from '@/components/dashboard/FirstRunWelcome'
@@ -533,6 +534,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           dateLabel={dateLabel}
           nowMinutes={nowMinutes}
           progress={heroProgress}
+          scene={heroSceneFor(planBlocks)}
         />
 
         <FirstRunWelcome show={showWelcome} />

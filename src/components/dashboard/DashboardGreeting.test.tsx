@@ -152,6 +152,51 @@ describe('DashboardGreeting', () => {
     expect(screen.queryByText(/Your day so far/)).toBeNull()
   })
 
+  it('says the greeting in a speech bubble, with the date above it', () => {
+    render(<DashboardGreeting username="Patrick" equippedItems={bare} dateLabel="Saturday, December 5" />)
+    const bubble = document.querySelector('[data-slot="hero-bubble"]') as HTMLElement
+    expect(bubble.contains(screen.getByRole('heading', { level: 1 }))).toBe(true)
+    expect(bubble.contains(screen.getByText('Saturday, December 5'))).toBe(false)
+  })
+
+  it('sits the hiker at a desk in the office during a Deep Work block', () => {
+    render(
+      <DashboardGreeting
+        username="Patrick"
+        equippedItems={{ ...bare, hat: 'trail-cap', backpack: 'day-pack', jacket: 'rain-jacket' }}
+        nowMinutes={14 * 60 + 48}
+        scene={{ kind: 'office', title: 'Pitch deck', until: '16:00' }}
+      />
+    )
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Good afternoon, Patrick 👋')
+    expect(screen.getByText('Deep work until 16:00: Pitch deck')).toBeTruthy()
+    expect(document.querySelector('[data-slot="hero-office"]')).toBeTruthy()
+    expect(document.querySelector('[data-slot="hero-scene"]')).toBeNull()
+
+    // Not walking: no walk-in, no swinging limbs, but tapping arms at a desk.
+    expect(document.querySelector('[data-slot="hero-walker"]')).toBeNull()
+    expect(document.querySelector('.trail-walker')).toBeNull()
+    const worker = document.querySelector('[data-slot="hero-worker"]') as HTMLElement
+    expect(worker.classList.contains('hero-typing')).toBe(true)
+    expect(worker.querySelector('[data-slot="hero-desk"]')).toBeTruthy()
+    const figure = worker.querySelector('[data-testid="avatar-figure"]') as SVGElement
+    expect(figure.getAttribute('data-pose')).toBe('working')
+    expect(figure.querySelectorAll('[data-typing]')).toHaveLength(2)
+
+    // Cap and pack come off indoors; the jacket stays on.
+    const worn = [...figure.querySelectorAll('[data-avatar-item]')].map((node) =>
+      node.getAttribute('data-avatar-item')
+    )
+    expect(new Set(worn)).toEqual(new Set(['rain-jacket']))
+  })
+
+  it('stays on the trail when the scene is the trail', () => {
+    render(<DashboardGreeting username="Patrick" equippedItems={bare} scene={{ kind: 'trail' }} />)
+    expect(document.querySelector('[data-slot="hero-scene"]')).toBeTruthy()
+    expect(document.querySelector('[data-slot="hero-office"]')).toBeNull()
+    expect(screen.queryByText(/Deep work until/)).toBeNull()
+  })
+
   it('uses the Trail heading style and punctuation under the Trail theme', () => {
     theme.current = 'trail'
     render(<DashboardGreeting username="Patrick" equippedItems={bare} nowMinutes={19 * 60} />)
