@@ -261,8 +261,9 @@ function Head() {
 
 const TORSO = <path d="M 45 58 Q 60 53 75 58 L 73 99 Q 60 103 47 99 Z" />
 
-// The `data-avatar-part` groups are what the dashboard hero animates (see
-// `.hero-stride` in src/app/globals.css); everywhere else they stand still.
+// The `data-avatar-part` groups split the figure at the shoulders and hips.
+// The dashboard hero used to animate them; it shows the onboarding hiker now
+// (`TrailWalker`), so they stand still everywhere.
 
 function Arm({ side }: { side: Side }) {
   return (

@@ -22,8 +22,7 @@ export const SCENE_HEIGHT = 140
 
 /**
  * Seconds the near ground, path, trees and flowers take to drift past by one
- * tile. The avatar's stride is timed to this (STRIDE_SECONDS in
- * DashboardGreeting.tsx), so change the two together.
+ * tile.
  */
 export const NEAR_SCROLL_SECONDS = 36
 
