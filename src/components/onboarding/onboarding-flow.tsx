@@ -26,6 +26,7 @@ import { createGoal } from '@/lib/goals'
 import { enablePush, pushSupport, vapidPublicKey } from '@/lib/push-client'
 import type { ReminderKind } from '@/lib/push-subscription'
 import {
+  ageGreeting,
   birthYearFromAge,
   isValidAge,
   MAX_AGE,
@@ -537,10 +538,13 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
         : 'Continue'
   const scene = SCENE[step]
   // The avatar says hello on the welcome screen, and by name once there is one.
+  // On the goal step it cheers on the age just given instead.
   const greeting =
     step === 'welcome'
       ? 'Hey, nice to meet you!'
-      : step !== 'done' && firstName.length > 0
+      : step === 'goal' && isValidAge(age)
+        ? ageGreeting(Number(age))
+        : step !== 'done' && firstName.length > 0
         ? `Hey ${firstName}!`
         : null
 

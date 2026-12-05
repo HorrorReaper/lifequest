@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ageGreeting,
   birthYearFromAge,
   clockFromMinutes,
   isValidAge,
@@ -34,6 +35,15 @@ describe('isValidAge', () => {
 describe('birthYearFromAge', () => {
   it('subtracts the age from this year', () => {
     expect(birthYearFromAge(30, new Date('2026-11-18T12:00:00Z'))).toBe(1996)
+  })
+})
+
+describe('ageGreeting', () => {
+  it('calls anyone under 40 in their prime and tells everyone older it is never too late', () => {
+    expect(ageGreeting(13)).toBe("You're in your prime!")
+    expect(ageGreeting(39)).toBe("You're in your prime!")
+    expect(ageGreeting(40)).toBe('Never too late to start!')
+    expect(ageGreeting(87)).toBe('Never too late to start!')
   })
 })
 
