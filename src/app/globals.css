@@ -806,7 +806,8 @@
   [data-hero-paused="true"] .hero-scroll-near,
   [data-hero-paused="true"] .trail-walker,
   [data-hero-paused="true"] .trail-walker [data-limb],
-  [data-hero-paused="true"] .hero-typing [data-typing]
+  [data-hero-paused="true"] .hero-typing [data-typing],
+  [data-hero-paused="true"] .avatar-steam
 ) {
   animation-play-state: paused;
 }
@@ -845,6 +846,46 @@
 @media (prefers-reduced-motion: reduce) {
   .trail-walker,
   .trail-walker [data-limb] {
+    animation: none;
+  }
+}
+
+/* Jogging (`AvatarFigure` walking in pose "jog", the hero during an
+   Exercise block): the same swing, wider and about half again as fast, and a
+   quicker bob. The lean comes from the pose. */
+@keyframes trail-jogger-swing {
+  0%, 100% { rotate: 32deg; }
+  50% { rotate: -32deg; }
+}
+.trail-walker.trail-jogger {
+  animation-duration: 0.36s;
+}
+.trail-jogger [data-limb] {
+  animation-name: trail-jogger-swing;
+  animation-duration: 0.72s;
+}
+.trail-jogger [data-limb="b"] {
+  animation-delay: -0.36s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .trail-walker.trail-jogger,
+  .trail-jogger [data-limb] {
+    animation: none;
+  }
+}
+
+/* The steam over the resting hiker's cup (pose "rest", the hero during a
+   Break block) rises and fades, over and over. */
+@keyframes avatar-steam-rise {
+  0% { translate: 0 1px; opacity: 0; }
+  40% { opacity: 0.9; }
+  100% { translate: 0 -2px; opacity: 0; }
+}
+.avatar-steam {
+  animation: avatar-steam-rise 2.4s ease-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .avatar-steam {
     animation: none;
   }
 }

@@ -12,6 +12,12 @@ interface DashboardHeroSceneProps {
    * readable. Off where no text sits on the scene (onboarding).
    */
   veil?: boolean
+  /**
+   * How fast the ground drifts past, as a multiple of the walking pace: 2
+   * while the hiker jogs (Exercise), 0 to stand still while it rests on a
+   * bench (Break). 1 when left out.
+   */
+  pace?: number
 }
 
 /** The width of one landscape tile, in SVG units; the scroll moves by one. */
@@ -80,7 +86,13 @@ const TREES = [130, 390]
  * cropped: a phone shows only about x 85-395 of the 480 units and a wide
  * screen loses the top 20, so the sun and birds stay inside that frame.
  */
-export function DashboardHeroScene({ stage, className, veil = true }: DashboardHeroSceneProps) {
+export function DashboardHeroScene({
+  stage,
+  className,
+  veil = true,
+  pace = 1,
+}: DashboardHeroSceneProps) {
+  const drifting = pace > 0
   const from = (min: DayStage) => (stage >= min ? 'opacity-100' : 'opacity-0')
   // Ids for this instance's gradients and masks, safe inside url(#...).
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '')
@@ -140,13 +152,14 @@ export function DashboardHeroScene({ stage, className, veil = true }: DashboardH
       aria-hidden="true"
       data-slot="hero-scene"
       data-stage={stage}
+      data-pace={pace}
       viewBox={`0 0 ${TILE} ${SCENE_HEIGHT}`}
       preserveAspectRatio="xMidYMax slice"
       className={cn('h-full w-full', className)}
       style={
         {
-          '--hero-scroll-near': `${NEAR_SCROLL_SECONDS}s`,
-          '--hero-scroll-far': `${FAR_SCROLL_SECONDS}s`,
+          '--hero-scroll-near': `${NEAR_SCROLL_SECONDS / (drifting ? pace : 1)}s`,
+          '--hero-scroll-far': `${FAR_SCROLL_SECONDS / (drifting ? pace : 1)}s`,
         } as CSSProperties
       }
     >
@@ -185,7 +198,7 @@ export function DashboardHeroScene({ stage, className, veil = true }: DashboardH
         <path d="M268 58 q4 -4 8 0 q4 -4 8 0" className="stroke-[#4c4538] dark:stroke-[#c9c2b0]" />
       </g>
 
-      <g className="hero-scroll-far">
+      <g className={drifting ? 'hero-scroll-far' : undefined}>
         {[0, TILE].map((offset) => (
           <path
             key={offset}
@@ -196,7 +209,7 @@ export function DashboardHeroScene({ stage, className, veil = true }: DashboardH
         ))}
       </g>
 
-      <g className="hero-scroll-near">{[0, TILE].map(tile)}</g>
+      <g className={drifting ? 'hero-scroll-near' : undefined}>{[0, TILE].map(tile)}</g>
 
       {/* A veil of sky behind the greeting, fading out to the right and
           down, so a tree drifting under the words softens instead of
