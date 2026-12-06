@@ -190,11 +190,55 @@ describe('DashboardGreeting', () => {
     expect(new Set(worn)).toEqual(new Set(['rain-jacket']))
   })
 
+  it('jogs the trail during an Exercise block, pack off, while the ground drifts twice as fast', () => {
+    render(
+      <DashboardGreeting
+        username="Patrick"
+        equippedItems={{ ...bare, hat: 'trail-cap', backpack: 'day-pack' }}
+        scene={{ kind: 'exercise', title: 'Run', until: '18:30' }}
+      />
+    )
+    expect(screen.getByText('Exercise until 18:30: Run')).toBeTruthy()
+    expect(document.querySelector('[data-slot="hero-scene"]')?.getAttribute('data-pace')).toBe('2')
+    const walker = document.querySelector('[data-slot="hero-walker"]') as HTMLElement
+    expect(walker.querySelector('[data-slot="hero-jog-trail"]')).toBeTruthy()
+    const figure = walker.querySelector('[data-testid="avatar-figure"]') as SVGElement
+    expect(figure.classList.contains('trail-jogger')).toBe(true)
+    expect(figure.getAttribute('data-pose')).toBe('jog')
+    const worn = [...figure.querySelectorAll('[data-avatar-item]')].map((node) =>
+      node.getAttribute('data-avatar-item')
+    )
+    expect(new Set(worn)).toEqual(new Set(['trail-cap']))
+  })
+
+  it('rests on a bench with a cup during a Break, the landscape standing still', () => {
+    render(
+      <DashboardGreeting
+        username="Patrick"
+        equippedItems={{ ...bare, hat: 'trail-cap', backpack: 'day-pack' }}
+        scene={{ kind: 'break', title: 'Coffee', until: '15:30' }}
+      />
+    )
+    expect(screen.getByText('Break until 15:30: Coffee')).toBeTruthy()
+    const scene = document.querySelector('[data-slot="hero-scene"]') as SVGElement
+    expect(scene.getAttribute('data-pace')).toBe('0')
+    expect(scene.querySelector('.hero-scroll-near, .hero-scroll-far')).toBeNull()
+    expect(document.querySelector('[data-slot="hero-walker"]')).toBeNull()
+    const rester = document.querySelector('[data-slot="hero-rester"]') as HTMLElement
+    expect(rester.querySelector('[data-slot="hero-bench"]')).toBeTruthy()
+    const figure = rester.querySelector('[data-testid="avatar-figure"]') as SVGElement
+    expect(figure.getAttribute('data-pose')).toBe('rest')
+    expect(figure.querySelector('[data-avatar-cup] .avatar-steam')).toBeTruthy()
+    expect(figure.querySelector('[data-avatar-item="day-pack"]')).toBeNull()
+  })
+
   it('stays on the trail when the scene is the trail', () => {
     render(<DashboardGreeting username="Patrick" equippedItems={bare} scene={{ kind: 'trail' }} />)
     expect(document.querySelector('[data-slot="hero-scene"]')).toBeTruthy()
     expect(document.querySelector('[data-slot="hero-office"]')).toBeNull()
-    expect(screen.queryByText(/Deep work until/)).toBeNull()
+    expect(screen.queryByText(/until/)).toBeNull()
+    expect(document.querySelector('[data-slot="hero-scene"]')?.getAttribute('data-pace')).toBe('1')
+    expect(document.querySelector('.trail-jogger')).toBeNull()
   })
 
   it('uses the Trail heading style and punctuation under the Trail theme', () => {

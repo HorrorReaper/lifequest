@@ -10,8 +10,9 @@ import { Button } from '@/components/ui/button'
 import { SpeechBubble } from '@/components/ui/speech-bubble'
 import { DashboardHeroScene } from '@/components/dashboard/DashboardHeroScene'
 import { DashboardOfficeScene, OfficeDesk } from '@/components/dashboard/DashboardOfficeScene'
+import { JogTrail, TrailBench } from '@/components/dashboard/HeroTrailExtras'
 import type { AvatarSlot } from '@/lib/avatar'
-import { TRAIL_SCENE, type HeroScene } from '@/lib/hero-scene'
+import { sceneLine, TRAIL_SCENE, type HeroScene } from '@/lib/hero-scene'
 import { cn } from '@/lib/utils'
 import type { DayProgress, DayStage } from '@/lib/day-progress'
 
@@ -36,8 +37,9 @@ interface DashboardGreetingProps {
   /** How much of today is done; picks the scene's stage. */
   progress?: DayProgress
   /**
-   * Where the hiker is right now (`heroSceneFor`): on the trail, or at a
-   * desk in the office during a Deep Work block. Trail when left out.
+   * What the hiker is doing right now (`heroSceneFor`): walking the trail,
+   * at a desk in the office (Deep Work), jogging (Exercise) or resting on a
+   * bench (Break). Walking the trail when left out.
    */
   scene?: HeroScene
 }
@@ -122,8 +124,10 @@ const pausePreference = {
  * motion gets the finished scene, standing still, straight away.
  *
  * During a Deep Work block of today's plan the hiker sits in an office
- * instead, cap and pack off, tapping at a laptop, and the bubble says what it
- * is focused on and until when.
+ * instead, cap and pack off, tapping at a laptop. During Exercise it jogs the
+ * trail, pack off, while the ground drifts by twice as fast; during a Break it
+ * sits on a bench with a steaming cup and the landscape stands still. In each
+ * the bubble adds what the block is and until when.
  */
 export function DashboardGreeting({
   username,
@@ -135,6 +139,16 @@ export function DashboardGreeting({
 }: DashboardGreetingProps) {
   const { theme } = useTheme()
   const office = scene.kind === 'office'
+  const jogging = scene.kind === 'exercise'
+  const resting = scene.kind === 'break'
+  const line = sceneLine(scene)
+  // Gear the hiker takes off for the scene: cap and pack indoors, the pack
+  // for a jog or a sit on the bench.
+  const worn = office
+    ? { ...equippedItems, hat: null, backpack: null }
+    : jogging || resting
+      ? { ...equippedItems, backpack: null }
+      : equippedItems
   const name = username ?? 'Adventurer'
   const opening = greetingFor(nowMinutes)
   const stage = progress?.stage ?? 0
@@ -195,19 +209,24 @@ export function DashboardGreeting({
       {office ? (
         <DashboardOfficeScene className="absolute inset-0" />
       ) : (
-        <DashboardHeroScene stage={shownStage} className="absolute inset-0" />
+        <DashboardHeroScene
+          stage={shownStage}
+          pace={jogging ? 2 : resting ? 0 : 1}
+          className="absolute inset-0"
+        />
       )}
 
       {/* Up to the hiker's left edge (58%); the bubble's tail reaches into
           the empty space beside the figure. */}
       <div className="relative z-10 max-w-[58%] py-4 pr-3 pl-4 sm:py-5 sm:pl-5">
-        {/* In the office the bubble holds two more lines; on the narrowest
-            phones the date makes room for them and is only read out. */}
+        {/* With a block's line the bubble holds two more lines; on the
+            narrowest phones the date makes room for them and is only read
+            out. */}
         {dateLabel && (
           <p
             className={cn(
               'mb-1.5 text-sm text-muted-foreground',
-              office && 'max-[359px]:sr-only'
+              line && 'max-[359px]:sr-only'
             )}
           >
             {dateLabel}
@@ -232,12 +251,7 @@ export function DashboardGreeting({
             </h1>
           )}
           {/* The time first, so a long title is what gets cut short. */}
-          {scene.kind === 'office' && (
-            <p className="line-clamp-2 text-sm text-muted-foreground">
-              Deep work until {scene.until}
-              {scene.title ? `: ${scene.title}` : ''}
-            </p>
-          )}
+          {line && <p className="line-clamp-2 text-sm text-muted-foreground">{line}</p>}
         </SpeechBubble>
         {progress && progress.total > 0 && (
           <p className="sr-only">
@@ -255,28 +269,44 @@ export function DashboardGreeting({
           className="hero-typing absolute bottom-1 left-[58%] z-10"
         >
           <AvatarFigure
-            equippedItems={{ ...equippedItems, hat: null, backpack: null }}
+            equippedItems={worn}
             pose="working"
             decorative
             className="h-24 w-auto text-primary sm:h-28"
           />
           <OfficeDesk className="absolute inset-0 h-full w-full" />
         </div>
+      ) : resting ? (
+        // On a bench by the path for the break: no walk-in, the bench behind
+        // the figure, which drops onto its seat (`rest` pose) holding a cup
+        // whose steam rises (`.avatar-steam`).
+        <div data-slot="hero-rester" className="absolute bottom-1 left-[58%] z-10">
+          <TrailBench />
+          <AvatarFigure
+            equippedItems={worn}
+            pose="rest"
+            decorative
+            className="relative h-24 w-auto text-primary sm:h-28"
+          />
+        </div>
       ) : (
         // Ends on the path, right of the words so it never sits on them: the
         // avatar, the smiling hiker in the gear the user wears, swinging its
         // arms and legs on its own (`.trail-walker` in globals.css). The outer
-        // layer walks it in once (`.hero-walker`).
+        // layer walks it in once (`.hero-walker`). During Exercise it jogs
+        // (`.trail-jogger`), leaning forward, with speed lines behind it.
         <div
           data-slot="hero-walker"
           className={cn('absolute bottom-1 left-[58%] z-10', live && 'hero-walker')}
           style={{ '--hero-walk-in': `${WALK_SECONDS}s` } as CSSProperties}
         >
+          {jogging && <JogTrail />}
           <AvatarFigure
-            equippedItems={equippedItems}
+            equippedItems={worn}
             walking
+            pose={jogging ? 'jog' : 'stride'}
             decorative
-            className="h-24 w-auto text-primary sm:h-28"
+            className="relative h-24 w-auto text-primary sm:h-28"
           />
         </div>
       )}

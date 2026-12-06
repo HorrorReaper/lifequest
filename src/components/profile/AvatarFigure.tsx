@@ -194,15 +194,30 @@ const SKIN = '#F1C9A5'
 const INK = '#2D2924'
 
 /**
- * How the figure holds its limbs when it is not walking.
+ * How the figure holds itself.
  * - `stride`: standing still, legs and arms a little apart, as mid-stride.
  * - `working`: at a desk, both arms reaching forward to a keyboard and the
  *   legs straight (the desk hides them); the eyes look down at the screen.
  * - `wave`: standing, the near arm raised beside the head to say hello.
+ * - `jog`: leaning forward in a long stride. With `walking` the limbs swing
+ *   faster and wider (`.trail-jogger`) and the lean stays.
+ * - `rest`: seated (the body drops so a bench seat meets the hips), legs
+ *   angled forward to the ground, a steaming cup in the near hand.
+ *
+ * Every pose but `jog` gives way to the swing while walking.
  */
-export type AvatarPose = 'stride' | 'working' | 'wave'
+export type AvatarPose = 'stride' | 'working' | 'wave' | 'jog' | 'rest'
 
-const POSES: Record<AvatarPose, { backLeg: string; backArm: string; frontLeg: string; frontArm: string }> = {
+interface PoseTransforms {
+  backLeg: string
+  backArm: string
+  frontLeg: string
+  frontArm: string
+  /** Moves the whole figure: the jog's lean, the drop onto a seat. */
+  body?: string
+}
+
+const POSES: Record<AvatarPose, PoseTransforms> = {
   stride: {
     backLeg: 'rotate(16 20 40)',
     backArm: 'rotate(-18 21.5 23)',
@@ -221,7 +236,41 @@ const POSES: Record<AvatarPose, { backLeg: string; backArm: string; frontLeg: st
     frontLeg: 'rotate(-6 20 40)',
     frontArm: 'rotate(-125 19.5 23)',
   },
+  jog: {
+    backLeg: 'rotate(32 20 40)',
+    backArm: 'rotate(-48 21.5 23)',
+    frontLeg: 'rotate(-36 20 40)',
+    frontArm: 'rotate(40 19.5 23)',
+    body: 'rotate(9 20 60)',
+  },
+  rest: {
+    backLeg: 'rotate(-44 20 40)',
+    backArm: 'rotate(-12 21.5 23)',
+    frontLeg: 'rotate(-52 20 40)',
+    frontArm: 'rotate(-68 19.5 23)',
+    body: 'translate(0 8)',
+  },
 }
+
+/** The pose actually held: walking swings the limbs instead, except a jog. */
+function heldPose(pose: AvatarPose, walking: boolean): AvatarPose | null {
+  return walking && pose !== 'jog' ? null : pose
+}
+
+/**
+ * The cup in the resting hand, upright where the hand ends (the arm turns
+ * -68 degrees at the shoulder), with steam that rises (`.avatar-steam`).
+ */
+const CUP = (
+  <g data-avatar-cup="">
+    <g className="avatar-steam" fill="none" stroke="#b9ae9c" strokeWidth="0.5" strokeLinecap="round">
+      <path d="M32.6 23.6 Q32 21.8 33 20.4" />
+      <path d="M34.6 23.6 Q34 21.8 35 20.4" />
+    </g>
+    <rect x="31.2" y="24.6" width="4.6" height="5.4" rx="1" fill="#efe9dd" stroke="#b9ae9c" strokeWidth="0.5" />
+    <path d="M35.8 25.8 Q37.6 27 35.8 28.6" fill="none" stroke="#b9ae9c" strokeWidth="0.6" />
+  </g>
+)
 
 function artOf(id: string | null | undefined): ItemArt | undefined {
   return id ? ITEM_ART[id] : undefined
@@ -289,9 +338,10 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
   const pack = artOf(equipped.backpack)
   const shoes = artOf(equipped.boots)
   const body = faintBody ? 0.25 : undefined
-  const POSE = POSES[pose]
-  const working = !walking && pose === 'working'
-  const waving = !walking && pose === 'wave'
+  const held = heldPose(pose, walking)
+  const POSE = POSES[held ?? 'stride']
+  const working = held === 'working'
+  const waving = held === 'wave'
   const limb = (transform: string, which: 'a' | 'b') =>
     walking ? { 'data-limb': which } : { transform }
   // At work the arms tap at the keyboard (`.hero-typing` in globals.css);
@@ -303,7 +353,7 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
     waving ? <g data-waving="">{children}</g> : typing('b', children)
 
   return (
-    <>
+    <g transform={held ? POSES[held].body : undefined}>
       <g {...limb(POSE.backLeg, 'b')}>
         <g opacity={body}>
           <rect x="17" y="40" width="6" height="20" rx="3" fill="#2F3A35" />
@@ -355,6 +405,7 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
           </>
         )}
       </g>
+      {held === 'rest' && CUP}
 
       {faintBody ? (
         <>
@@ -366,7 +417,7 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
       ) : (
         <HeadWithHat hat={equipped.hat} focused={working} />
       )}
-    </>
+    </g>
   )
 }
 
@@ -378,7 +429,7 @@ interface AvatarFigureProps {
    * (`.trail-walker`). Standing still otherwise, mid-stride.
    */
   walking?: boolean
-  /** How it holds itself when not walking; ignored while walking. */
+  /** How it holds itself; while walking only `jog` still counts. */
   pose?: AvatarPose
   /** Hide it from assistive technology where the scene around it is. */
   decorative?: boolean
@@ -394,12 +445,17 @@ export function AvatarFigure({
   return (
     <svg
       viewBox="0 0 40 64"
-      className={['block overflow-visible', walking && 'trail-walker', className]
+      className={[
+        'block overflow-visible',
+        walking && 'trail-walker',
+        walking && pose === 'jog' && 'trail-jogger',
+        className,
+      ]
         .filter(Boolean)
         .join(' ')}
       data-testid="avatar-figure"
       data-slot={walking ? 'trail-walker' : undefined}
-      data-pose={walking ? undefined : pose}
+      data-pose={heldPose(pose, walking) ?? undefined}
       {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': 'Your avatar' })}
     >
       <Hiker equipped={equippedItems} walking={walking} pose={pose} />

@@ -96,6 +96,37 @@ describe('AvatarFigure', () => {
     expect(container.querySelectorAll('[data-typing]')).toHaveLength(0)
   })
 
+  it('jogs leaning forward, and keeps the jog while walking', () => {
+    const still = render(<AvatarFigure equippedItems={nothing} pose="jog" />)
+    expect(still.container.querySelector('svg')?.getAttribute('data-pose')).toBe('jog')
+    expect(still.container.querySelector('[transform="rotate(9 20 60)"]')).toBeTruthy()
+    cleanup()
+
+    const { container } = render(<AvatarFigure equippedItems={nothing} pose="jog" walking />)
+    const svg = container.querySelector('svg') as SVGElement
+    expect(svg.classList.contains('trail-walker')).toBe(true)
+    expect(svg.classList.contains('trail-jogger')).toBe(true)
+    expect(svg.getAttribute('data-pose')).toBe('jog')
+    expect(container.querySelectorAll('[data-limb]')).toHaveLength(4)
+    expect(container.querySelector('[transform="rotate(9 20 60)"]')).toBeTruthy()
+  })
+
+  it('sits lower with a steaming cup at rest, and only at rest', () => {
+    const { container } = render(<AvatarFigure equippedItems={nothing} pose="rest" />)
+    expect(container.querySelector('[transform="translate(0 8)"]')).toBeTruthy()
+    expect(container.querySelector('[data-avatar-cup] .avatar-steam')).toBeTruthy()
+    cleanup()
+
+    for (const pose of ['stride', 'working', 'wave', 'jog'] as const) {
+      const other = render(<AvatarFigure equippedItems={nothing} pose={pose} />)
+      expect(other.container.querySelector('[data-avatar-cup]')).toBeNull()
+      other.unmount()
+    }
+    const walking = render(<AvatarFigure equippedItems={nothing} pose="rest" walking />)
+    expect(walking.container.querySelector('[data-avatar-cup]')).toBeNull()
+    expect(walking.container.querySelector('svg')?.classList.contains('trail-jogger')).toBe(false)
+  })
+
   it('ignores an equipped id that has no art instead of crashing', () => {
     const { container } = render(
       <AvatarFigure equippedItems={{ ...nothing, hat: 'not-a-real-item' }} />
