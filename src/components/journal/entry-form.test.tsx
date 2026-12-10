@@ -19,6 +19,8 @@ vi.mock('@/lib/metrics', async () => {
   const actual = await vi.importActual<typeof import('@/lib/metrics')>('@/lib/metrics')
   return { ...actual, logMetricValue: (...a: unknown[]) => logMetricValue(...a) }
 })
+const { requestNotionSync } = vi.hoisted(() => ({ requestNotionSync: vi.fn() }))
+vi.mock('@/lib/integrations/notion/request-sync', () => ({ requestNotionSync }))
 
 const singleResults: Record<string, unknown> = {
   journal_entries: { id: 'entry-new' },
@@ -134,6 +136,7 @@ async function save() {
 
 beforeEach(() => {
   logMetricValue.mockReset().mockResolvedValue(undefined)
+  requestNotionSync.mockReset()
   insertedTables.length = 0
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T22:30:00Z') })
 })
@@ -414,5 +417,15 @@ describe('EntryForm draft', () => {
       const stored = JSON.parse(window.sessionStorage.getItem(draftKey) ?? '{}')
       expect(stored.metricInputs).toEqual({ 'metric-weight': '78' })
     })
+  })
+})
+
+describe('EntryForm Notion sync', () => {
+  it('asks for a Notion sync once the entry is saved', async () => {
+    renderForm()
+    fireEvent.change(stepsInput(), { target: { value: '8200' } })
+    await save()
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(requestNotionSync).toHaveBeenCalledTimes(1)
   })
 })
