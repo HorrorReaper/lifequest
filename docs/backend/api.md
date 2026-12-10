@@ -299,6 +299,42 @@ Success status is `201`. An incomplete normalized record returns `422`; provider
 
 The food upsert and portion replacement are not one database transaction. A food may therefore exist without its refreshed portions if the second write fails.
 
+## Notion integration (`/api/integrations/notion`)
+
+Admin-only routes behind the Settings screen that connects a Notion database and exports wins, ideas and learnings to it. Implemented under `src/app/api/integrations/notion/`; the shared admin, configuration and store setup is `notionRouteContext()` in `src/lib/integrations/notion/route-context.ts`.
+
+Shared behaviour:
+
+- `401` / `403` come from `authenticatedAdminApi` (signed-out, or not a trusted admin).
+- `503` `{ "error": "Integrations are not configured on this server." }` when `INTEGRATIONS_ENCRYPTION_KEY` or the Supabase service key is missing.
+- Responses use `Cache-Control: private, no-store`. The integration secret is never returned.
+- Notion is called with `Notion-Version: 2025-09-03`.
+- A failing Notion call answers `502` with `{ "error": <message> }` (message from `describeNotionError`).
+
+### `GET /api/integrations/notion`
+
+Returns a `NotionConnectionView`: `status` (`none`, `setup`, `connected` or `error`), `workspaceName`, `dataSourceId`, `dataSourceTitle`, `mapping` (`type`, `date`, `tags`, `link`, each a Notion column id or `null`), `lastSyncedAt`, `lastError` and `syncedCount` (pages synced so far). Without a connection: `status: "none"`, everything else `null` or empty and `syncedCount: 0`.
+
+### `DELETE /api/integrations/notion`
+
+Removes the stored secret and the sync records. The pages already created in Notion stay. Returns `{ "ok": true }`.
+
+### `POST /api/integrations/notion/connect`
+
+Request `{ "secret": "<integration secret>" }` (trimmed). Checks the secret with Notion, stores it encrypted, and returns `{ "workspaceName", "dataSources": [{ "id", "title" }] }`. `400` for an empty secret (`Paste your integration secret.`) or one Notion rejects with 401/403 (`Notion did not accept that secret.`; nothing is stored in that case). Other Notion failures are `502`.
+
+### `GET /api/integrations/notion/data-sources/list` and `/data-sources/[id]`
+
+`list` returns `{ "dataSources": [{ "id", "title" }] }`, the databases shared with the integration. Any other `[id]` returns `{ "properties": [{ "id", "name", "type" }] }`, the columns of that data source. `409` `Connect Notion first.` when there is no connection.
+
+### `PUT /api/integrations/notion/mapping`
+
+Request `{ "dataSourceId", "mapping": { "type", "date", "tags", "link" } }`, each mapping value a column id or `null`. The route reads the data source's columns from Notion and checks each mapped column's type (`type` select, `date` date, `tags` multi-select, `link` url); a missing or wrongly typed column is `400` (for example `Date needs a column of type date.`), as is a missing database or malformed mapping (`Pick a database and its columns.`). `409` without a connection. Choosing a different database than the saved one first deletes the sync records, so everything is exported again there (pages in the old database stay). On success the connection becomes `connected` and the response is `{ "ok": true }`.
+
+### `POST /api/integrations/notion/sync`
+
+Runs one reconcile (`runNotionSync` in `src/lib/integrations/notion/sync.ts`) and returns `{ "created", "updated", "trashed", "remaining", "error" }`. `remaining` is the number of changes left for a further run, or `-1` when another run holds the sync lock. `204` with no body when there is no connection or it is not `connected`.
+
 ## External service configuration
 
 | Variable | Used by | Notes |

@@ -119,6 +119,11 @@ All admin pages live under the immersive `AdminShell`.
 | `GET /api/admin/nutrition/foods/search?q=` | Trusted admin | Parallel USDA/Open Food Facts search |
 | `GET /api/admin/nutrition/foods/barcode/[code]` | Trusted admin | Barcode lookup with provider fallback |
 | `POST /api/admin/nutrition/foods/import` | Trusted admin | Refetches and caches an external food locally |
+| `GET`/`DELETE /api/integrations/notion` | Trusted admin | Reads the Notion connection (never its secret) / disconnects it ([API](backend/api.md#notion-integration-apiintegrationsnotion)) |
+| `POST /api/integrations/notion/connect` | Trusted admin | Checks a pasted Notion secret, stores it encrypted, lists the shared databases |
+| `GET /api/integrations/notion/data-sources/[id]` | Trusted admin | Columns of one shared database; `list` returns the shared databases |
+| `PUT /api/integrations/notion/mapping` | Trusted admin | Saves the chosen database and column mapping after a type check |
+| `POST /api/integrations/notion/sync` | Trusted admin | Runs one Notion reconcile |
 
 Detailed contracts are in [HTTP API and external providers](./backend/api.md).
 
