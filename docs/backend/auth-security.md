@@ -76,6 +76,8 @@ user.app_metadata.role = admin
 
 This JWT claim is used by Supabase RLS, protected RPCs, `admin_app_stats`, workout/nutrition storage, and all nutrition food APIs.
 
+Admin-only API routes (the nutrition food routes under `src/app/api/admin/nutrition/`) call `authenticatedAdminApi()` from `src/lib/admin-api.ts`. It answers 401 without a signed-in user and 403 unless `isAdminUser` is true and the JWT carries the trusted `admin` role; otherwise it returns the user and their session client. Server code that must read or write tables the browser never reaches uses `createServiceClient()` from `src/lib/supabase/service.ts`, the shared service-role client (`SUPABASE_SECRET_KEY`, falling back to `SUPABASE_SERVICE_ROLE_KEY`); it returns `null` when no key is configured.
+
 The distinction is intentional:
 
 ```text
