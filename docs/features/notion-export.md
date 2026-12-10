@@ -6,7 +6,7 @@ An admin-only experiment. A trusted admin can connect their own Notion workspace
 
 - Only answers labelled `win`, `idea` or `learning` (`journal_responses.insight_type`) are sent. One answer is one Notion page. Unlabelled answers, `problem` and `decision` labels, whole entries and `journal_learnings` rows are not sent.
 - One way: LifeQuest to Notion. Nothing is read back from Notion, and edits made there are overwritten when the answer changes in LifeQuest ([Known constraints](../reference/known-limitations.md#notion-export)).
-- Admins only. The Settings card, every API route and the after-save trigger check for a trusted admin ([Authentication, authorization, and privacy](../backend/auth-security.md)).
+- Admins only, in two layers ([Authentication, authorization, and privacy](../backend/auth-security.md#integrations-notion-export)). The Settings card is shown when `showAdminUi` is true: `isAdminUser`, which also accepts the `ADMIN_EMAILS` / `ADMIN_USER_IDS` allowlists, and not while previewing the app as a normal user. Every API route (`authenticatedAdminApi`) and the after-save trigger (`notionSyncEnabled`) additionally require the trusted `app_metadata.role = admin`. An allowlisted admin without the trusted role therefore sees the card, but each call answers 403 "Trusted admin access required.", which the card shows; a trusted admin previewing as a normal user does not see the card.
 - There is no OAuth: the admin pastes the secret of a Notion internal integration. The secret is stored encrypted and never sent back to the browser.
 - Not included: reading anything back, scheduled background syncs, non-admin users, Google Calendar (a second integration that would reuse `integration_connections`).
 
@@ -29,7 +29,7 @@ The card "Notion (experiment)" is rendered in Settings (`/settings`) only when `
 `NotionConnectDialog` (`src/components/settings/NotionConnectDialog.tsx`, built on `src/components/ui/dialog.tsx`) has three steps:
 
 1. **Connect Notion.** "LifeQuest sends your wins, ideas and learnings to a Notion database you choose." Three instructions: create an internal integration at notion.so/my-integrations, copy its secret, and in Notion open the database, then ••• › Connections, and add the integration. A password field "Integration secret" and **Check**, which posts the secret to `POST /api/integrations/notion/connect`. The secret is cleared from the dialog once accepted. A secret Notion rejects shows "Notion did not accept that secret."
-2. **Pick a database.** "The databases you shared with your integration." One button per shared database. With none: "Share a database with your integration in Notion, then try again." and **Refresh**. Picking one loads its columns.
+2. **Pick a database.** "The databases you shared with your integration." One button per shared database. With none: "Share a database with your integration in Notion, then try again." **Refresh** (always shown on this step) loads the list again. Picking one loads its columns.
 3. **Match the columns.** "Choose where each detail goes. Columns need the right kind to be listed." One select per field, each listing only columns of the matching Notion type plus "Don't send":
 
    | Field | Column type | Preselected column name |
@@ -110,7 +110,7 @@ Both tables are service-only: RLS on, no policies, no grants to `anon` or `authe
 
 **Encryption.** `src/lib/integrations/crypto.ts` encrypts the secret with AES-256-GCM and a random 12-byte IV per value, stored as `v1:<iv>:<tag>:<ciphertext>` (base64 parts). The key is the server-only variable `INTEGRATIONS_ENCRYPTION_KEY`, 32 bytes as base64. Without a valid key the routes answer `503` "Integrations are not configured on this server." and nothing is stored in plain text. A stored value that was tampered with, or encrypted with another key, fails to decrypt. The secret is decrypted only inside a request.
 
-**Disconnecting** deletes the connection row and all `notion_synced_insights` rows of the user. Pages already in Notion stay. Choosing a different database in the mapping step deletes the sync rows too, so everything is created anew in the new database; the pages in the old one stay. Reconnecting to the same database keeps the rows.
+**Disconnecting** deletes the connection row and all `notion_synced_insights` rows of the user. Pages already in Notion stay. Choosing a different database in the mapping step deletes the sync rows too, so everything is created anew in the new database; the pages in the old one stay. The rows are kept only when **Reconnect** replaces the secret of a connection in `error` status (`saveSecret` upserts the connection and leaves the rows), and the same database is chosen again. After **Disconnect**, connecting again creates every page a second time.
 
 ## Setup
 
@@ -122,7 +122,7 @@ Both tables are service-only: RLS on, no policies, no grants to `anon` or `authe
    ```
 
 3. The service-role key (`SUPABASE_SECRET_KEY`, or the legacy `SUPABASE_SERVICE_ROLE_KEY`) must be set, because the tables are service-only.
-4. Sign in as a trusted admin and use the card in Settings.
+4. Sign in as a trusted admin (`app_metadata.role = admin`; being on the admin allowlist is not enough) and use the card in Settings.
 
 Without the key the card says the integration is not configured. Without the migration the routes fail with a `500` and the card says "Notion is unavailable right now." In both cases the after-save trigger stays off and the rest of the app is unaffected. Changing the key makes every stored secret unreadable; the admin has to connect again.
 
