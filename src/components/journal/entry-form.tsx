@@ -599,6 +599,8 @@ export function EntryForm({
         setError(
           'Your reflection is saved, but a metric value could not be saved. Please try again.'
         )
+        // The entry itself is saved, so Notion can already have it.
+        requestNotionSync()
         return
       }
 
@@ -674,6 +676,7 @@ export function EntryForm({
       // the edit as journaling today, keeping a streak alive without a new
       // entry.
       if (existingEntryId) {
+        requestNotionSync()
         clearDraft()
         setSubmitted(true)
         return

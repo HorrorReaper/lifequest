@@ -428,4 +428,29 @@ describe('EntryForm Notion sync', () => {
     expect(await screen.findByText('Reflection saved')).toBeTruthy()
     expect(requestNotionSync).toHaveBeenCalledTimes(1)
   })
+
+  it('asks for a Notion sync when an existing entry is edited and saved', async () => {
+    renderForm({
+      existingEntryId: 'entry-old',
+      existingResponses: {
+        'field-steps': { field_id: 'field-steps', value_number: 8200 },
+      } as unknown as React.ComponentProps<typeof EntryForm>['existingResponses'],
+      entryDate: '2026-10-20',
+    })
+    fireEvent.change(stepsInput(), { target: { value: '9000' } })
+    await save()
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(requestNotionSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a Notion sync when the entry is saved but a metric write fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    logMetricValue.mockRejectedValueOnce(new Error('boom'))
+    renderForm({ linkedMetrics: [weight] })
+    fireEvent.change(weightInput(), { target: { value: '81,6' } })
+    await save()
+    await screen.findByRole('alert')
+    expect(requestNotionSync).toHaveBeenCalledTimes(1)
+    consoleError.mockRestore()
+  })
 })
