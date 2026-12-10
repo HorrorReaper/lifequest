@@ -16,7 +16,7 @@ export default async function ResetPasswordPage() {
   if (!user) redirect('/login?error=reset_link_invalid')
 
   return (
-    <AuthScene heading="Set a new password.">
+    <AuthScene heading="Set a new password." greeting="Let's get you back on the trail.">
       <ResetPasswordForm email={user.email ?? ''} />
     </AuthScene>
   )

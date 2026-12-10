@@ -57,7 +57,7 @@ src/app/
 | `admin/` | Admin shells/hubs, challenges, workouts, nutrition, notes, projects |
 | `ai/` | Contextual admin chatbot |
 | `analytics/` | Journal analytics visualizations plus per-skill level bars (`SkillLevels`) |
-| `auth/` | Login/sign-up form |
+| `auth/` | Login/sign-up and new-password forms, their trail-scene frame (`auth-scene.tsx`) and the loading overlay after sign-in |
 | `city/` | Grid, building picker/sprites, rewards, level progress |
 | `dashboard/` | Daily briefing and dashboard cards |
 | `diary/` | Diary list card and month card |
