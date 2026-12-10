@@ -17,8 +17,10 @@ interface RitualGreetingSceneProps {
 
 /**
  * The top of a ritual dialog (the daily briefing in the morning, the evening
- * review at night): a small scene where the avatar waves and says the
- * dialog's title in a speech bubble. Place it first in `DialogContent`; it
+ * review at night): a small scene where the avatar says hello and the
+ * dialog's title in a speech bubble. In the morning it faces you head to toe
+ * in all the gear worn, both arms raised (`greet`); at night it turns to the
+ * campfire and raises one hand (`wave`). Place it first in `DialogContent`; it
  * reaches out over the dialog's padding to its edges.
  *
  * The scene and the hiker are decorative; the bubble's content keeps its own
@@ -43,15 +45,27 @@ export function RitualGreetingScene({
         <SpeechBubble>{children}</SpeechBubble>
       </div>
 
-      <div className="avatar-waving absolute bottom-1 left-[64%] z-10">
-        <AvatarFigure
-          // By the fire for the night: cap and pack off.
-          equippedItems={evening ? { ...equippedItems, hat: null, backpack: null } : equippedItems}
-          pose="wave"
-          decorative
-          className="h-24 w-auto text-primary"
-        />
-      </div>
+      {evening ? (
+        <div className="avatar-waving absolute bottom-1 left-[64%] z-10">
+          <AvatarFigure
+            // By the fire for the night: cap and pack off, turned to the fire.
+            equippedItems={{ ...equippedItems, hat: null, backpack: null }}
+            pose="wave"
+            decorative
+            className="h-24 w-auto text-primary"
+          />
+        </div>
+      ) : (
+        // Morning: facing you head to toe in everything worn, both arms up.
+        <div className="avatar-waving absolute bottom-1 left-[62%] z-10">
+          <AvatarFigure
+            equippedItems={equippedItems}
+            pose="greet"
+            decorative
+            className="h-32 w-auto text-primary"
+          />
+        </div>
+      )}
     </div>
   )
 }

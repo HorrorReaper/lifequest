@@ -32,6 +32,12 @@ interface ItemArt {
   sleeves?: Record<Side, ReactNode>
   /** Inside each leg group: shoes. */
   feet?: Record<Side, ReactNode>
+  /**
+   * Replaces `behind` and `front` when the figure faces the viewer (the
+   * `greet` pose), for items that look different from the front: the cap's
+   * brim points at the viewer, a pack shows its straps on the chest.
+   */
+  facing?: { behind?: ReactNode; front?: ReactNode }
 }
 
 /** A shoe on each foot; the far one a shade darker. */
@@ -45,6 +51,23 @@ function shoePair(
 
 const LACE = 'hsl(38 40% 72%)'
 
+const STRAP = 'hsl(30 25% 28%)'
+
+/**
+ * A pack's shoulder straps over the chest, seen from the front (the side view
+ * shows one strap); bigger packs add a chest strap and a hip belt.
+ */
+function packStraps({ chest = false, hip = false }: { chest?: boolean; hip?: boolean } = {}) {
+  return (
+    <g fill="none" stroke={STRAP} strokeWidth="1.5" strokeLinecap="round">
+      <path d="M15.8 20.8 Q15.2 28 16 36.4" />
+      <path d="M24.2 20.8 Q24.8 28 24 36.4" />
+      {chest && <path d="M15.6 27.4 H24.4" strokeWidth="1" />}
+      {hip && <path d="M13.4 38.4 Q20 39.6 26.6 38.4" strokeWidth="1.3" />}
+    </g>
+  )
+}
+
 const ITEM_ART: Record<string, ItemArt> = {
   // --- Hats ---------------------------------------------------------------
   'trail-cap': {
@@ -56,6 +79,16 @@ const ITEM_ART: Record<string, ItemArt> = {
         <circle cx="20" cy="3.4" r="0.8" />
       </g>
     ),
+    facing: {
+      front: (
+        <g fill="hsl(152 32% 38%)" stroke="hsl(152 32% 24%)" strokeWidth="0.7" strokeLinejoin="round">
+          <path d="M12.4 10.2 Q12.6 3 20 3.2 Q27.4 3 27.6 10.2 Z" />
+          {/* Seen from the front, the brim is a band over the forehead. */}
+          <path d="M12.2 9.8 Q20 8.6 27.8 9.8 Q28 11.6 20 11.6 Q12 11.6 12.2 9.8 Z" />
+          <circle cx="20" cy="3.4" r="0.8" />
+        </g>
+      ),
+    },
   },
   'sun-hat': {
     front: (
@@ -129,6 +162,12 @@ const ITEM_ART: Record<string, ItemArt> = {
         <rect x="8.4" y="30" width="5.6" height="5.4" rx="1.4" fill="hsl(88 30% 36%)" />
       </g>
     ),
+    facing: {
+      behind: (
+        <rect x="11.4" y="21.6" width="17.2" height="17" rx="3.4" fill="hsl(88 30% 42%)" stroke="hsl(88 34% 26%)" strokeWidth="0.7" />
+      ),
+      front: packStraps(),
+    },
   },
   'hiking-pack': {
     behind: (
@@ -138,6 +177,12 @@ const ITEM_ART: Record<string, ItemArt> = {
         <path d="M6 24.6 H15.8" />
       </g>
     ),
+    facing: {
+      behind: (
+        <rect x="10.4" y="18.6" width="19.2" height="23" rx="3.6" fill="hsl(28 42% 42%)" stroke="hsl(26 44% 26%)" strokeWidth="0.7" />
+      ),
+      front: packStraps({ chest: true }),
+    },
   },
   'expedition-pack': {
     behind: (
@@ -148,6 +193,16 @@ const ITEM_ART: Record<string, ItemArt> = {
         <path d="M4.4 23.6 H16" />
       </g>
     ),
+    facing: {
+      behind: (
+        <g strokeWidth="0.7" strokeLinejoin="round">
+          <rect x="9.4" y="15.6" width="21.2" height="27" rx="4" fill="hsl(198 32% 40%)" stroke="hsl(200 36% 24%)" />
+          {/* The bedroll on top shows either side of the head. */}
+          <ellipse cx="20" cy="15.4" rx="10.4" ry="2.6" fill="hsl(36 40% 52%)" stroke="hsl(30 40% 32%)" />
+        </g>
+      ),
+      front: packStraps({ chest: true, hip: true }),
+    },
   },
 
   // --- Shoes --------------------------------------------------------------
@@ -203,10 +258,16 @@ const INK = '#2D2924'
  *   faster and wider (`.trail-jogger`) and the lean stays.
  * - `rest`: seated (the body drops so a bench seat meets the hips), legs
  *   angled forward to the ground, a steaming cup in the near hand.
+ * - `greet`: turned to face the viewer, standing, both arms raised to say
+ *   hello, in all the gear worn (`FrontHiker`). Every other pose shows the
+ *   hiker from the side.
  *
  * Every pose but `jog` gives way to the swing while walking.
  */
-export type AvatarPose = 'stride' | 'working' | 'wave' | 'jog' | 'rest'
+export type AvatarPose = 'stride' | 'working' | 'wave' | 'jog' | 'rest' | 'greet'
+
+/** The side-view poses; `greet` is drawn by FrontHiker instead. */
+type SidePose = Exclude<AvatarPose, 'greet'>
 
 interface PoseTransforms {
   backLeg: string
@@ -217,7 +278,7 @@ interface PoseTransforms {
   body?: string
 }
 
-const POSES: Record<AvatarPose, PoseTransforms> = {
+const POSES: Record<SidePose, PoseTransforms> = {
   stride: {
     backLeg: 'rotate(16 20 40)',
     backArm: 'rotate(-18 21.5 23)',
@@ -313,8 +374,18 @@ const HAIR = (
 )
 
 /** The head with hair or the hat that is worn. */
-function HeadWithHat({ hat, focused = false }: { hat: string | null; focused?: boolean }) {
-  const art = artOf(hat)?.front
+function HeadWithHat({
+  hat,
+  focused = false,
+  facing = false,
+}: {
+  hat: string | null
+  focused?: boolean
+  /** Use the hat's front-view art where it has one. */
+  facing?: boolean
+}) {
+  const hatArt = artOf(hat)
+  const art = (facing && hatArt?.facing?.front) || hatArt?.front
   return (
     <>
       <Face focused={focused} />
@@ -338,7 +409,8 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
   const pack = artOf(equipped.backpack)
   const shoes = artOf(equipped.boots)
   const body = faintBody ? 0.25 : undefined
-  const held = heldPose(pose, walking)
+  const side = heldPose(pose, walking)
+  const held = side === 'greet' ? 'stride' : side
   const POSE = POSES[held ?? 'stride']
   const working = held === 'working'
   const waving = held === 'wave'
@@ -421,6 +493,84 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
   )
 }
 
+/**
+ * Side-view pieces (an arm, a leg, a shoe) moved to their place on the
+ * front-facing body. The side view draws an arm around x = 19.5, a leg
+ * around x = 20 and a shoe around x = 20.9.
+ */
+const FRONT = {
+  /** Each arm turns up at the side-view shoulder, then moves out to its own. */
+  leftArm: 'translate(-6 0) rotate(145 19.5 23)',
+  rightArm: 'translate(7 0) rotate(-145 19.5 23)',
+  leftLeg: 'translate(-3.2 0)',
+  rightLeg: 'translate(3.2 0)',
+  /**
+   * A shoe with its toe at the viewer: narrowed to about the leg's width and
+   * set under that leg. The left one is mirrored, so the pair is symmetric.
+   */
+  leftFoot: 'translate(16.8 0) scale(-0.78 1) translate(-20.9 0)',
+  rightFoot: 'translate(23.2 0) scale(0.78 1) translate(-20.9 0)',
+}
+
+/**
+ * The hiker turned to face the viewer, both arms up to say hello: the
+ * `greet` pose. Built from the side view's own pieces (the arms with their
+ * sleeves, the legs, the shoes, the jacket, the head) so the gear is drawn
+ * once and looks the same in both views; only items that read differently
+ * from the front (the cap, the packs) bring `facing` art.
+ *
+ * Each raised hand waves (`.avatar-waving`), outward on its own side.
+ */
+function FrontHiker({ equipped }: { equipped: Equipped }) {
+  const jacket = artOf(equipped.jacket)
+  const pack = artOf(equipped.backpack)
+  const shoes = artOf(equipped.boots)
+
+  const leg = (transform: string) => (
+    <g transform={transform}>
+      <rect x="17" y="40" width="6" height="20" rx="3" fill="#3D4A44" />
+    </g>
+  )
+  const shoe = (transform: string) => (
+    <g transform={transform}>
+      {shoes?.feet ? (
+        <Worn id={equipped.boots}>{shoes.feet.front}</Worn>
+      ) : (
+        <rect x="17" y="58" width="7.5" height="3" rx="1.5" fill="#232B27" />
+      )}
+    </g>
+  )
+  const arm = (transform: string, side: 'left' | 'right') => (
+    <g transform={transform}>
+      <g data-waving={side}>
+        <rect x="17" y="23" width="5" height="15" rx="2.5" fill={SKIN} />
+        <rect x="16.6" y="22.4" width="5.8" height="5.6" rx="2.6" fill="currentColor" />
+        <Worn id={equipped.jacket}>{jacket?.sleeves?.front}</Worn>
+      </g>
+    </g>
+  )
+
+  return (
+    <g data-avatar-facing="">
+      <Worn id={equipped.backpack}>{pack?.facing?.behind ?? pack?.behind}</Worn>
+
+      {leg(FRONT.leftLeg)}
+      {leg(FRONT.rightLeg)}
+      {shoe(FRONT.leftFoot)}
+      {shoe(FRONT.rightFoot)}
+
+      <rect x="13" y="20" width="14" height="23" rx="6" fill="currentColor" />
+      <Worn id={equipped.jacket}>{jacket?.front}</Worn>
+      <Worn id={equipped.backpack}>{pack?.facing?.front}</Worn>
+
+      {arm(FRONT.leftArm, 'left')}
+      {arm(FRONT.rightArm, 'right')}
+
+      <HeadWithHat hat={equipped.hat} facing />
+    </g>
+  )
+}
+
 interface AvatarFigureProps {
   equippedItems: Equipped
   className?: string
@@ -458,7 +608,11 @@ export function AvatarFigure({
       data-pose={heldPose(pose, walking) ?? undefined}
       {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': 'Your avatar' })}
     >
-      <Hiker equipped={equippedItems} walking={walking} pose={pose} />
+      {heldPose(pose, walking) === 'greet' ? (
+        <FrontHiker equipped={equippedItems} />
+      ) : (
+        <Hiker equipped={equippedItems} walking={walking} pose={pose} />
+      )}
     </svg>
   )
 }

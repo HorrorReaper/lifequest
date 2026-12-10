@@ -96,6 +96,47 @@ describe('AvatarFigure', () => {
     expect(container.querySelectorAll('[data-typing]')).toHaveLength(0)
   })
 
+  it('faces the viewer with both arms up in the greet pose', () => {
+    const { container } = render(<AvatarFigure equippedItems={nothing} pose="greet" />)
+    expect(container.querySelector('svg')?.getAttribute('data-pose')).toBe('greet')
+    expect(container.querySelector('[data-avatar-facing]')).toBeTruthy()
+    const waving = [...container.querySelectorAll('[data-waving]')].map((node) => node.getAttribute('data-waving'))
+    expect(waving).toEqual(['left', 'right'])
+    expect(container.querySelector('[transform="translate(-6 0) rotate(145 19.5 23)"] [data-waving="left"]')).toBeTruthy()
+    expect(container.querySelector('[transform="translate(7 0) rotate(-145 19.5 23)"] [data-waving="right"]')).toBeTruthy()
+    // Two legs side by side, a shoe under each.
+    expect(container.querySelector('[transform="translate(-3.2 0)"]')).toBeTruthy()
+    expect(container.querySelector('[transform="translate(3.2 0)"]')).toBeTruthy()
+    expect(container.querySelector('[data-avatar-hair]')).toBeTruthy()
+  })
+
+  it('draws every item in the catalog in the greet pose, front art where it has some', () => {
+    for (const item of AVATAR_ITEM_CATALOG) {
+      const { container, unmount } = render(
+        <AvatarFigure equippedItems={{ ...nothing, [item.slot]: item.id }} pose="greet" />
+      )
+      expect(worn(container)).toEqual(new Set([item.id]))
+      unmount()
+    }
+
+    const { container } = render(
+      <AvatarFigure equippedItems={{ ...STARTER_OUTFIT, boots: 'hiking-boots' }} pose="greet" />
+    )
+    // The cap's brim faces the viewer instead of pointing ahead.
+    expect(container.querySelector('[data-avatar-item="trail-cap"] path[d^="M12.2 9.8"]')).toBeTruthy()
+    // The pack shows its two shoulder straps over the chest.
+    expect(container.querySelectorAll('[data-avatar-item="day-pack"] path')).toHaveLength(2)
+    // A boot on each foot.
+    expect(container.querySelectorAll('[data-avatar-item="hiking-boots"]')).toHaveLength(2)
+  })
+
+  it('walks from the side instead of greeting while walking', () => {
+    const { container } = render(<AvatarFigure equippedItems={nothing} pose="greet" walking />)
+    expect(container.querySelector('svg')?.getAttribute('data-pose')).toBeNull()
+    expect(container.querySelector('[data-avatar-facing]')).toBeNull()
+    expect(container.querySelectorAll('[data-limb]')).toHaveLength(4)
+  })
+
   it('jogs leaning forward, and keeps the jog while walking', () => {
     const still = render(<AvatarFigure equippedItems={nothing} pose="jog" />)
     expect(still.container.querySelector('svg')?.getAttribute('data-pose')).toBe('jog')

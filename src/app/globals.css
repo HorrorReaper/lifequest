@@ -911,17 +911,25 @@
   }
 }
 
-/* Saying hello (`AvatarFigure` with pose "wave", in the morning and evening
-   ritual dialogs): the raised hand waves three times from the shoulder, then
-   stays up. */
+/* Saying hello (`AvatarFigure` with pose "wave" in the evening review, "greet"
+   in the morning briefing): each raised hand waves three times from the
+   shoulder, then stays up. Facing the viewer, the right arm is the left one
+   mirrored, so it swings the other way and both wave outward together. */
 @keyframes avatar-wave {
   0%, 100% { rotate: 0deg; }
   50% { rotate: -16deg; }
+}
+@keyframes avatar-wave-mirrored {
+  0%, 100% { rotate: 0deg; }
+  50% { rotate: 16deg; }
 }
 .avatar-waving [data-waving] {
   transform-box: fill-box;
   transform-origin: 50% 0;
   animation: avatar-wave 0.5s ease-in-out 0.3s 3;
+}
+.avatar-waving [data-waving="right"] {
+  animation-name: avatar-wave-mirrored;
 }
 @media (prefers-reduced-motion: reduce) {
   .avatar-waving [data-waving] {
