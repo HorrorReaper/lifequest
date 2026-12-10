@@ -36,13 +36,13 @@ const ERROR_MESSAGES: Record<string, string> = {
 
 const COPY: Record<AuthMode, { title: string; description: string; submit: string }> = {
   signin: {
-    title: 'Welcome back',
-    description: 'Journal daily, earn XP, and build a city around your progress.',
+    title: 'Sign in',
+    description: 'Pick up your trail where you left it.',
     submit: 'Sign In',
   },
   signup: {
-    title: 'Create your LifeQuest account',
-    description: 'Journal daily, earn XP, and build a city around your progress.',
+    title: 'Create your account',
+    description: 'Journal, plan your day and build habits. Every step earns XP.',
     submit: 'Create Account',
   },
   reset: {
@@ -183,12 +183,14 @@ export function LoginForm({
 
   return (
     <div className={cn('flex flex-col gap-6', className)} {...props}>
-      <Card className="border-white/15 bg-background/92 shadow-2xl backdrop-blur-xl">
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">{copy.title}</CardTitle>
+      {/* No card of its own: the form sits on the auth frame's page, under
+          the trail scene, like an onboarding screen. */}
+      <Card className="gap-5 overflow-visible bg-transparent py-0 shadow-none ring-0">
+        <CardHeader className="px-0">
+          <CardTitle className="text-lg font-semibold">{copy.title}</CardTitle>
           <CardDescription>{copy.description}</CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0">
           <form onSubmit={handleSubmit}>
             <FieldGroup>
               {mode !== 'reset' && (
@@ -349,7 +351,7 @@ export function LoginForm({
         </CardContent>
       </Card>
 
-      <FieldDescription className="px-6 text-center text-white/70 [&_a]:text-white">
+      <FieldDescription className="text-center">
         By continuing, you agree to our{' '}
         <Link href="/terms" className="underline underline-offset-4">
           Terms of Service

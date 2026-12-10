@@ -13,6 +13,12 @@ The primary implementation is in:
 - `src/components/layout/bottom-nav.tsx`
 - `src/components/layout/quick-action-button.tsx`
 
+## Sign-in and sign-up
+
+`/login` (`src/app/login/page.tsx`, form in `src/components/auth/login-form.tsx`) and `/reset-password` (`src/components/auth/reset-password-form.tsx`) share one frame, `AuthScene` (`src/components/auth/auth-scene.tsx`), built like onboarding: one column, full width on a phone and a 448px card with rounded corners, a border and a shadow from `sm`, with `OnboardingScene` on top. The scene is the bare morning (stage 0, the same as onboarding's welcome screen that follows a sign-up), 260px tall, and the hiker (104px, starter outfit) walks in on the path and says "Hey, nice to see you!" in its bubble; the reset page has it say "Let's get you back on the trail." (`greeting`). Under the scene: "LifeQuest", the page's heading as the `h1` ("Build your life like an adventure", "Your challenge starts right after sign-up." when arriving from a challenge, "Set a new password." on the reset page), then the form on the page itself, without a card of its own. The form's titles are "Sign in" ("Pick up your trail where you left it."), "Create your account" ("Journal, plan your day and build habits. Every step earns XP.") and "Reset your password". The scene follows the light and dark colours of the trail scene.
+
+While the app loads after a successful sign-in, sign-up or new password, `AuthLoadingOverlay` (`src/components/auth/auth-loading-overlay.tsx`) covers the screen on the page background: the hiker walking on the spot over a short stretch of path (standing still under reduced motion), the label ("Signing you in…", "Setting up your account…") and a tip that changes every 2.8 s.
+
 ## Onboarding
 
 `/onboarding` (`src/components/onboarding/onboarding-flow.tsx`, helpers in `src/lib/onboarding.ts`) asks one question per screen under the trail scene from the dashboard and ends on the first step of the day, which starts the streak.

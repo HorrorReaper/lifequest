@@ -66,16 +66,18 @@ export function ResetPasswordForm({ email }: { email: string }) {
 
   return (
     <>
-      <Card className="border-white/15 bg-background/92 shadow-2xl backdrop-blur-xl">
-        <CardHeader className="text-center">
-          <CardTitle className="text-xl">Choose a new password</CardTitle>
+      {/* No card of its own: the form sits on the auth frame's page, under
+          the trail scene, like an onboarding screen. */}
+      <Card className="gap-5 overflow-visible bg-transparent py-0 shadow-none ring-0">
+        <CardHeader className="px-0">
+          <CardTitle className="text-lg font-semibold">Choose a new password</CardTitle>
           <CardDescription>
             {email
               ? `You are resetting the password for ${email}.`
               : 'Pick a password you have not used before.'}
           </CardDescription>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-0">
           <form onSubmit={handleSubmit}>
             <FieldGroup>
               <Field>

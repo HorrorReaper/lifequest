@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Building2Icon } from 'lucide-react'
+import { AvatarFigure, STARTER_OUTFIT } from '@/components/profile/AvatarFigure'
 
 // The (app) layout awaits supabase.auth.getUser() before it can render
 // anything, and Next's loading.tsx cannot cover that: a segment's own
@@ -14,16 +14,21 @@ import { Building2Icon } from 'lucide-react'
 
 const TIPS = [
   'Journaling daily is what keeps your streak alive.',
-  'Every completed task and habit earns XP toward your next building.',
+  'Every completed task and habit earns XP and coins.',
   'Your Today Plan turns a scattered day into three clear outcomes.',
   'Quests turn small wins into visible rewards.',
   'Habits are simple by design: one action, done or not, every day.',
-  'The city grows exactly as fast as you do.',
+  'Coins buy new gear for your hiker on your profile.',
   'Insights you mark in your journal become your personal learning library.',
 ]
 
 const TIP_INTERVAL_MS = 2800
 
+/**
+ * Full screen while the app loads after sign-in: the hiker from the auth
+ * screens walks on the spot (`.trail-walker`) above the label and a rotating
+ * tip, on the page's own background.
+ */
 export function AuthLoadingOverlay({ label }: { label: string }) {
   const reduceMotion = useReducedMotion()
   const [tipIndex, setTipIndex] = useState(0)
@@ -36,21 +41,24 @@ export function AuthLoadingOverlay({ label }: { label: string }) {
   }, [])
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950 text-white">
-      <div className="pointer-events-none absolute -left-[15vw] -top-[28vw] size-[72vw] rounded-full bg-amber-300/10 blur-[90px]" />
-      <div className="pointer-events-none absolute -right-[10vw] bottom-[-20vw] size-[60vw] rounded-full bg-sky-400/10 blur-[90px]" />
-
+    <div
+      data-slot="auth-loading-overlay"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-background text-foreground"
+    >
       <div className="relative flex w-full max-w-xs flex-col items-center gap-6 px-6 text-center">
-        <motion.div
-          className="flex size-16 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-amber-200 backdrop-blur"
-          animate={reduceMotion ? undefined : { y: [0, -6, 0], rotate: [0, 1.5, 0] }}
-          transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-        >
-          <Building2Icon className="size-8" />
-        </motion.div>
+        <div className="flex flex-col items-center">
+          <AvatarFigure
+            equippedItems={STARTER_OUTFIT}
+            walking={!reduceMotion}
+            decorative
+            className="h-24 w-auto text-primary"
+          />
+          {/* The path under its feet. */}
+          <span aria-hidden="true" className="-mt-1 h-1.5 w-28 rounded-full bg-[#e3d6b4] dark:bg-[#5a5240]" />
+        </div>
 
         <div role="status" aria-live="polite" className="space-y-3">
-          <p className="text-sm font-medium text-white/90">{label}</p>
+          <p className="text-sm font-medium">{label}</p>
 
           <AnimatePresence mode="wait">
             <motion.p
@@ -59,7 +67,7 @@ export function AuthLoadingOverlay({ label }: { label: string }) {
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               transition={{ duration: 0.3 }}
-              className="text-xs leading-relaxed text-white/55"
+              className="text-xs leading-relaxed text-muted-foreground"
             >
               {TIPS[tipIndex]}
             </motion.p>
