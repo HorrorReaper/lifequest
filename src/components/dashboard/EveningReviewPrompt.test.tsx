@@ -33,7 +33,7 @@ describe('EveningReviewPrompt', () => {
     expect(screen.getByText('How was your day, Alex?')).toBeTruthy()
   })
 
-  it('has the hiker wave by the campfire, cap and pack off, and say the title in a bubble', () => {
+  it('has the hiker face you by the campfire in all its gear, both arms up, and say the title in a bubble', () => {
     render(
       <EveningReviewPrompt
         {...defaultProps}
@@ -44,9 +44,10 @@ describe('EveningReviewPrompt', () => {
     expect(scene.getAttribute('data-time')).toBe('evening')
     expect(scene.querySelector('[data-slot="speech-bubble"]')?.textContent).toContain('How was your day, Alex?')
     const figure = scene.querySelector('[data-testid="avatar-figure"]') as SVGElement
-    expect(figure.getAttribute('data-pose')).toBe('wave')
+    expect(figure.getAttribute('data-pose')).toBe('greet')
+    expect(figure.querySelectorAll('[data-waving]')).toHaveLength(2)
     const worn = [...figure.querySelectorAll('[data-avatar-item]')].map((node) => node.getAttribute('data-avatar-item'))
-    expect(new Set(worn)).toEqual(new Set(['rain-jacket']))
+    expect(new Set(worn)).toEqual(new Set(['trail-cap', 'rain-jacket', 'day-pack']))
   })
 
   it('stays closed before 8pm', () => {
