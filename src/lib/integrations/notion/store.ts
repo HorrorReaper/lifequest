@@ -21,10 +21,14 @@ export interface NotionStore {
   saveSecret(userId: string, secretCiphertext: string, workspaceName: string | null): Promise<void>
   saveSettings(userId: string, settings: NotionSettings, status: ConnectionStatus): Promise<void>
   deleteConnection(userId: string): Promise<void>
-  /** True when this run got the lock. */
-  acquireLock(connectionId: string, seconds: number): Promise<boolean>
-  /** Records the run's outcome and releases the lock. */
-  finishRun(connectionId: string, outcome: { error: string | null; status?: ConnectionStatus }): Promise<void>
+  /** The lock token (the `sync_locked_until` value this run set), or null when another run holds the lock. */
+  acquireLock(connectionId: string, seconds: number): Promise<string | null>
+  /** Records the run's outcome and releases the lock, only while `lockToken` is still the stored lock. */
+  finishRun(
+    connectionId: string,
+    lockToken: string,
+    outcome: { error: string | null; status?: ConnectionStatus }
+  ): Promise<void>
   listSynced(userId: string): Promise<SyncedRow[]>
   countSynced(userId: string): Promise<number>
   upsertSynced(userId: string, row: SyncedRow): Promise<void>
@@ -124,10 +128,10 @@ export function createNotionStore(db: SupabaseClient): NotionStore {
         .or(`sync_locked_until.is.null,sync_locked_until.lt.${now.toISOString()}`)
         .select('id')
       check(error)
-      return (data ?? []).length > 0
+      return (data ?? []).length > 0 ? until : null
     },
 
-    async finishRun(connectionId, { error: runError, status }) {
+    async finishRun(connectionId, lockToken, { error: runError, status }) {
       const now = new Date().toISOString()
       const { error } = await connections()
         .update({
@@ -138,6 +142,7 @@ export function createNotionStore(db: SupabaseClient): NotionStore {
           updated_at: now,
         })
         .eq('id', connectionId)
+        .eq('sync_locked_until', lockToken)
       check(error)
     },
 

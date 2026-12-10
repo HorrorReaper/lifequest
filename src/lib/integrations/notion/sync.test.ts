@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { NotionApiError } from './client'
 import { hashInsight } from './plan'
 import type { NotionConnectionRow, NotionStore } from './store'
-import { MAX_WRITES_PER_RUN, runNotionSync } from './sync'
+import { MAX_RUN_MS, MAX_WRITES_PER_RUN, runNotionSync } from './sync'
 import type { NotionInsight, NotionMapping, SyncedRow } from './types'
 
 const mapping: NotionMapping = { type: 'k', date: null, tags: null, link: null }
@@ -39,8 +39,8 @@ function fakeStore(rows: SyncedRow[] = [], lock = true) {
     saveSecret: vi.fn(),
     saveSettings: vi.fn(),
     deleteConnection: vi.fn(),
-    acquireLock: vi.fn(async () => lock),
-    finishRun: vi.fn(async (_id: string, outcome: { error: string | null; status?: string }) => {
+    acquireLock: vi.fn(async () => (lock ? 'token-1' : null)),
+    finishRun: vi.fn(async (_id: string, _token: string, outcome: { error: string | null; status?: string }) => {
       store.finished.push(outcome)
     }),
     listSynced: vi.fn(async () => store.rows),
@@ -70,8 +70,14 @@ function fakeClient() {
   }
 }
 
-function run(store: ReturnType<typeof fakeStore>, client: ReturnType<typeof fakeClient>, insights: NotionInsight[]) {
+function run(
+  store: ReturnType<typeof fakeStore>,
+  client: ReturnType<typeof fakeClient>,
+  insights: NotionInsight[],
+  now?: () => number
+) {
   return runNotionSync({
+    now,
     userId: 'u1',
     connection,
     store: store as unknown as NotionStore,
@@ -152,8 +158,12 @@ describe('runNotionSync', () => {
       },
     })
     expect(client.trashPage).not.toHaveBeenCalled()
+    expect(client.createPage).not.toHaveBeenCalled()
+    expect(client.updatePage).not.toHaveBeenCalled()
+    expect(store.deleteSynced).not.toHaveBeenCalled()
     expect(result.error).toContain('Could not read your journal answers')
     expect(store.finishRun).toHaveBeenCalledTimes(1)
+    expect(store.finished).toEqual([{ error: result.error, status: undefined }])
   })
 
   it('reports a mapped column that no longer fits, and still syncs the title', async () => {
@@ -163,5 +173,92 @@ describe('runNotionSync', () => {
     const result = await run(store, client, [insight(1)])
     expect(result.created).toBe(1)
     expect(result.error).toBe('These mapped columns no longer exist or changed type: Type. Edit the mapping.')
+  })
+
+  it('hands the lock token from acquireLock to finishRun', async () => {
+    const store = fakeStore()
+    await run(store, fakeClient(), [insight(1)])
+    expect(store.acquireLock).toHaveBeenCalledWith('c1', 120)
+    expect(store.finishRun).toHaveBeenCalledWith('c1', 'token-1', { error: null, status: undefined })
+  })
+
+  it('stops starting operations once the time budget is spent and counts them as remaining', async () => {
+    const store = fakeStore()
+    const client = fakeClient()
+    let t = 0
+    // One reading at the start, then one before each operation: 0, 15s, 30s, 45s (over 40s).
+    const now = () => {
+      const value = t
+      t += MAX_RUN_MS * 0.375
+      return value
+    }
+    const result = await run(store, client, [1, 2, 3, 4, 5].map(insight), now)
+    expect(result).toEqual({ created: 2, updated: 0, trashed: 0, remaining: 3, error: null })
+    expect(client.createPage).toHaveBeenCalledTimes(2)
+  })
+
+  it('adds the cap overflow and the time-budget overflow together', async () => {
+    const store = fakeStore()
+    let t = 0
+    const now = () => {
+      const value = t
+      t += MAX_RUN_MS * 0.375
+      return value
+    }
+    const result = await run(store, fakeClient(), Array.from({ length: 30 }, (_, n) => insight(n)), now)
+    expect(result.created).toBe(2)
+    expect(result.remaining).toBe(28)
+  })
+
+  it('recreates a page that Notion reports as archived (400 validation_error)', async () => {
+    const store = fakeStore([{ entryId: 'e1', fieldId: 'f', notionPageId: 'p1', contentHash: 'old' }])
+    const client = fakeClient()
+    client.updatePage.mockRejectedValueOnce(
+      new NotionApiError(400, 'validation_error', "Can't edit block that is archived. You must unarchive the block before editing.")
+    )
+    const result = await run(store, client, [insight(1)])
+    expect(result).toMatchObject({ created: 1, updated: 0, error: null })
+    expect(client.replaceBody).not.toHaveBeenCalledWith('p1', expect.anything())
+    expect(store.rows[0].notionPageId).toBe('page1')
+  })
+
+  it('drops the row when trashing a page that is already archived', async () => {
+    const gone = { entryId: 'e9', fieldId: 'f', notionPageId: 'p9', contentHash: 'x' }
+    const store = fakeStore([gone])
+    const client = fakeClient()
+    client.trashPage.mockRejectedValueOnce(new NotionApiError(400, 'validation_error', 'Page is archived.'))
+    const result = await run(store, client, [])
+    expect(result).toMatchObject({ trashed: 1, error: null })
+    expect(store.rows).toEqual([])
+  })
+
+  it('drops the row when trashing a page that no longer exists (404)', async () => {
+    const gone = { entryId: 'e9', fieldId: 'f', notionPageId: 'p9', contentHash: 'x' }
+    const store = fakeStore([gone])
+    const client = fakeClient()
+    client.trashPage.mockRejectedValueOnce(new NotionApiError(404, 'object_not_found', 'Could not find page'))
+    const result = await run(store, client, [])
+    expect(result).toMatchObject({ trashed: 1, error: null })
+    expect(store.rows).toEqual([])
+  })
+
+  it('does not recreate when only the body replacement fails with a 404', async () => {
+    const store = fakeStore([{ entryId: 'e1', fieldId: 'f', notionPageId: 'p1', contentHash: 'old' }])
+    const client = fakeClient()
+    client.replaceBody.mockRejectedValueOnce(new NotionApiError(404, 'object_not_found', 'Could not find block'))
+    const result = await run(store, client, [insight(1)])
+    expect(client.createPage).not.toHaveBeenCalled()
+    expect(result.created).toBe(0)
+    expect(result.error).toBe('The database is no longer shared with your integration. Share it again in Notion.')
+  })
+
+  it('still returns the result when recording the run fails', async () => {
+    const store = fakeStore()
+    store.finishRun.mockRejectedValueOnce(new Error('db down'))
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const result = await run(store, fakeClient(), [insight(1)])
+    expect(result).toMatchObject({ created: 1, error: null })
+    expect(spy).toHaveBeenCalledWith('Notion sync: could not record the run', 'db down')
+    spy.mockRestore()
   })
 })
