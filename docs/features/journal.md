@@ -144,6 +144,8 @@ The insight type vocabulary is defined once, in `INSIGHT_TYPES` (`src/lib/insigh
 
 Marked responses appear in `/journal/insights`. Users can add up to five normalized tags and favorite important items.
 
+For admins who connected Notion, answers marked as a win, idea or learning are also sent to a Notion database after each save; see [Notion export](./notion-export.md).
+
 The structured learning library provides a longer-lived view of captured lessons. Legacy `learning` fields synchronize into this library so older templates remain useful.
 
 ## Metrics

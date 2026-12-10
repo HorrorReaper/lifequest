@@ -124,6 +124,20 @@ SUPABASE_SERVICE_ROLE_KEY=eyJ...
 
 Never expose either key to browser code. Without one of these keys, the endpoint returns `503` and no account is deleted.
 
+## Integrations (admin experiment)
+
+The [Notion export](./features/notion-export.md) stores an admin's Notion integration secret encrypted. It needs an encryption key and the service-role key (see Account deletion above) in the server environment:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+```bash
+INTEGRATIONS_ENCRYPTION_KEY=<the generated value: 32 bytes, base64>
+```
+
+The key is server-only; never put it in a `NEXT_PUBLIC_` variable. Without a valid key the Notion routes answer `503` "Integrations are not configured on this server." and the Settings card says so. Changing the key makes every stored secret unreadable, so the admin has to connect again. The tables come from `supabase/migrations/20261210120000_integration_connections.sql` (next section).
+
 ## Supabase migrations
 
 Migration files live in `supabase/migrations/`. Apply them in timestamp order using your normal Supabase workflow.

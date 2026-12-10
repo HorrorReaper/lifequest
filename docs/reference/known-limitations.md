@@ -204,3 +204,18 @@ Compromises of the kiosk dashboard ([JARVIS command center](../features/jarvis.m
 - The agenda shows LifeQuest data only (day plans, task due dates, contact occasions). External calendars (Google, Outlook, ICS) are not connected.
 - Contact occasions show the event title and its kind, not the contact's name, because the occurrence data carries no name.
 - JARVIS shows no metrics.
+
+## Notion export
+
+Compromises of the admin-only [Notion export](../features/notion-export.md).
+
+- One way. LifeQuest writes to Notion and never reads it back. Edits made in Notion to a synced page's properties or body are overwritten the next time that answer changes in LifeQuest, because the page is rewritten from the answer. Pages and columns an admin adds in Notion are left alone.
+- A page trashed by hand in Notion is not restored on its own. Notion reports a trashed page like a missing one, so the page is created again, and the sync record points to the new page, when its answer next changes. Answers that did not change are not touched, so until then the page stays in the trash.
+- Admin only. The card, the routes and the after-save trigger require a trusted admin; there is no OAuth, so an admin pastes an internal integration's secret.
+- At most 25 writes per run, and a run stops starting new ones after 40 seconds. What is left waits for the next journal save (or for another "Save and sync"); there is no scheduled or background sync. A large backlog therefore arrives over several saves, except the first sync after connecting, whose dialog keeps asking until nothing is left.
+- A save made while a sync run is going does not start another (the lock answers `remaining: -1`), and the running run may already have read the answers. That change reaches Notion with the next save.
+- The after-save trigger is switched on when the `(app)` layout renders on the server (`notionSyncEnabled`). Connecting Notion without loading the page again can leave it off until the next page load, and disconnecting leaves it on (the sync route then answers 204). Neither loses data, since the next run reconciles everything.
+- A sync failure is visible only on the Settings card (`last_error`); a journal save never reports it.
+- An answer longer than 100 paragraphs of 2000 characters (200,000 characters) is cut in the page body.
+- Choosing another database leaves the pages in the old one. Disconnecting keeps the pages in Notion and forgets which answer each belongs to, so connecting again to the same database creates them a second time.
+- `INTEGRATIONS_ENCRYPTION_KEY` has no rotation: a new key makes every stored secret unreadable and each admin connects again.

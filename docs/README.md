@@ -15,6 +15,7 @@ Last verified: 2026-07-26 against application commit `edb6610`.
 
 - [Core app and dashboard](./features/core-app.md)
 - [Journal and insights](./features/journal.md)
+- [Notion export](./features/notion-export.md) — admin experiment: labelled wins, ideas and learnings sent to a Notion database.
 - [Today planning, tasks, habits, and routines](./features/planning-tasks-habits.md)
 - [Gamification, quests, learning, and city](./features/gamification.md)
 - [Self-improvement tools](./features/tools.md)

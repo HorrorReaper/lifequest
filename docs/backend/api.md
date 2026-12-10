@@ -309,7 +309,7 @@ Shared behaviour:
 - `503` `{ "error": "Integrations are not configured on this server." }` when `INTEGRATIONS_ENCRYPTION_KEY` or the Supabase service key is missing.
 - Responses use `Cache-Control: private, no-store`. The integration secret is never returned.
 - Notion is called with `Notion-Version: 2025-09-03`.
-- A failing Notion call answers `502` with `{ "error": <message> }` (message from `describeNotionError`).
+- A failing Notion call answers `502` with `{ "error": <message> }` (message from `describeNotionError`), except on `POST /sync`, which always answers `200` with the failure in the body's `error` field (or `204` when nothing is connected).
 
 ### `GET /api/integrations/notion`
 
@@ -321,7 +321,7 @@ Removes the stored secret and the sync records. The pages already created in Not
 
 ### `POST /api/integrations/notion/connect`
 
-Request `{ "secret": "<integration secret>" }` (trimmed). Checks the secret with Notion, stores it encrypted, and returns `{ "workspaceName", "dataSources": [{ "id", "title" }] }`. `400` for an empty secret (`Paste your integration secret.`) or one Notion rejects with 401/403 (`Notion did not accept that secret.`; nothing is stored in that case). Other Notion failures are `502`.
+Request `{ "secret": "<integration secret>" }` (trimmed). Checks the secret with Notion, stores it encrypted, and returns `{ "workspaceName", "dataSources": [{ "id", "title" }] }`. `400` for an empty secret (`Paste your integration secret.`) or one Notion rejects with 401/403 (`Notion did not accept that secret.`; nothing is stored in that case). Other Notion failures are `502`. The secret is stored (connection status `setup`) before the shared databases are listed, so a `502` at that last step still leaves it stored; the Settings card then offers "Finish connecting", which lists the databases again.
 
 ### `GET /api/integrations/notion/data-sources/list` and `/data-sources/[id]`
 
@@ -333,7 +333,7 @@ Request `{ "dataSourceId", "mapping": { "type", "date", "tags", "link" } }`, eac
 
 ### `POST /api/integrations/notion/sync`
 
-Runs one reconcile (`runNotionSync` in `src/lib/integrations/notion/sync.ts`) and returns `{ "created", "updated", "trashed", "remaining", "error" }`. `remaining` is the number of changes left for a further run, or `-1` when another run holds the sync lock. `204` with no body when there is no connection or it is not `connected`.
+Runs one reconcile (`runNotionSync` in `src/lib/integrations/notion/sync.ts`) and returns `{ "created", "updated", "trashed", "remaining", "error" }`. `remaining` is the number of changes left for a further run, or `-1` when another run holds the sync lock. `204` with no body when there is no connection or it is not `connected`. A Notion failure does not change the status code: the run stops at the first failing operation and the message is in `error` (for example after a `401` from Notion the connection becomes `error`).
 
 ## External service configuration
 
@@ -344,7 +344,8 @@ Runs one reconcile (`runNotionSync` in `src/lib/integrations/notion/sync.ts`) an
 | `OPENROUTER_SITE_URL` | OpenRouter referral header | Falls back to `NEXT_PUBLIC_APP_URL` |
 | `USDA_FDC_API_KEY` | USDA search/detail/barcode | Server-only; provider is disabled when absent |
 | `OPEN_FOOD_FACTS_USER_AGENT` | Open Food Facts | Descriptive user agent; has a local fallback |
-| `SUPABASE_SECRET_KEY` | Account deletion | Server-only |
+| `SUPABASE_SECRET_KEY` | Account deletion, push reminders, the Notion export's service-only tables | Server-only; `SUPABASE_SERVICE_ROLE_KEY` is the legacy fallback (`src/lib/supabase/service.ts`) |
+| `INTEGRATIONS_ENCRYPTION_KEY` | Encrypting stored integration secrets (Notion export) | Server-only; 32 bytes as base64. Without it the Notion routes answer `503` |
 
 Provider contracts can change. Normalizers in `src/lib/nutrition/food-normalizers.ts` are the boundary between external JSON and the internal `NormalizedFood` model.
 

@@ -63,6 +63,7 @@ src/app/
 | `diary/` | Diary list card and month card |
 | `dev/` | Private testing/development controls |
 | `habits/` | Habit manager, editor, analytics |
+| `integrations/` | Client-side switch for the after-save Notion sync (`NotionSyncFlag.tsx`); the connection card and dialog are in `settings/` |
 | `jarvis/` | JARVIS kiosk UI: shell, navigation rail, clock, "Jetzt im Plan", Tag tabs, plan timeline, agenda, task check-off, focus timer, auto-refresh (`jarvis.css` theme tokens live in `src/app/jarvis/`) |
 | `journal/` | Field rendering, entry form, mobile wizard, archive, insights |
 | `metrics/` | Standalone metrics: create, log, history, settings dialogs and the list (`lib/metrics.ts` is the data layer) |
@@ -86,6 +87,7 @@ src/app/
 | Path | Responsibility |
 | --- | --- |
 | `supabase/` | Browser/server/middleware clients and database types |
+| `integrations/` | Admin-only third-party exports: `crypto.ts` (encrypts stored secrets with `INTEGRATIONS_ENCRYPTION_KEY`) and `notion/` (pinned API client, answers to pages, reconcile plan and run, store, after-save trigger); see [Notion export](../features/notion-export.md) |
 | `jarvis/` | JARVIS data: snapshot loader, Tag loader and request caches (`data.ts`, `day-data.ts`, `server.ts`), plan and agenda models (`plan.ts`, `agenda.ts`), timezone day bounds (`day.ts`), progress, focus-time helpers (`time.ts`), background list |
 | `nutrition/` | Provider normalization, search, calculations, types |
 | `workouts/` | Workout dataset checks and shared logic |
@@ -136,6 +138,7 @@ src/app/
 | Onboarding | `components/onboarding/onboarding-flow.tsx`, `components/onboarding/OnboardingScene.tsx` (reuses `components/dashboard/DashboardHeroScene.tsx` and the avatar `components/profile/AvatarFigure.tsx`), `lib/onboarding.ts` |
 | Diary | `app/(app)/journal/diary/`, `components/diary/`, `lib/diary.ts`; Markdown field `components/journal/markdown-field.tsx`, `components/ui/markdown-view.tsx`, `lib/markdown-text.ts` |
 | Push notifications | `public/sw.js`, `lib/push-*.ts`, `app/api/push/test/route.ts`, `app/api/push/reminders/route.ts` (also served at `app/api/push/evening-review/route.ts`), `components/settings/PushReminderCard.tsx`, `scripts/verify-push-reminders.mjs` |
+| Notion export | `lib/integrations/`, `app/api/integrations/notion/`, `components/settings/NotionConnectionCard.tsx`, `components/settings/NotionConnectDialog.tsx`, `components/integrations/NotionSyncFlag.tsx`, `supabase/migrations/20261210120000_integration_connections.sql` |
 | Landing-page traffic | `app/api/landing-events/route.ts`, `lib/landing-*.ts`, `components/admin/LandingTraffic.tsx` |
 | Feedback and beta activation | `components/feedback/FeedbackDialog.tsx`, `lib/feedback.ts`, `components/admin/BetaActivation.tsx`, `lib/activation.ts` |
 | JARVIS kiosk | `app/jarvis/`, `components/jarvis/`, `lib/jarvis/`, `public/images/jarvis/backgrounds/`, `lib/auth-redirect.ts` (login return path); see `docs/features/jarvis.md` |
