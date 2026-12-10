@@ -23,7 +23,7 @@ describe('DailyPlanPrompt', () => {
     expect(screen.getByRole('link', { name: 'Start briefing' }).getAttribute('href')).toBe('/plan')
   })
 
-  it('has the hiker wave at sunrise and say the title in a speech bubble, in the gear worn', () => {
+  it('has the hiker face you at sunrise, both arms up, and say the title in a speech bubble, in the gear worn', () => {
     render(
       <DailyPlanPrompt
         today={TODAY}
@@ -37,7 +37,7 @@ describe('DailyPlanPrompt', () => {
     const title = screen.getByText('Welcome back, Alex 👋')
     expect(scene.querySelector('[data-slot="speech-bubble"]')?.contains(title)).toBe(true)
     const figure = scene.querySelector('[data-testid="avatar-figure"]') as SVGElement
-    expect(figure.getAttribute('data-pose')).toBe('wave')
+    expect(figure.getAttribute('data-pose')).toBe('greet')
     expect(figure.getAttribute('aria-hidden')).toBe('true')
     const worn = [...figure.querySelectorAll('[data-avatar-item]')].map((node) => node.getAttribute('data-avatar-item'))
     expect(new Set(worn)).toEqual(new Set(['sun-hat', 'day-pack']))
