@@ -81,6 +81,14 @@ SUPABASE_SECRET_KEY
 
 `SUPABASE_SERVICE_ROLE_KEY` remains a legacy fallback.
 
+### Integrations (admin experiment)
+
+```text
+INTEGRATIONS_ENCRYPTION_KEY
+```
+
+Server-only, 32 bytes as base64, used to encrypt the secrets stored for the [Notion export](../features/notion-export.md). Generate it once with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` and set the same value in every environment that shares a database: a secret encrypted with one key cannot be read with another, and changing the key means each admin has to connect again. Without a valid key the Notion routes answer `503` and nothing is stored. The integration also needs the service-role key above (`SUPABASE_SECRET_KEY`), because its tables are service-only.
+
 Configure variables separately for Preview and Production as appropriate. A Vercel environment-variable change requires a new deployment to affect the built application.
 
 ## Database release order
@@ -106,6 +114,8 @@ The scheduled reminder adds `20261115130000_evening_review_reminders.sql`, also 
 
 The morning reminder adds `20261118120000_daily_plan_reminders.sql`. Apply it before deploying: the new Settings card saves with the four-argument `save_push_subscription` and reads the per-reminder columns, so without it turning a reminder on fails. Existing devices keep the evening review and get no morning reminder until the user turns it on. The existing `pg_cron` job keeps working, since `/api/push/evening-review` now runs both reminders; point it at `/api/push/reminders` when convenient ([Scheduler](../features/push-notifications.md#scheduler)).
 
+
+The Notion export adds `supabase/migrations/20261210120000_integration_connections.sql` (`integration_connections` and `notion_synced_insights`). It is additive. Apply it and set `INTEGRATIONS_ENCRYPTION_KEY` before deploying, and make sure `NEXT_PUBLIC_APP_URL` is the public URL, since the "Link back" column in Notion is built from it (otherwise from the origin of the sync request). Without the key the Settings card for admins says the integration is not configured; without the migration the routes fail with a `500` and the card says "Notion is unavailable right now." In both cases `notionSyncEnabled` returns false and nothing else is affected.
 
 ## Production smoke test
 

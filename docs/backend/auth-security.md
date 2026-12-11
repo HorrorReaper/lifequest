@@ -76,6 +76,8 @@ user.app_metadata.role = admin
 
 This JWT claim is used by Supabase RLS, protected RPCs, `admin_app_stats`, workout/nutrition storage, and all nutrition food APIs.
 
+Admin-only API routes (the nutrition food routes under `src/app/api/admin/nutrition/`) call `authenticatedAdminApi()` from `src/lib/admin-api.ts`. It answers 401 without a signed-in user and 403 unless `isAdminUser` is true and the JWT carries the trusted `admin` role; otherwise it returns the user and their session client. Server code that must read or write tables the browser never reaches uses `createServiceClient()` from `src/lib/supabase/service.ts`, the shared service-role client (`SUPABASE_SECRET_KEY`, falling back to `SUPABASE_SERVICE_ROLE_KEY`); it returns `null` when no key is configured.
+
 The distinction is intentional:
 
 ```text
@@ -209,6 +211,15 @@ The landing page counts visits without cookies, browser storage or a third party
 - **Opt-out respected.** Global Privacy Control and `Do Not Track: 1` stop the tracker in the browser.
 - **No direct table access.** `landing_events` and `landing_visitor_salts` have RLS on and no policies, and `anon`/`authenticated` have no table privileges. Writes go through `record_landing_event` (security definer, executable by `anon` and `service_role` only), reads through `admin_landing_daily` and `admin_landing_breakdown`, which return counts to a trusted admin and nothing to anyone else.
 - **Why `anon` may execute the insert function.** The route uses the publishable key until `SUPABASE_SERVICE_ROLE_KEY` is set. Someone could therefore call `record_landing_event` directly and skip the route's bot filter and rate limit; the function still enforces the event list, field lengths and hash format, and can only add rows, never read them. Once the service-role key is set in every environment, revoking `anon` execute closes that path.
+
+## Integrations (Notion export)
+
+The [Notion export](../features/notion-export.md) stores a third party's secret, so its boundaries are strict:
+
+- **Admin only, in two layers.** `src/app/api/integrations/notion/` routes call `notionRouteContext()` (`src/lib/integrations/notion/route-context.ts`), which runs `authenticatedAdminApi()` first: 401 without a user, 403 unless the user is a trusted admin (`isAdminUser` and `app_metadata.role = admin`). The after-save trigger (`notionSyncEnabled`) uses the same two conditions, so a normal user's journal save makes no extra request. The Settings card is only an interface filter: it is shown when `showAdminUi` is true (`isAdminUser`, which also accepts the `ADMIN_EMAILS` / `ADMIN_USER_IDS` allowlists, and not while previewing as a normal user; `src/app/(app)/settings/page.tsx`). An allowlisted admin without the trusted role sees the card but every call answers 403 "Trusted admin access required.", which the card shows.
+- **Service-only tables.** `integration_connections` and `notion_synced_insights` have RLS on, no policies and no privileges for `anon` or `authenticated`. The browser can never read them, the ciphertext included. Only the routes reach them, through the service-role client; a route answers `503` when `INTEGRATIONS_ENCRYPTION_KEY` or the service key is missing, so nothing runs half configured.
+- **The secret is encrypted before it is stored** (AES-256-GCM, random IV, key in `INTEGRATIONS_ENCRYPTION_KEY`, `src/lib/integrations/crypto.ts`), decrypted only inside a request, and never returned by `GET /api/integrations/notion`, logged or put in an error message (`describeNotionError`). Why: a database dump, backup or a leaked service key alone then does not hand over a workspace token.
+- **Scope of what is sent.** Only the user's own answers labelled win, idea or learning, read with the admin's session client under the usual RLS, plus the entry link; never other users' data.
 
 ## Security review checklist
 

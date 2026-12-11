@@ -114,6 +114,23 @@ The repository currently contains 32 test files.
 
 Automated coverage is meaningful but not complete. Barcode/import route handlers, the complete journal submission pipeline, RLS, and browser-to-Supabase integration still need stronger automated coverage.
 
+### Notion export
+
+Behaviour is in [Notion export](../features/notion-export.md). Vitest files, colocated with the code; Notion's HTTP API is mocked with a fake `fetch` and the store with an in-memory fake:
+
+- `src/lib/integrations/crypto.test.ts`: round trip, a new IV each time, a tampered value or tag fails, a truncated tag or an IV that is not 12 bytes is refused, another key fails, no valid 32-byte key means not configured.
+- `src/lib/integrations/notion/client.test.ts`: the secret and the pinned `Notion-Version` header, 350 ms spacing, one retry of a 429 after `Retry-After` (capped at 10 s), `NotionApiError` after a second failure and on a 401, a 15-second timeout signal on every request and `NotionTimeoutError` when it fires, data sources across pages, the schema as a property list, create and trash, body replacement.
+- `src/lib/integrations/notion/insights.test.ts`, `properties.test.ts`: title rules (own title, first line, 100-character cut, "Untitled ..."), the labelled types kept with date, tags and link, every mapped column by id, "Don't send", a stale or wrongly typed column skipped, a missing title column, body paragraphs of at most 2000 characters, tags cut to 100 characters without splitting an emoji, `loadNotionInsights` reading page after page ordered by `id` and throwing when any page fails.
+- `src/lib/integrations/notion/plan.test.ts`: create, update on a changed answer or mapping, nothing when unchanged, trash, oldest first with trashes last.
+- `src/lib/integrations/notion/sync.test.ts`: the 25-write cap and `remaining`, the lock (`-1` and nothing touched), the lock token handed to `finishRun`, the 40-second budget added to the cap overflow, update and trash, recreation after a 404 or an "archived" 400, a row dropped when the page to trash is already gone, no recreation when only the body replacement fails, a 401 setting status `error`, nothing changed when the answers cannot be read, a skipped mapped column reported while the title still syncs, a run result returned even when recording it fails, a timed-out request reported as the run error with what was applied kept.
+- `src/lib/integrations/notion/store.test.ts`: `listSynced` reading page after page in a stable order and throwing when a later page fails, `markBroken` setting status `error` with the message.
+- `src/lib/integrations/notion/route-context.test.ts`: the admin check's 401/403 passed through, `503` without the encryption key or the service client, the user, session client and store otherwise; `readNotionSecret` returning the secret, or marking the connection broken and answering 409.
+- `src/lib/integrations/notion/request-sync.test.ts`: nothing sent while switched off, a `keepalive` post otherwise, never throws.
+- `src/app/api/integrations/notion/routes.test.ts`: a response from the admin and configuration check being passed through (the checks themselves are covered by `src/lib/admin-api.test.ts`, the `503` by `route-context.test.ts`), no connection, a stored and a rejected secret, the mapping type check, a changed database clearing the sync records, 204 without a connected connection, `maxDuration` of 60, a secret that cannot be decrypted answering 409 on sync, data sources and mapping (and still 409 when marking it broken fails), disconnecting.
+- `src/lib/admin-api.test.ts`: 401 without a user, 403 without the trusted role, the user and client for an admin.
+- `src/components/settings/NotionConnectionCard.test.tsx`: each card state, the three-step connect flow with its sync loop and the layout refresh after it, "Don't send" and a vanished column kept as "Don't send" when editing the mapping, **Save and sync** disabled while the columns failed to load, the loop stopping on a 204, the layout refresh after disconnecting.
+- `src/components/journal/entry-form.test.tsx`: a sync is requested after a new entry, after an edit, and when the entry is saved but a metric write fails.
+
 ## Database and RLS verification
 
 Run database checks against a non-production Supabase project populated with:

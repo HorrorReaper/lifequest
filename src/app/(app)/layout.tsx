@@ -10,6 +10,8 @@ import { isPreviewingAsUser, showAdminUi } from '@/lib/admin'
 import { PreviewAsUserBanner } from '@/components/layout/PreviewAsUserBanner'
 import { PREVIEW_BANNER_HEIGHT } from '@/components/layout/preview-banner-height'
 import { fetchShellStats } from '@/lib/shell-stats'
+import { NotionSyncFlag } from '@/components/integrations/NotionSyncFlag'
+import { notionSyncEnabled } from '@/lib/integrations/notion/enabled'
 
 export default async function AppLayout({
   children,
@@ -23,10 +25,11 @@ export default async function AppLayout({
 
   if (!user) redirect('/login')
 
-  const [showAdmin, previewing, stats] = await Promise.all([
+  const [showAdmin, previewing, stats, notionSync] = await Promise.all([
     showAdminUi(user),
     isPreviewingAsUser(),
     fetchShellStats(supabase, user.id),
+    notionSyncEnabled(user),
   ])
 
   return (
@@ -42,6 +45,7 @@ export default async function AppLayout({
       {previewing && <PreviewAsUserBanner />}
       <AppShell isAdmin={showAdmin} initialStats={stats}>
         {children}
+        <NotionSyncFlag enabled={notionSync} />
         <ChallengeDayOverlay />
         <StreakOverlay />
         <LevelUpOverlay />

@@ -16,6 +16,7 @@ import { JournalMetricsBlock } from '@/components/journal/JournalMetricsBlock'
 import { entryMetricWrites, logMetricValue, type Metric } from '@/lib/metrics'
 import { parseDecimal } from '@/lib/decimal'
 import { upsertDayPlan } from '@/lib/day-plans'
+import { requestNotionSync } from '@/lib/integrations/notion/request-sync'
 import { Button } from '@/components/ui/button'
 import { logHabits } from "@/lib/habits";
 import { format } from "date-fns";
@@ -598,6 +599,8 @@ export function EntryForm({
         setError(
           'Your reflection is saved, but a metric value could not be saved. Please try again.'
         )
+        // The entry itself is saved, so Notion can already have it.
+        requestNotionSync()
         return
       }
 
@@ -673,6 +676,7 @@ export function EntryForm({
       // the edit as journaling today, keeping a streak alive without a new
       // entry.
       if (existingEntryId) {
+        requestNotionSync()
         clearDraft()
         setSubmitted(true)
         return
@@ -780,6 +784,9 @@ export function EntryForm({
         setXpEarned(totalXpEarned + streakBonus)
       }
 
+      // Labelled answers go to Notion for an admin who connected it
+      // (docs/features/notion-export.md); never awaited.
+      requestNotionSync()
       clearDraft()
       setSubmitted(true)
     } catch (err) {

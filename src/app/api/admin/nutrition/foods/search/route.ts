@@ -1,8 +1,8 @@
-import { authenticatedFoodApi } from '@/lib/nutrition/admin-food-api'
+import { authenticatedAdminApi } from '@/lib/admin-api'
 import { searchExternalFoods } from '@/lib/nutrition/food-providers'
 
 export async function GET(request: Request) {
-  const auth = await authenticatedFoodApi()
+  const auth = await authenticatedAdminApi()
   if (auth.response) return auth.response
   const query = new URL(request.url).searchParams.get('q')?.trim() ?? ''
   if (query.length < 2 || query.length > 120) {
