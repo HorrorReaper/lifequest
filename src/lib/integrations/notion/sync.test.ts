@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-import { NotionApiError } from './client'
+import { NotionApiError, NotionTimeoutError } from './client'
 import { hashInsight } from './plan'
 import type { NotionConnectionRow, NotionStore } from './store'
 import { MAX_RUN_MS, MAX_WRITES_PER_RUN, runNotionSync } from './sync'
@@ -260,5 +260,15 @@ describe('runNotionSync', () => {
     expect(result).toMatchObject({ created: 1, error: null })
     expect(spy).toHaveBeenCalledWith('Notion sync: could not record the run', 'db down')
     spy.mockRestore()
+  })
+
+  it('reports a request that timed out as the run error, keeping what was applied', async () => {
+    const store = fakeStore()
+    const client = fakeClient()
+    client.createPage.mockResolvedValueOnce({ id: 'page1' }).mockRejectedValueOnce(new NotionTimeoutError(15_000))
+    const result = await run(store, client, [insight(1), insight(2)])
+    expect(result).toMatchObject({ created: 1, error: 'Notion did not answer within 15 seconds. Try again later.' })
+    expect(store.rows).toHaveLength(1)
+    expect(store.finished).toEqual([{ error: 'Notion did not answer within 15 seconds. Try again later.', status: undefined }])
   })
 })

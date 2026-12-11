@@ -39,11 +39,12 @@ The card "Notion (experiment)" is rendered in Settings (`/settings`) only when `
    | Tags | multi-select | `Tags` |
    | Link back | url | `Link back` |
 
-   A column is preselected when its name matches case-insensitively; a column already mapped and still fitting is kept first when editing. A line says "The title goes to “<title column>” and the full answer into the page." **Other database** goes back to step 2.
+   For a database without a saved mapping, a column is preselected when its name matches case-insensitively. For the saved database (**Edit mapping**, or picking it again), the saved mapping is shown as it is: a field saved as "Don't send" stays that way even when a column of the matching name exists, and a saved column that is gone or changed type shows "Don't send" instead of being replaced. **Save and sync** stays disabled until the columns have loaded. A line says "The title goes to “<title column>” and the full answer into the page." **Other database** goes back to step 2.
 
 **Save and sync** calls `PUT /api/integrations/notion/mapping` (which sets the connection to `connected`) and then loops `POST /api/integrations/notion/sync`:
 
-- It shows "Sending to Notion…", with "N left" while `remaining` is above 0, and closes when `remaining` is 0.
+- It shows "Sending to Notion…", with "N left" while `remaining` is above 0, and closes when `remaining` is 0 or the answer has no count (a `204`, when the connection is not `connected`).
+- Closing the dialog, and **Disconnect**, also call `router.refresh()`, so the `(app)` layout renders again and the after-save trigger follows the new status without a page reload.
 - A response with `error` stops the loop and is shown in the dialog; the mapping stays saved.
 - `remaining: -1` means another run holds the lock. The dialog waits 3 s (`LOCKED_RETRY_MS`) and asks again.
 - Closing the dialog stops the loop. The next journal save continues, because every run reconciles everything that is left.
@@ -57,8 +58,8 @@ Built by `src/lib/integrations/notion/insights.ts` and `src/lib/integrations/not
 - **Title** (always, in the database's title column): the answer's own title where the field has one (a learning field does), otherwise the first non-empty line of the answer. Cut to 100 characters with "…". When both are empty: "Untitled win", "Untitled idea" or "Untitled learning".
 - **Type** (select, if mapped): `Win`, `Idea` or `Learning`. Notion creates the option by name when it is missing.
 - **Date** (date, if mapped): the entry's date as `YYYY-MM-DD`, without a time.
-- **Tags** (multi-select, if mapped): the answer's `topic_tags`, with commas replaced by a space (Notion rejects commas in option names), whitespace collapsed and duplicates removed.
-- **Link back** (url, if mapped): `<app URL>/journal/<entryId>`. The app URL is `NEXT_PUBLIC_APP_URL`, else the origin of the sync request.
+- **Tags** (multi-select, if mapped): the answer's `topic_tags`, with commas replaced by a space (Notion rejects commas in option names), whitespace collapsed, each cut to 100 characters (Notion's limit for an option name; an emoji is not split) and duplicates removed after the cut.
+- **Link back** (url, if mapped): `<app URL>/journal/<entryId>`. The app URL is `NEXT_PUBLIC_APP_URL`, else the origin of the sync request. Set `NEXT_PUBLIC_APP_URL` in production: the origin of a request can be a preview or internal host, and the link would then point there.
 - **Body:** the full answer, trimmed, as paragraph blocks of at most 2000 characters each (Notion's limit per text object), at most 100 blocks.
 
 A field set to "Don't send" is left out. A mapped column that was deleted in Notion or changed type is skipped and named in the card's error ("These mapped columns no longer exist or changed type: ... Edit the mapping."); the title and the other columns still sync. A database without a title column fails the run with "The Notion database has no title column."
@@ -74,7 +75,7 @@ The call only happens when it is switched on. The `(app)` layout (`src/app/(app)
 **The run** (`runNotionSync` in `src/lib/integrations/notion/sync.ts`):
 
 1. **Lock.** `acquireLock` sets `integration_connections.sync_locked_until` to now plus 120 s (`LOCK_SECONDS`) only if it is empty or past, and returns that timestamp as the run's token. When another run holds the lock, the response is `remaining: -1` and nothing else happens. `finishRun` records the outcome and clears the lock only while `sync_locked_until` still equals the token, so a run that outlived its lock cannot overwrite a newer run's state.
-2. **Read** the admin's labelled answers (`loadNotionInsights`), the rows of `notion_synced_insights`, and the database's columns from Notion. A failed read of the answers ends the run with an error and changes nothing: an empty result would otherwise look like "no insights" and trash every page.
+2. **Read** the admin's labelled answers (`loadNotionInsights`), the rows of `notion_synced_insights`, and the database's columns from Notion. Both the answers and the sync rows are read in pages of 1000 rows (`INSIGHTS_PAGE_SIZE`, `SYNCED_PAGE_SIZE`; PostgREST returns at most 1000 rows per request by default) in a stable order (answers by `id`, rows by entry and field) until a page comes back short. A failed read of any page ends the run with an error and changes nothing: missing answers would otherwise look like deleted ones and trash their pages, and missing rows would look like answers never sent and create duplicates.
 3. **Plan** with the pure `planNotionSync` (`src/lib/integrations/notion/plan.ts`). Each answer gets a SHA-256 hash of its title, body, type, date, tags, link and the four mapped column ids. No sync row: create. A row with another hash: update. A row whose answer lost its label or entry: trash. Unchanged answers are not touched. Creates and updates go oldest date first; trashes come last.
 4. **Apply** at most 25 operations (`MAX_WRITES_PER_RUN`), one after another, and stop starting new ones 40 s into the run (`MAX_RUN_MS`) so the run ends well inside the lock. Operations not started count in `remaining`, as does everything beyond the cap.
    - create: the page is created with its body, and its sync row is saved right after.
@@ -83,7 +84,7 @@ The call only happens when it is switched on. The `(app)` layout (`src/app/(app)
    - A page that is gone is treated the same whether Notion answers 404 (deleted) or 400 `validation_error` "archived" (in Notion's Trash). On update it is created again and the row points to the new page; on trash the row is just dropped. Only a failed property update triggers this; a failed body replacement is an error.
 5. **Finish.** A run with no error stores `last_synced_at` and clears `last_error`. Otherwise `last_error` holds the message and the run stops at the first failing operation; what was already applied stays recorded. A 401 also sets the connection status to `error`.
 
-Requests to Notion are sent one after another at least 350 ms apart (Notion allows an average of 3 per second). A 429 or 529 is retried once after `Retry-After` seconds (1 s without the header, capped at 10 s); a second failure ends the run with the error.
+Requests to Notion are sent one after another at least 350 ms apart (Notion allows an average of 3 per second). A 429 or 529 is retried once after `Retry-After` seconds (1 s without the header, capped at 10 s); a second failure ends the run with the error. Each request is given up after 15 s (`REQUEST_TIMEOUT_MS`, an `AbortSignal.timeout`), which ends the run with a timeout error. The sync route exports `maxDuration = 60`, so the platform lets the function outlive the 40-second budget plus one slow request.
 
 `POST /api/integrations/notion/sync` returns `{ created, updated, trashed, remaining, error }` with status 200 even when `error` is set, and 204 when there is no connection or it is not `connected`.
 
@@ -94,6 +95,8 @@ Requests to Notion are sent one after another at least 350 ms apart (Notion allo
 | Notion answers 401 | "Notion no longer accepts the saved secret. Reconnect to continue." (status becomes `error`) |
 | Notion answers 404 | "The database is no longer shared with your integration. Share it again in Notion." |
 | Another Notion error | "Notion: <Notion's message>" |
+| A request takes longer than 15 s | "Notion did not answer within 15 seconds. Try again later." |
+| The saved secret cannot be decrypted | "The saved secret can't be read. Reconnect to continue." (status becomes `error`; the route answers `409`) |
 | No database saved yet | "Pick a Notion database first." |
 | Journal read failed | "Could not read your journal answers: <message>" |
 
@@ -108,7 +111,7 @@ Two tables, created by `supabase/migrations/20261210120000_integration_connectio
 
 Both tables are service-only: RLS on, no policies, no grants to `anon` or `authenticated`. Only the admin API routes read them, through the service-role client (`createServiceClient` in `src/lib/supabase/service.ts`) in `src/lib/integrations/notion/store.ts`.
 
-**Encryption.** `src/lib/integrations/crypto.ts` encrypts the secret with AES-256-GCM and a random 12-byte IV per value, stored as `v1:<iv>:<tag>:<ciphertext>` (base64 parts). The key is the server-only variable `INTEGRATIONS_ENCRYPTION_KEY`, 32 bytes as base64. Without a valid key the routes answer `503` "Integrations are not configured on this server." and nothing is stored in plain text. A stored value that was tampered with, or encrypted with another key, fails to decrypt. The secret is decrypted only inside a request.
+**Encryption.** `src/lib/integrations/crypto.ts` encrypts the secret with AES-256-GCM and a random 12-byte IV per value, stored as `v1:<iv>:<tag>:<ciphertext>` (base64 parts). The key is the server-only variable `INTEGRATIONS_ENCRYPTION_KEY`, 32 bytes as base64. Without a valid key the routes answer `503` "Integrations are not configured on this server." and nothing is stored in plain text. A stored value that was tampered with, or encrypted with another key, fails to decrypt; the IV must be 12 bytes and the tag 16 (`authTagLength` is pinned, so a shortened tag is refused). The secret is decrypted only inside a request, by `readNotionSecret` in `src/lib/integrations/notion/route-context.ts`. When decryption fails, the sync, data-source and mapping routes set the connection to `error` with "The saved secret can't be read. Reconnect to continue." and answer `409` with that message, so the card offers **Reconnect** instead of staying `connected`.
 
 **Disconnecting** deletes the connection row and all `notion_synced_insights` rows of the user. Pages already in Notion stay. Choosing a different database in the mapping step deletes the sync rows too, so everything is created anew in the new database; the pages in the old one stay. The rows are kept only when **Reconnect** replaces the secret of a connection in `error` status (`saveSecret` upserts the connection and leaves the rows), and the same database is chosen again. After **Disconnect**, connecting again creates every page a second time.
 
@@ -122,9 +125,10 @@ Both tables are service-only: RLS on, no policies, no grants to `anon` or `authe
    ```
 
 3. The service-role key (`SUPABASE_SECRET_KEY`, or the legacy `SUPABASE_SERVICE_ROLE_KEY`) must be set, because the tables are service-only.
-4. Sign in as a trusted admin (`app_metadata.role = admin`; being on the admin allowlist is not enough) and use the card in Settings.
+4. Set `NEXT_PUBLIC_APP_URL` to the app's public URL, so the "Link back" column points there (see [What a page holds](#what-a-page-holds)).
+5. Sign in as a trusted admin (`app_metadata.role = admin`; being on the admin allowlist is not enough) and use the card in Settings.
 
-Without the key the card says the integration is not configured. Without the migration the routes fail with a `500` and the card says "Notion is unavailable right now." In both cases the after-save trigger stays off and the rest of the app is unaffected. Changing the key makes every stored secret unreadable; the admin has to connect again.
+Without the key the card says the integration is not configured. Without the migration the routes fail with a `500` and the card says "Notion is unavailable right now." In both cases the after-save trigger stays off and the rest of the app is unaffected. Changing the key makes every stored secret unreadable; the next request marks the connection `error` and the admin reconnects.
 
 ## Tests
 

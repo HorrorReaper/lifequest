@@ -28,14 +28,18 @@ vi.mock('@/lib/integrations/notion/sync', async () => {
 })
 vi.mock('@/lib/integrations/crypto', () => ({
   encryptSecret: (plain: string) => `enc(${plain})`,
-  decryptSecret: (stored: string) => stored.replace(/^enc\((.*)\)$/, '$1'),
+  decryptSecret: (stored: string) => {
+    if (!/^enc\(.*\)$/.test(stored)) throw new Error('Unreadable stored secret.')
+    return stored.replace(/^enc\((.*)\)$/, '$1')
+  },
   INTEGRATIONS_NOT_CONFIGURED: 'Integrations are not configured on this server.',
 }))
 
 import { DELETE, GET } from './route'
 import { POST as connect } from './connect/route'
 import { PUT as mapping } from './mapping/route'
-import { POST as sync } from './sync/route'
+import { GET as dataSource } from './data-sources/[id]/route'
+import { POST as sync, maxDuration } from './sync/route'
 
 const EMPTY = { type: null, date: null, tags: null, link: null }
 
@@ -47,6 +51,7 @@ function store(connection: unknown = null) {
     deleteConnection: vi.fn(),
     countSynced: vi.fn(async () => 3),
     deleteAllSynced: vi.fn(),
+    markBroken: vi.fn(),
   }
 }
 
@@ -141,6 +146,55 @@ describe('Notion integration routes', () => {
     mocks.runNotionSync.mockResolvedValue({ created: 1, updated: 0, trashed: 0, remaining: 0, error: null })
     const response = await sync(new Request('http://localhost/api/integrations/notion/sync', { method: 'POST' }))
     expect(await response.json()).toEqual({ created: 1, updated: 0, trashed: 0, remaining: 0, error: null })
+  })
+
+  it('gives the sync function 60 seconds', () => {
+    expect(maxDuration).toBe(60)
+  })
+
+  describe('a saved secret that can no longer be decrypted', () => {
+    const unreadable = { ...connected, secretCiphertext: 'v1:written:with:another-key' }
+    const message = "The saved secret can't be read. Reconnect to continue."
+
+    it('marks the connection broken and answers 409 to a sync, without running it', async () => {
+      current = store(unreadable)
+      const response = await sync(new Request('http://localhost/api/integrations/notion/sync', { method: 'POST' }))
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({ error: message })
+      expect(current.markBroken).toHaveBeenCalledWith('u1', message)
+      expect(mocks.runNotionSync).not.toHaveBeenCalled()
+    })
+
+    it('does the same when the mapping step reads the columns', async () => {
+      current = store(unreadable)
+      const response = await dataSource(new Request('http://localhost/api/integrations/notion/data-sources/ds1'), {
+        params: Promise.resolve({ id: 'ds1' }),
+      })
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({ error: message })
+      expect(current.markBroken).toHaveBeenCalledWith('u1', message)
+      expect(mocks.getDataSource).not.toHaveBeenCalled()
+    })
+
+    it('does the same when a mapping is saved, leaving the settings alone', async () => {
+      current = store(unreadable)
+      const response = await mapping(
+        new Request('http://localhost/api/integrations/notion/mapping', { ...json({ dataSourceId: 'ds1', mapping: EMPTY }), method: 'PUT' })
+      )
+      expect(response.status).toBe(409)
+      expect(await response.json()).toEqual({ error: message })
+      expect(current.markBroken).toHaveBeenCalledWith('u1', message)
+      expect(current.saveSettings).not.toHaveBeenCalled()
+    })
+
+    it('still answers 409 when recording the broken state fails', async () => {
+      current = store(unreadable)
+      current.markBroken.mockRejectedValueOnce(new Error('db down'))
+      const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+      const response = await sync(new Request('http://localhost/api/integrations/notion/sync', { method: 'POST' }))
+      expect(response.status).toBe(409)
+      expect(spy).toHaveBeenCalledWith('Notion: could not mark the connection broken', 'db down')
+    })
   })
 
   it('disconnects', async () => {

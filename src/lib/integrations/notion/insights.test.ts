@@ -1,6 +1,7 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import type { ResponseInsightRow } from '@/lib/journal-insights'
-import { insightTitle, toNotionInsights } from './insights'
+import { INSIGHTS_PAGE_SIZE, insightTitle, loadNotionInsights, toNotionInsights } from './insights'
 
 function row(overrides: Partial<ResponseInsightRow> = {}): ResponseInsightRow {
   return {
@@ -58,5 +59,61 @@ describe('toNotionInsights', () => {
         link: 'https://uselifequest.com/journal/e1',
       },
     ])
+  })
+})
+
+/** A query builder that answers each `.range()` read with the next page. */
+function pagedClient(pages: { data?: ResponseInsightRow[]; error?: { message: string } }[]) {
+  const calls: { order: unknown[]; range: [number, number] }[] = []
+  const client = {
+    from: () => {
+      const call = { order: [] as unknown[], range: [0, 0] as [number, number] }
+      const builder = {
+        select: () => builder,
+        eq: () => builder,
+        in: () => builder,
+        order: (...args: unknown[]) => {
+          call.order.push(args)
+          return builder
+        },
+        range: (from: number, to: number) => {
+          call.range = [from, to]
+          calls.push(call)
+          const page = pages.shift() ?? { data: [] }
+          return Promise.resolve({ data: page.data ?? null, error: page.error ?? null })
+        },
+      }
+      return builder
+    },
+  }
+  return { client: client as unknown as SupabaseClient, calls }
+}
+
+describe('loadNotionInsights', () => {
+  const full = Array.from({ length: INSIGHTS_PAGE_SIZE }, (_, n) => row({ id: `r${n}`, entry_id: `e${n}` }))
+
+  it('reads page after page, ordered by id, until a short page', async () => {
+    const { client, calls } = pagedClient([{ data: full }, { data: [row({ id: 'last', entry_id: 'eLast' })] }])
+    const insights = await loadNotionInsights(client, 'u1', 'https://uselifequest.com')
+    expect(insights).toHaveLength(INSIGHTS_PAGE_SIZE + 1)
+    expect(calls.map((call) => call.range)).toEqual([
+      [0, INSIGHTS_PAGE_SIZE - 1],
+      [INSIGHTS_PAGE_SIZE, 2 * INSIGHTS_PAGE_SIZE - 1],
+    ])
+    expect(calls[0].order).toEqual([['id', { ascending: true }]])
+  })
+
+  it('throws when any page fails, instead of returning what it has', async () => {
+    const { client } = pagedClient([{ data: full }, { error: { message: 'timeout' } }])
+    await expect(loadNotionInsights(client, 'u1', 'https://uselifequest.com')).rejects.toThrow(
+      'Could not read your journal answers: timeout'
+    )
+  })
+
+  it('throws on a failed first read', async () => {
+    const { client } = pagedClient([{ error: { message: 'permission denied' } }])
+    await expect(loadNotionInsights(client, 'u1', 'https://uselifequest.com')).rejects.toThrow(
+      'Could not read your journal answers: permission denied'
+    )
   })
 })

@@ -46,6 +46,8 @@ NEXT_PUBLIC_APP_URL=https://your-domain.example
 
 When `NEXT_PUBLIC_IS_MVP` is `true`, the landing page directs visitors to authentication. Otherwise it presents the waitlist flow.
 
+`NEXT_PUBLIC_APP_URL` is also the base of the "Link back" column the [Notion export](features/notion-export.md) writes; without it the link uses the origin of the sync request. Set it wherever the Notion export is used.
+
 ## Admin access
 
 Route-level fallback allowlists are server-only:

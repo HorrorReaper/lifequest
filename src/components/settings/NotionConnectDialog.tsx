@@ -46,14 +46,30 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return body as T
 }
 
-/** A column of the right kind whose name matches the field, case-insensitively. */
-function guessMapping(properties: NotionProperty[], current: NotionMapping): NotionMapping {
+/** For a database without a saved mapping: a column of the right kind whose name matches the field, case-insensitively. */
+function guessMapping(properties: NotionProperty[]): NotionMapping {
   const mapping = { ...EMPTY_MAPPING }
   for (const field of MAPPING_FIELDS) {
-    const fitting = properties.filter((property) => property.type === MAPPING_PROPERTY_TYPE[field])
-    const kept = fitting.find((property) => property.id === current[field])
-    const named = fitting.find((property) => property.name.trim().toLowerCase() === MAPPING_LABELS[field].toLowerCase())
-    mapping[field] = (kept ?? named)?.id ?? null
+    const named = properties.find(
+      (property) =>
+        property.type === MAPPING_PROPERTY_TYPE[field] &&
+        property.name.trim().toLowerCase() === MAPPING_LABELS[field].toLowerCase()
+    )
+    mapping[field] = named?.id ?? null
+  }
+  return mapping
+}
+
+/**
+ * For the saved database: the saved mapping as it is, so a field set to
+ * "Don't send" stays that way. Only a column that is gone or changed type is
+ * dropped.
+ */
+function keepMapping(properties: NotionProperty[], saved: NotionMapping): NotionMapping {
+  const mapping = { ...EMPTY_MAPPING }
+  for (const field of MAPPING_FIELDS) {
+    const fits = properties.some((property) => property.id === saved[field] && property.type === MAPPING_PROPERTY_TYPE[field])
+    mapping[field] = fits ? saved[field] : null
   }
   return mapping
 }
@@ -88,7 +104,7 @@ export function NotionConnectDialog({ startAt, view, onClose }: NotionConnectDia
           const result = await call<{ properties: NotionProperty[] }>(`/api/integrations/notion/data-sources/${view.dataSourceId}`)
           if (!cancelled.current) {
             setProperties(result.properties)
-            setMapping(guessMapping(result.properties, view.mapping))
+            setMapping(keepMapping(result.properties, view.mapping))
           }
         }
       } catch (e) {
@@ -115,7 +131,8 @@ export function NotionConnectDialog({ startAt, view, onClose }: NotionConnectDia
     try {
       const result = await call<{ properties: NotionProperty[] }>(`/api/integrations/notion/data-sources/${id}`)
       setProperties(result.properties)
-      setMapping(guessMapping(result.properties, view.mapping))
+      // A mapping is saved only together with its database, so the saved one is kept as is.
+      setMapping(id === view.dataSourceId ? keepMapping(result.properties, view.mapping) : guessMapping(result.properties))
       setStep('columns')
     } catch (e) {
       setError((e as Error).message)
@@ -170,9 +187,12 @@ export function NotionConnectDialog({ startAt, view, onClose }: NotionConnectDia
       // Everything labelled so far, 25 pages a run, until nothing is left.
       for (;;) {
         if (cancelled.current) break
-        const result = await call<{ remaining: number; error: string | null }>('/api/integrations/notion/sync', { method: 'POST' })
+        const result = await call<{ remaining?: unknown; error?: string | null }>('/api/integrations/notion/sync', {
+          method: 'POST',
+        })
         if (result.error) throw new Error(result.error)
-        if (result.remaining === 0) break
+        // A 204 (nothing connected to sync to) or any answer without a count: nothing more to ask for.
+        if (typeof result.remaining !== 'number' || result.remaining === 0) break
         if (result.remaining > 0) {
           setProgress(`Sending to Notion… ${result.remaining} left`)
         } else {
@@ -322,7 +342,11 @@ export function NotionConnectDialog({ startAt, view, onClose }: NotionConnectDia
               <Button type="button" variant="ghost" onClick={() => { setStep('database'); void loadDataSources() }} disabled={busy}>
                 Other database
               </Button>
-              <Button type="button" onClick={() => void saveAndSync()} disabled={busy || !dataSourceId}>
+              <Button
+                type="button"
+                onClick={() => void saveAndSync()}
+                disabled={busy || !dataSourceId || properties.length === 0}
+              >
                 {busy && <Loader2 className="size-4 animate-spin" />}
                 Save and sync
               </Button>

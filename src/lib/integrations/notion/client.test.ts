@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-import { NOTION_VERSION, NotionApiError, createNotionClient } from './client'
+import { NOTION_VERSION, NotionApiError, NotionTimeoutError, REQUEST_TIMEOUT_MS, createNotionClient } from './client'
 
 function reply(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
@@ -23,6 +23,31 @@ describe('createNotionClient', () => {
     expect(url).toBe('https://api.notion.com/v1/users/me')
     expect((init.headers as Record<string, string>).Authorization).toBe('Bearer ntn_test')
     expect((init.headers as Record<string, string>)['Notion-Version']).toBe(NOTION_VERSION)
+  })
+
+  it('gives every request a 15-second timeout signal', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout')
+    const { client, fetch } = setup([reply(200, { properties: {} })])
+    await client.getDataSource('ds1')
+    expect(REQUEST_TIMEOUT_MS).toBe(15_000)
+    expect(timeout).toHaveBeenCalledWith(15_000)
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(init.signal).toBeInstanceOf(AbortSignal)
+  })
+
+  it('reports a request that times out as an error instead of hanging', async () => {
+    // A fetch that only ends when its signal aborts, as a stalled connection would.
+    const fetch = vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => reject(init.signal?.reason))
+        })
+    )
+    const client = createNotionClient('ntn_test', { fetch: fetch as unknown as typeof globalThis.fetch, timeoutMs: 20 })
+    const error = await client.getDataSource('ds1').catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(NotionTimeoutError)
+    expect((error as Error).message).toBe('Notion did not answer within 0.02 seconds. Try again later.')
+    expect(new NotionTimeoutError(REQUEST_TIMEOUT_MS).message).toBe('Notion did not answer within 15 seconds. Try again later.')
   })
 
   it('spaces requests at least 350 ms apart', async () => {

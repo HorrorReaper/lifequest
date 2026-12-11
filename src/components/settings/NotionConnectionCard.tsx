@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { BookOpen, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -18,6 +19,7 @@ function formatTime(iso: string) {
 
 /** Admin-only Settings card: connect Notion and see how the sync is doing. */
 export function NotionConnectionCard() {
+  const router = useRouter()
   const [load, setLoad] = useState<Load>({ state: 'loading' })
   const [dialog, setDialog] = useState<NotionDialogStep | null>(null)
   const [disconnecting, setDisconnecting] = useState(false)
@@ -48,6 +50,8 @@ export function NotionConnectionCard() {
     } finally {
       setDisconnecting(false)
       void refresh()
+      // Re-renders the (app) layout, which switches the after-save sync off.
+      router.refresh()
     }
   }
 
@@ -119,6 +123,8 @@ export function NotionConnectionCard() {
           onClose={() => {
             setDialog(null)
             void refresh()
+            // Re-renders the (app) layout, so the after-save sync follows the new status.
+            router.refresh()
           }}
         />
       )}

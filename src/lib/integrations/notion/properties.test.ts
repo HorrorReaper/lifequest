@@ -34,6 +34,28 @@ describe('buildPageProperties', () => {
     })
   })
 
+  it('cuts each tag to 100 characters, then drops duplicates', () => {
+    const long = `${'a'.repeat(99)} tail`
+    const { properties } = buildPageProperties(
+      { ...insight, tags: [long, `${'a'.repeat(99)}  other`, 'b'.repeat(150)] },
+      { type: null, date: null, tags: 't', link: null },
+      schema
+    )
+    const names = (properties.t as { multi_select: { name: string }[] }).multi_select.map((option) => option.name)
+    // "a"×99 + " tail" cuts to "a"×99 + " ", which loses its trailing space.
+    expect(names).toEqual(['a'.repeat(99), 'b'.repeat(100)])
+    expect(names.every((name) => name.length <= 100)).toBe(true)
+  })
+
+  it('does not cut an emoji in half at the 100-character limit', () => {
+    const { properties } = buildPageProperties(
+      { ...insight, tags: [`${'a'.repeat(99)}🌱`] },
+      { type: null, date: null, tags: 't', link: null },
+      schema
+    )
+    expect(properties.t).toEqual({ multi_select: [{ name: 'a'.repeat(99) }] })
+  })
+
   it('leaves out fields set to "don\'t send"', () => {
     const { properties } = buildPageProperties(insight, { type: null, date: null, tags: null, link: null }, schema)
     expect(Object.keys(properties)).toEqual(['title'])

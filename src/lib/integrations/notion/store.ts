@@ -4,6 +4,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { EMPTY_MAPPING, type ConnectionStatus, type NotionSettings, type SyncedRow } from './types'
 
 const PROVIDER = 'notion'
+/** Rows per read; PostgREST caps a response at its `max-rows` (1000 by default). */
+export const SYNCED_PAGE_SIZE = 1000
 
 export interface NotionConnectionRow {
   id: string
@@ -21,6 +23,8 @@ export interface NotionStore {
   saveSecret(userId: string, secretCiphertext: string, workspaceName: string | null): Promise<void>
   saveSettings(userId: string, settings: NotionSettings, status: ConnectionStatus): Promise<void>
   deleteConnection(userId: string): Promise<void>
+  /** Status 'error' with `message` as the last error; the sync rows stay, so Reconnect picks up where it was. */
+  markBroken(userId: string, message: string): Promise<void>
   /** The lock token (the `sync_locked_until` value this run set), or null when another run holds the lock. */
   acquireLock(connectionId: string, seconds: number): Promise<string | null>
   /** Records the run's outcome and releases the lock, only while `lockToken` is still the stored lock. */
@@ -29,6 +33,7 @@ export interface NotionStore {
     lockToken: string,
     outcome: { error: string | null; status?: ConnectionStatus }
   ): Promise<void>
+  /** Every sync row, read in pages until a short page; throws when any page fails. */
   listSynced(userId: string): Promise<SyncedRow[]>
   countSynced(userId: string): Promise<number>
   upsertSynced(userId: string, row: SyncedRow): Promise<void>
@@ -119,6 +124,14 @@ export function createNotionStore(db: SupabaseClient): NotionStore {
       check(error)
     },
 
+    async markBroken(userId, message) {
+      const { error } = await connections()
+        .update({ status: 'error', last_error: message, updated_at: new Date().toISOString() })
+        .eq('user_id', userId)
+        .eq('provider', PROVIDER)
+      check(error)
+    },
+
     async acquireLock(connectionId, seconds) {
       const now = new Date()
       const until = new Date(now.getTime() + seconds * 1000).toISOString()
@@ -147,13 +160,29 @@ export function createNotionStore(db: SupabaseClient): NotionStore {
     },
 
     async listSynced(userId) {
-      const { data, error } = await synced()
-        .select('entry_id, field_id, notion_page_id, content_hash')
-        .eq('user_id', userId)
-      check(error)
-      return ((data ?? []) as { entry_id: string; field_id: string; notion_page_id: string; content_hash: string }[]).map(
-        (row) => ({ entryId: row.entry_id, fieldId: row.field_id, notionPageId: row.notion_page_id, contentHash: row.content_hash })
-      )
+      type Row = { entry_id: string; field_id: string; notion_page_id: string; content_hash: string }
+      const rows: SyncedRow[] = []
+      // A missing page would look like answers never sent and create duplicates.
+      for (let from = 0; ; from += SYNCED_PAGE_SIZE) {
+        const { data, error } = await synced()
+          .select('entry_id, field_id, notion_page_id, content_hash')
+          .eq('user_id', userId)
+          .order('entry_id', { ascending: true })
+          .order('field_id', { ascending: true })
+          .range(from, from + SYNCED_PAGE_SIZE - 1)
+        check(error)
+        const page = (data ?? []) as Row[]
+        rows.push(
+          ...page.map((row) => ({
+            entryId: row.entry_id,
+            fieldId: row.field_id,
+            notionPageId: row.notion_page_id,
+            contentHash: row.content_hash,
+          }))
+        )
+        if (page.length < SYNCED_PAGE_SIZE) break
+      }
+      return rows
     },
 
     async countSynced(userId) {

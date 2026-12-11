@@ -310,6 +310,8 @@ Shared behaviour:
 - Responses use `Cache-Control: private, no-store`. The integration secret is never returned.
 - Notion is called with `Notion-Version: 2025-09-03`.
 - A failing Notion call answers `502` with `{ "error": <message> }` (message from `describeNotionError`), except on `POST /sync`, which always answers `200` with the failure in the body's `error` field (or `204` when nothing is connected).
+- Each Notion request times out after 15 s, reported like any other Notion failure ("Notion did not answer within 15 seconds. Try again later.").
+- `409` `{ "error": "The saved secret can't be read. Reconnect to continue." }` from `POST /sync`, `GET /data-sources/[id]` and `PUT /mapping` when the stored secret cannot be decrypted (for example after `INTEGRATIONS_ENCRYPTION_KEY` changed). The connection is set to status `error` with that message first (`readNotionSecret` in `src/lib/integrations/notion/route-context.ts`).
 
 ### `GET /api/integrations/notion`
 
@@ -333,7 +335,7 @@ Request `{ "dataSourceId", "mapping": { "type", "date", "tags", "link" } }`, eac
 
 ### `POST /api/integrations/notion/sync`
 
-Runs one reconcile (`runNotionSync` in `src/lib/integrations/notion/sync.ts`) and returns `{ "created", "updated", "trashed", "remaining", "error" }`. `remaining` is the number of changes left for a further run, or `-1` when another run holds the sync lock. `204` with no body when there is no connection or it is not `connected`. A Notion failure does not change the status code: the run stops at the first failing operation and the message is in `error` (for example after a `401` from Notion the connection becomes `error`).
+Runs one reconcile (`runNotionSync` in `src/lib/integrations/notion/sync.ts`) and returns `{ "created", "updated", "trashed", "remaining", "error" }`. `remaining` is the number of changes left for a further run, or `-1` when another run holds the sync lock. `204` with no body when there is no connection or it is not `connected`. The route exports `maxDuration = 60` (seconds). A Notion failure does not change the status code: the run stops at the first failing operation and the message is in `error` (for example after a `401` from Notion the connection becomes `error`).
 
 ## External service configuration
 

@@ -1,6 +1,5 @@
-import { decryptSecret } from '@/lib/integrations/crypto'
 import { createNotionClient } from '@/lib/integrations/notion/client'
-import { notionJson, notionRouteContext } from '@/lib/integrations/notion/route-context'
+import { notionJson, notionRouteContext, readNotionSecret } from '@/lib/integrations/notion/route-context'
 import { describeNotionError } from '@/lib/integrations/notion/sync'
 import {
   MAPPING_FIELDS,
@@ -36,7 +35,10 @@ export async function PUT(request: Request) {
   const connection = await store.getConnection(user.id)
   if (!connection) return notionJson({ error: 'Connect Notion first.' }, 409)
 
-  const client = createNotionClient(decryptSecret(connection.secretCiphertext))
+  const secret = await readNotionSecret(store, connection)
+  if (secret.response) return secret.response
+
+  const client = createNotionClient(secret.secret)
   let schema: NotionProperty[]
   let dataSourceTitle = connection.settings.dataSourceTitle
   try {

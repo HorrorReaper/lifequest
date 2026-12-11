@@ -10,11 +10,22 @@ import {
 
 const TEXT_LIMIT = 2000
 const MAX_BLOCKS = 100
+/** Notion rejects a select option name longer than this. */
+export const OPTION_NAME_LIMIT = 100
 
 const richText = (content: string) => [{ type: 'text', text: { content } }]
 
+/** At most `limit` UTF-16 units, without leaving half of a surrogate pair (an emoji) at the end. */
+function cut(text: string, limit: number): string {
+  const head = text.slice(0, limit)
+  return /[\uD800-\uDBFF]$/.test(head) ? head.slice(0, -1) : head
+}
+
+/** Without commas (Notion rejects them), whitespace collapsed, at most 100 characters, no duplicates. */
 function tagNames(tags: string[]): string[] {
-  const names = tags.map((tag) => tag.replace(/,/g, ' ').replace(/\s+/g, ' ').trim()).filter(Boolean)
+  const names = tags
+    .map((tag) => cut(tag.replace(/,/g, ' ').replace(/\s+/g, ' ').trim(), OPTION_NAME_LIMIT).trimEnd())
+    .filter(Boolean)
   return [...new Set(names)]
 }
 
