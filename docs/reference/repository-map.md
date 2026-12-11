@@ -39,7 +39,8 @@ src/app/
 │   └── routines/            Routine runner
 ├── api/                     HTTP route handlers
 ├── jarvis/                  JARVIS kiosk dashboard: own layout, error boundary and five screens
-├── auth/callback/           Supabase auth callback
+├── auth/callback/           Supabase auth callback (Google, PKCE links)
+├── auth/confirm/            Email-link landing (token hash, any device)
 ├── login/                   Authentication UI
 ├── onboarding/              First-run flow
 ├── landing2/                Alternate landing

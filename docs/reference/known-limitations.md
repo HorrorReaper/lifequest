@@ -87,9 +87,13 @@ See [Push notifications](../features/push-notifications.md).
 - A diary entry is always for today; a missed day cannot be written afterwards.
 - Only the Diary template makes diary entries for now; marking a Free Write as the day's diary is planned.
 
-## Password recovery
+## Email links
 
-The login UI does not currently provide a complete password-reset flow.
+Password reset and sign-up confirmation work end to end through `/auth/confirm` ([Authentication](../backend/auth-security.md#email-links)), with these limits:
+
+- Until the LifeQuest templates are pasted into Supabase, emails use the default links to `/auth/callback`, which only work in the browser that asked for the email.
+- Email confirmation is switched off in the hosted project until the dashboard steps in [Deployment](../operations/deployment.md#supabase-auth-email-setup) are done. Until then, anyone can sign up with an address they do not own.
+- The links are one-time. A mail security scanner that opens every link before the user does uses the link up. The user then sees "That link has expired or was already used." and has to request a new one.
 
 ## PWA/offline behavior
 
