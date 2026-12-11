@@ -5,8 +5,9 @@ import { runNotionSync } from '@/lib/integrations/notion/sync'
 
 /**
  * Seconds the platform lets this function run. A run stops starting new
- * operations after 40 s (MAX_RUN_MS) and one Notion request gives up after
- * 15 s (REQUEST_TIMEOUT_MS), so the run normally ends before this limit.
+ * operations after 40 s (MAX_RUN_MS) and each Notion request gives up after
+ * 15 s (REQUEST_TIMEOUT_MS). An update is several requests, so one started
+ * late can still be cut off; its hash is not saved and the next run redoes it.
  */
 export const maxDuration = 60
 
