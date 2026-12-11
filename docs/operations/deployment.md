@@ -107,6 +107,18 @@ The scheduled reminder adds `20261115130000_evening_review_reminders.sql`, also 
 The morning reminder adds `20261118120000_daily_plan_reminders.sql`. Apply it before deploying: the new Settings card saves with the four-argument `save_push_subscription` and reads the per-reminder columns, so without it turning a reminder on fails. Existing devices keep the evening review and get no morning reminder until the user turns it on. The existing `pg_cron` job keeps working, since `/api/push/evening-review` now runs both reminders; point it at `/api/push/reminders` when convenient ([Scheduler](../features/push-notifications.md#scheduler)).
 
 
+## Supabase Auth email setup
+
+Sign-up confirmation and password reset depend on settings in the Supabase dashboard that are not in the repository. Do them in this order, so no email ever points at a route that is not deployed yet:
+
+1. Deploy the code with `/auth/confirm` (`src/app/auth/confirm/route.ts`). Links from the default templates keep working through `/auth/callback` in the meantime.
+2. Authentication → URL Configuration: Site URL `https://uselifequest.com`; Redirect URLs include `https://uselifequest.com/**` (and `http://localhost:3000/**` for local development). The templates build their links from the Site URL, and `redirectTo` values outside the list are ignored.
+3. Authentication → Emails → SMTP Settings: turn on custom SMTP with a verified sender domain (for example Resend: host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key, sender `no-reply@uselifequest.com`). Supabase's built-in mailer only delivers to the project's team members and sends very few emails per hour. Then raise the email rate limit under Authentication → Rate Limits.
+4. Authentication → Email Templates: paste "Confirm signup" and "Reset password" (and "Magic link") from [Authentication](../backend/auth-security.md#email-links).
+5. Check: request a password reset for your own account on one device and open the email on another. It must land on `/reset-password`.
+6. Authentication → Sign In / Providers → Email: turn on "Confirm email". Accounts created while it was off were confirmed automatically and are not affected.
+7. Check: sign up with a new address, open the confirmation email on a second device, and land on `/onboarding`. Delete that account afterwards in Authentication → Users.
+
 ## Production smoke test
 
 After Vercel reports Ready:
