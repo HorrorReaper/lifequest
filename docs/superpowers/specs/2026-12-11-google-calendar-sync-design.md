@@ -4,13 +4,16 @@ Date: 2026-12-11. Status: approved in conversation, not yet planned.
 
 ## Goal
 
-An admin can connect their Google account, pick one of their calendars, and every block of their daily plan (today and any later plan) is kept as an event in that calendar, automatically after each plan save. It is an experiment, visible and usable only by trusted admins. It is the second integration after the [Notion export](2026-12-10-notion-export-design.md) and reuses its connection table, encryption, admin checks and sync pattern. The branch `feat/google-calendar-sync` starts from `feat/notion-export` for that reason.
+An admin can connect their Google account, pick one of their calendars, and every block of their daily plan (today and any later plan) is kept as an event in that calendar, automatically after each plan save. In turn, `/plan` shows the events of their visible Google calendars as fixed blocks that the plan has to fit around. It is an experiment, visible and usable only by trusted admins. It is the second integration after the [Notion export](2026-12-10-notion-export-design.md) and reuses its connection table, encryption, admin checks and sync pattern. The branch `feat/google-calendar-sync` starts from `feat/notion-export` for that reason.
 
 ## Decisions
 
 | Question | Decision |
 | --- | --- |
-| Direction | One way, plan to calendar. Google is never read for events. Edits made to these events in Google are overwritten when the block changes in LifeQuest. |
+| Direction | Blocks are written to the chosen calendar. Edits made to those events in Google are overwritten when the block changes in LifeQuest. Events from the admin's visible calendars are read for `/plan` only and are never stored or written back. |
+| Calendar events on `/plan` | Shown as fixed blocks that cannot be moved, resized or edited. No block can be placed on one. Events come from every calendar ticked as visible in Google (`selected`), except LifeQuest's own synced events, cancelled and declined events, and events marked free. |
+| Conflicts with events | An existing block that overlaps an event (for example a meeting added later in Google) is flagged, the conflict banner shows, and **Space them out** moves blocks past events. Saving is refused while a block overlaps an event. |
+| Phasing | Phase 1: the sync to Google. Phase 2: the events on `/plan`. Same branch and spec, each phase reviewed on its own. |
 | Which calendar | One the admin picks from their calendars with access role `owner` or `writer`. |
 | Which blocks | All blocks of a plan: priorities, tasks, habits, reflections, breaks, general blocks, training. |
 | Which days | Every `day_plans` row with `plan_date` today or later, today taken in the profile timezone. Past days are never touched. |
@@ -36,6 +39,7 @@ Plain `fetch`, no SDK dependency.
   - `POST /calendars/{calendarId}/events`: create.
   - `PATCH /calendars/{calendarId}/events/{eventId}`: update. The body always includes `status: "confirmed"`, so an event that was deleted in Google but still exists as `cancelled` is restored. (To be confirmed against the live API in the manual check; if Google refuses, a `404`/`410` path below still recreates it.)
   - `DELETE /calendars/{calendarId}/events/{eventId}`: delete.
+  - `GET /users/me/calendarList` (all access roles, following `nextPageToken`) and `GET /calendars/{calendarId}/events?timeMin=…&timeMax=…&singleEvents=true&orderBy=startTime&timeZone=<profile timezone>`, following `nextPageToken`: the events shown on `/plan` (phase 2).
   - Every request has a 15 s timeout. A `429`, a `403` with reason `rateLimitExceeded` or `userRateLimitExceeded`, or a `5xx` is retried once after `Retry-After` seconds (1 s without the header, capped at 10 s).
   - A `404` or `410` on update or delete means the event is gone (see [Sync](#sync)).
 
@@ -105,6 +109,7 @@ Under `src/app/api/integrations/google-calendar/`. All require a trusted admin (
 | `GET /callback` | Clears the cookie. Checks the admin, that `state` equals the cookie's, Google's `error` parameter, the code exchange, and the granted scopes. Stores the encrypted refresh token with `saveSecret` (status `setup`; existing sync rows are kept, so a reconnect continues where it was). Redirects to `/settings?google-calendar=connected`, or to `/settings?google-calendar=error&reason=<code>`. |
 | `GET /calendars` | The writable calendars `{ calendars: [{ id, title, primary }] }`. `409` without a connection. |
 | `PUT /calendar` | `{ calendarId }`, checked against the writable calendars. Saves `calendarId` and `calendarTitle`, and sets the status to `connected`. |
+| `GET /events?date=YYYY-MM-DD` | Phase 2. The day's events from the visible calendars, see [Calendar events on the timeline](#calendar-events-on-the-timeline-phase-2): `{ events: [{ id, title, start, end, calendarTitle }], allDay: [{ id, title }] }`, times as `HH:mm` in the profile timezone. `204` when not `connected`. `400` for a malformed date. |
 | `POST /sync` | One run, `maxDuration = 60`. `204` when there is no connection or it is not `connected`. Otherwise `200` with `{ created, updated, deleted, remaining, error }`, as for Notion. |
 
 Reason codes: `denied` (the user cancelled at Google), `state` (missing, expired or mismatched), `scopes` (a scope was not granted), `exchange` (Google refused the code), `config` (not configured), `forbidden` (not a trusted admin). The card turns each into a sentence.
@@ -158,6 +163,52 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
   - `entry-form` calls it after a journal save that wrote at least one Day planner field.
   - The `(app)` layout switches it on for a trusted admin whose Google Calendar connection is `connected` (`calendarSyncEnabled`), through a flag component like `NotionSyncFlag`.
 
+## Calendar events on the timeline (phase 2)
+
+**Loading.** When `/plan` mounts for an admin whose connection is `connected` (the same switch as the after-save trigger), `TodayPlanner` fetches `GET /api/integrations/google-calendar/events?date=<plan date>`. The planner is usable at once; the events are added when they arrive. They are fetched again when the page is opened again, not polled.
+
+**Server side** (`src/lib/integrations/google-calendar/busy.ts`, pure apart from the client calls):
+
+- The calendars are those in the calendar list with `selected: true` (ticked as visible in Google). A calendar whose events cannot be read (`403`/`404`) is skipped.
+- The window is the plan date from 00:00 to 24:00 in the profile timezone, passed to Google as `timeMin`/`timeMax` with the timezone's offset.
+- Left out:
+  - events with `extendedProperties.private.lifequestBlockId` (LifeQuest's own synced events);
+  - `status: cancelled`;
+  - `transparency: transparent` (marked free);
+  - events where the attendee with `self: true` has `responseStatus: declined`.
+- All-day events (`start.date` instead of `start.dateTime`) go to `allDay` and do not block time.
+- Timed events are converted to `HH:mm` in the profile timezone and cut to the day: a start before 00:00 becomes `00:00`, an end after midnight becomes `24:00`. Events left with no length are dropped.
+- The result is sorted by start; an untitled event is "Busy".
+- The response is `Cache-Control: private, no-store`. Event data is never stored.
+
+**Fixed spans in the planner.** The overlap helpers in `src/lib/today-plan.ts` get an optional `fixed` argument, a list of `{ start, end }` minute spans. Without it (or with an empty list) every helper behaves exactly as today, so plans without a connection and the journal's Day planner field are unchanged.
+
+- `firstFreeStart(blocks, from, duration, fixed)`: also skips fixed spans.
+- `blocksOverlapping` gets a companion `fixedOverlapping(span, fixed)` that names the event.
+- `applyBlockTimeChange(blocks, id, patch, fixed)`:
+  - The edited block is clamped so it does not cover a fixed span. A move stops at the span's edge on the side the block came from; a resize stops at the next span's start.
+  - The tail then moves as today. Any tail block that lands on a fixed span is pushed past it, then later blocks are pushed past that block, keeping order and lengths, and at the end of the day the chain is clamped as today.
+- `resolveOverlaps(blocks, fixed)`: places blocks in order, each at the first grid start after the previous block that does not touch a fixed span.
+- `findTodayPlanBlockProblems(blocks, fixed)`: also returns `fixedOverlapBlockIds`. The planner treats them like overlapping blocks: the conflict banner shows, "Space them out" resolves both kinds, and saving is refused with "A block overlaps a calendar event."
+- `timelineSegments` counts fixed spans as busy, so "+ 45m free" labels and Compact view folding leave events out of free time.
+
+**Timeline.** `PlanTimeline` gets an optional `fixedEvents` prop:
+- They render in the same column at true height.
+- Their look is distinct: a muted, hatched fill, a calendar icon, the title and times, and "Google Calendar" (or the calendar title) as the second line.
+- They are not draggable, have no resize bar, ignore taps and are not in the block tab order. Each is a list item with the accessible name "Calendar event: <title>, <start>–<end>. Can't be changed here."
+- All-day events are chips above the timeline: "All day: <title>".
+- Dragging or arrow-key moving a block uses the clamped `applyBlockTimeChange`, so the block visibly stops at an event.
+
+**Dialogs.**
+- `BlockEditorDialog`: a start or end on an event shows "Overlaps calendar event “<title>” (10:00–10:30)." at the field and disables Apply. The ripple preview uses the fixed spans.
+- `AddToDayDialog`: shows the same message, disables the confirm button, and its "Start at … instead" uses `firstFreeStart` with the fixed spans.
+
+**States.**
+- Loading: no message. The timeline gains the events when they arrive.
+- Failed (network, `5xx`, timeout): a muted line above the timeline, "Calendar events couldn't be loaded. Your plan works without them.", and no fixed spans.
+- `409` because access expired or the token is unreadable: "Google Calendar access expired. Reconnect in Settings." The server has already set the connection to `error`. No fixed spans.
+- Not connected: no request.
+
 ## Security
 
 - The refresh token is encrypted at rest. It is never logged, returned, or put in an error message or a redirect URL. Access tokens are never stored.
@@ -200,6 +251,13 @@ Vitest, with Google mocked by a fake `fetch`:
   - `409` when the token can't be decrypted;
   - the view never containing the token;
   - `PUT /calendar` rejecting a calendar that is not writable.
+- **Phase 2**:
+  - `busy.test.ts`: selected calendars only, a calendar answering `403` skipped, own/cancelled/free/declined events left out, all-day events split off, clipping at both midnights, timezone conversion, an untitled event shown as "Busy";
+  - `today-plan.test.ts`: every helper unchanged without fixed spans; with them, the drag clamp from both sides, the resize clamp, the tail jumping past an event, `resolveOverlaps`, `firstFreeStart`, `fixedOverlapBlockIds`, free segments;
+  - the `/events` route: `204`, `400`, `409`;
+  - `PlanTimeline`: fixed events rendered and not interactive, all-day chips;
+  - `BlockEditorDialog` and `AddToDayDialog` messages;
+  - `TodayPlanner`: the load-failed and expired lines, save refused on an event overlap.
 - **Component tests**: the card's states and redirect messages, the picker's save-and-sync loop and its `router.refresh()`, and the trigger in `TodayPlanner` (both save paths) and in `entry-form`.
 
 Manual check by the admin, as a test user:
@@ -210,7 +268,8 @@ Manual check by the admin, as a test user:
 4. Move a block and remove one.
 5. Delete an event in Google, then change its block.
 6. Switch calendars.
-7. Disconnect.
+7. Phase 2: add a meeting in Google, open `/plan`, see it fixed, try dragging a block onto it, add a block on it, use **Space them out**.
+8. Disconnect.
 
 ## Documentation
 
@@ -221,7 +280,7 @@ Manual check by the admin, as a test user:
   - `docs/operations/testing.md`, `docs/operations/deployment.md`;
   - `docs/getting-started.md`;
   - `docs/reference/known-limitations.md`, `docs/reference/repository-map.md`;
-  - `docs/features/planning-tasks-habits.md`: saving a plan triggers the sync for a connected admin;
+  - `docs/features/planning-tasks-habits.md`: saving a plan triggers the sync for a connected admin, and a new section "Calendar events on the timeline";
   - the README's feature list.
 - Known limitations to state:
   - the 7-day expiry while the consent screen is in Testing;
@@ -229,11 +288,14 @@ Manual check by the admin, as a test user:
   - an event deleted in Google comes back only when its block changes;
   - only plans dated today or later are synced, and events of past days stay as they were;
   - at most 50 writes per run;
-  - the trigger only runs in the browser after a save.
+  - the trigger only runs in the browser after a save;
+  - calendar events are read when `/plan` opens and not refreshed while it stays open;
+  - if the events cannot be loaded, the plan can be saved on top of them.
 
 ## Not included
 
-- Reading Google events, or busy times on the timeline.
+- Calendar events in the journal's Day planner field.
+- Choosing which calendars count as busy (all visible ones do).
 - Choosing block types.
 - Past days.
 - A dedicated LifeQuest calendar.
