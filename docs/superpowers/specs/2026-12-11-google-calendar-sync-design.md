@@ -39,7 +39,7 @@ Plain `fetch`, no SDK dependency.
   - `POST /calendars/{calendarId}/events`: create.
   - `PATCH /calendars/{calendarId}/events/{eventId}`: update. The body always includes `status: "confirmed"`, so an event that was deleted in Google but still exists as `cancelled` is restored. (To be confirmed against the live API in the manual check; if Google refuses, a `404`/`410` path below still recreates it.)
   - `DELETE /calendars/{calendarId}/events/{eventId}`: delete.
-  - `GET /users/me/calendarList` (all access roles, following `nextPageToken`) and `GET /calendars/{calendarId}/events?timeMin=…&timeMax=…&singleEvents=true&orderBy=startTime&timeZone=<profile timezone>`, following `nextPageToken`: the events shown on `/plan` (phase 2).
+  - `GET /users/me/calendarList` (all access roles, following `nextPageToken`) and `GET /calendars/{calendarId}/events?timeMin=…&timeMax=…&singleEvents=true&orderBy=startTime&maxResults=250`, following `nextPageToken`: the events shown on `/plan` (phase 2).
   - Every request has a 15 s timeout. A `429`, a `403` with reason `rateLimitExceeded` or `userRateLimitExceeded`, or a `5xx` is retried once after `Retry-After` seconds (1 s without the header, capped at 10 s).
   - A `404` or `410` on update or delete means the event is gone (see [Sync](#sync)).
 
@@ -109,10 +109,10 @@ Under `src/app/api/integrations/google-calendar/`. All require a trusted admin (
 | `GET /callback` | Clears the cookie. Checks the admin, that `state` equals the cookie's, Google's `error` parameter, the code exchange, and the granted scopes. Stores the encrypted refresh token with `saveSecret` (status `setup`; existing sync rows are kept, so a reconnect continues where it was). Redirects to `/settings?google-calendar=connected`, or to `/settings?google-calendar=error&reason=<code>`. |
 | `GET /calendars` | The writable calendars `{ calendars: [{ id, title, primary }] }`. `409` without a connection. |
 | `PUT /calendar` | `{ calendarId }`, checked against the writable calendars. Saves `calendarId` and `calendarTitle`, and sets the status to `connected`. |
-| `GET /events?date=YYYY-MM-DD` | Phase 2. The day's events from the visible calendars, see [Calendar events on the timeline](#calendar-events-on-the-timeline-phase-2): `{ events: [{ id, title, start, end, calendarTitle }], allDay: [{ id, title }] }`, times as `HH:mm` in the profile timezone. `204` when not `connected`. `400` for a malformed date. |
+| `GET /events?date=YYYY-MM-DD` | Phase 2. The day's events from the visible calendars, see [Calendar events on the timeline](#calendar-events-on-the-timeline-phase-2): `{ events: [{ id, title, calendarTitle, startMinutes, endMinutes }], allDay: [{ id, title }] }`, times as minutes from 00:00 (0 to 1440) in the profile timezone. `204` when not `connected`. `400` "Give the date as YYYY-MM-DD." for a malformed date. `409` when access expired or the token can't be read. |
 | `POST /sync` | One run, `maxDuration = 60`. `204` when there is no connection or it is not `connected`. Otherwise `200` with `{ created, updated, deleted, remaining, error }`, as for Notion. |
 
-Reason codes: `denied` (the user cancelled at Google), `state` (missing, expired or mismatched), `scopes` (a scope was not granted), `exchange` (Google refused the code), `config` (not configured), `forbidden` (not a trusted admin). The card turns each into a sentence.
+Reason codes: `denied` (the user cancelled at Google), `state` (missing, expired or mismatched), `scopes` (a scope was not granted), `exchange` (Google refused the code), `config` (not configured), `forbidden` (not a trusted admin), `failed` (storing the connection failed). The card turns each into a sentence.
 
 A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the connection `error` with "The saved Google access can't be read. Reconnect to continue." and answers `409`, as for Notion.
 
@@ -170,26 +170,27 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 **Server side** (`src/lib/integrations/google-calendar/busy.ts`, pure apart from the client calls):
 
 - The calendars are those in the calendar list with `selected: true` (ticked as visible in Google). A calendar whose events cannot be read (`403`/`404`) is skipped.
-- The window is the plan date from 00:00 to 24:00 in the profile timezone, passed to Google as `timeMin`/`timeMax` with the timezone's offset.
+- Google is asked for a day either side of the plan date in UTC (`timeMin` `<date-1>T00:00:00Z`, `timeMax` `<date+2>T00:00:00Z`, wide enough for any offset). Each event is then placed on the plan day by its wall-clock date and time in the profile timezone (`Intl.DateTimeFormat`), which also handles daylight-saving days.
 - Left out:
   - events with `extendedProperties.private.lifequestBlockId` (LifeQuest's own synced events);
   - `status: cancelled`;
   - `transparency: transparent` (marked free);
   - events where the attendee with `self: true` has `responseStatus: declined`.
 - All-day events (`start.date` instead of `start.dateTime`) go to `allDay` and do not block time.
-- Timed events are converted to `HH:mm` in the profile timezone and cut to the day: a start before 00:00 becomes `00:00`, an end after midnight becomes `24:00`. Events left with no length are dropped.
+- Timed events are converted to minutes from 00:00 in the profile timezone and cut to the day: a start before 00:00 becomes `0`, an end after midnight becomes `1440` (shown as `24:00`). Events left with no length are dropped. An event held by two visible calendars is kept once.
 - The result is sorted by start; an untitled event is "Busy".
 - The response is `Cache-Control: private, no-store`. Event data is never stored.
 
-**Fixed spans in the planner.** The overlap helpers in `src/lib/today-plan.ts` get an optional `fixed` argument, a list of `{ start, end }` minute spans. Without it (or with an empty list) every helper behaves exactly as today, so plans without a connection and the journal's Day planner field are unchanged.
+**Fixed spans in the planner.** The overlap helpers in `src/lib/today-plan.ts` get an optional `fixed` argument, a list of `FixedSpan` (`id`, `title`, `startMinutes`, `endMinutes`, optional `calendarTitle`); the route's events are passed as they are. Without it (or with an empty list) every helper behaves exactly as today, so plans without a connection and the journal's Day planner field are unchanged.
 
 - `firstFreeStart(blocks, from, duration, fixed)`: also skips fixed spans.
-- `blocksOverlapping` gets a companion `fixedOverlapping(span, fixed)` that names the event.
+- `fixedOverlapping(fixed, start, end)` returns the events a span runs into, and `describeFixedOverlap(span)` words the dialog message.
+- `clampMoveToFixed(originStart, duration, nextStart, fixed)` and `clampResizeToFixed(originStart, originEnd, nextEnd, fixed)` clamp a drag or arrow-key change: a move stops at the span's edge on the side the block came from; a resize stops at the next span's start. Spans the block already overlapped when the gesture began are ignored, so a block can be moved off an event.
 - `applyBlockTimeChange(blocks, id, patch, fixed)`:
-  - The edited block is clamped so it does not cover a fixed span. A move stops at the span's edge on the side the block came from; a resize stops at the next span's start.
-  - The tail then moves as today. Any tail block that lands on a fixed span is pushed past it, then later blocks are pushed past that block, keeping order and lengths, and at the end of the day the chain is clamped as today.
-- `resolveOverlaps(blocks, fixed)`: places blocks in order, each at the first grid start after the previous block that does not touch a fixed span.
-- `findTodayPlanBlockProblems(blocks, fixed)`: also returns `fixedOverlapBlockIds`. The planner treats them like overlapping blocks: the conflict banner shows, "Space them out" resolves both kinds, and saving is refused with "A block overlaps a calendar event."
+  - The edited block itself is not clamped: a time typed in "Edit block" may jump past an event, and the dialog refuses a time on one. Drags and arrow keys are clamped before the call (above).
+  - The tail then moves as today. Any tail block that lands on a fixed span is pushed past it, then later blocks are pushed past that block, keeping order and lengths. A pushed block that would run past the end of the day ends at 23:59; an overlap that leaves is flagged.
+- `resolveOverlaps(blocks, fixed)`: places blocks in order, each at the first grid start after the previous block that does not touch a fixed span. A block with no room after an event (one running to midnight) stays where it is, still flagged.
+- `findTodayPlanBlockProblems(blocks, fixed)`: also returns `fixedOverlapBlockIds`. The planner treats them like overlapping blocks: the conflict banner shows, "Space them out" resolves both kinds, and saving is refused with "A block overlaps a calendar event. Choose “Space them out”, or move the block."
 - `timelineSegments` counts fixed spans as busy, so "+ 45m free" labels and Compact view folding leave events out of free time.
 
 **Timeline.** `PlanTimeline` gets an optional `fixedEvents` prop:
@@ -197,7 +198,7 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 - Their look is distinct: a muted, hatched fill, a calendar icon, the title and times, and "Google Calendar" (or the calendar title) as the second line.
 - They are not draggable, have no resize bar, ignore taps and are not in the block tab order. Each is a list item with the accessible name "Calendar event: <title>, <start>–<end>. Can't be changed here."
 - All-day events are chips above the timeline: "All day: <title>".
-- Dragging or arrow-key moving a block uses the clamped `applyBlockTimeChange`, so the block visibly stops at an event.
+- Dragging or arrow-key moving a block goes through `clampMoveToFixed` / `clampResizeToFixed`, then `applyBlockTimeChange` with the spans, so the block visibly stops at an event.
 
 **Dialogs.**
 - `BlockEditorDialog`: a start or end on an event shows "Overlaps calendar event “<title>” (10:00–10:30)." at the field and disables Apply. The ripple preview uses the fixed spans.
