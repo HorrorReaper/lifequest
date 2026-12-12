@@ -1378,6 +1378,101 @@ describe("TodayPlanner", () => {
     expect(screen.getByRole("button", { name: "Add to your day" })).toBeTruthy();
   });
 
+  describe("with calendar events", () => {
+    const withEvents = { ...timelineProps, calendarEventsEnabled: true };
+    const respond = (status: number, body?: unknown) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(
+          async () =>
+            new Response(body === undefined ? null : JSON.stringify(body), {
+              status,
+              headers: { "content-type": "application/json" },
+            })
+        )
+      );
+
+    it("shows the day's events, refuses to save a block on one, and spaces it out", async () => {
+      // 09:30–10:30 covers "Side quest" (09:15–10:00).
+      respond(200, {
+        events: [{ id: "e1", title: "Standup", calendarTitle: "Work", startMinutes: 570, endMinutes: 630 }],
+        allDay: [{ id: "h", title: "Holiday" }],
+      });
+      render(<TodayPlanner {...withEvents} />);
+      gotoTimeline();
+
+      expect(
+        await screen.findByRole("listitem", {
+          name: "Calendar event: Standup, 09:30–10:30. Can't be changed here.",
+        })
+      ).toBeTruthy();
+      expect(screen.getByText("All day: Holiday")).toBeTruthy();
+      expect(screen.getByText("A block overlaps a calendar event.")).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      expect(upsertDayPlan).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert").textContent).toContain(
+        "A block overlaps a calendar event. Choose “Space them out”, or move the block."
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Space them out" }));
+      expect(screen.getByLabelText("Side quest, 10:45 to 11:30")).toBeTruthy();
+      expect(screen.getByLabelText("Training, 11:45 to 12:30")).toBeTruthy();
+      expect(screen.queryByText("A block overlaps a calendar event.")).toBeNull();
+
+      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      await waitFor(() => expect(upsertDayPlan).toHaveBeenCalledTimes(1));
+    });
+
+    it("says when the events could not be loaded, and the plan still works", async () => {
+      respond(502, { error: "Google Calendar: Backend error" });
+      render(<TodayPlanner {...withEvents} startAt="timeline" />);
+      expect(
+        await screen.findByText("Calendar events couldn't be loaded. Your plan works without them.")
+      ).toBeTruthy();
+      expect(screen.queryByRole("list", { name: "Calendar events" })).toBeNull();
+      expect(screen.getByLabelText("Side quest, 09:15 to 10:00")).toBeTruthy();
+    });
+
+    it("asks to reconnect when Google Calendar access expired", async () => {
+      respond(409, { error: "Google Calendar access expired. Reconnect to continue." });
+      render(<TodayPlanner {...withEvents} startAt="timeline" />);
+      expect(
+        await screen.findByText(
+          (_, element) =>
+            element?.tagName === "P" &&
+            element.textContent === "Google Calendar access expired. Reconnect in Settings."
+        )
+      ).toBeTruthy();
+      expect(screen.getByRole("link", { name: "Settings" }).getAttribute("href")).toBe("/settings");
+    });
+
+    it("does not ask for events when the switch is off", () => {
+      const fetch = vi.fn();
+      vi.stubGlobal("fetch", fetch);
+      render(<TodayPlanner {...timelineProps} startAt="timeline" />);
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it("refuses the edit-mode save too while a block sits on an event", async () => {
+      respond(200, {
+        events: [{ id: "e1", title: "Standup", calendarTitle: "Work", startMinutes: 570, endMinutes: 630 }],
+        allDay: [],
+      });
+      render(<TodayPlanner {...withEvents} startAt="timeline" />);
+      await screen.findByRole("listitem", {
+        name: "Calendar event: Standup, 09:30–10:30. Can't be changed here.",
+      });
+      // A nudge elsewhere makes the plan dirty so Save is available.
+      fireEvent.keyDown(screen.getByLabelText("Training, 11:00 to 11:45"), { key: "ArrowDown" });
+      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      expect(upsertDayPlan).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert").textContent).toContain(
+        "A block overlaps a calendar event."
+      );
+    });
+  });
+
   it("edits an existing plan in place: save state, no steps, ritual one link away", async () => {
     render(<TodayPlanner {...timelineProps} startAt="timeline" />);
 

@@ -227,7 +227,7 @@ Compromises of the admin-only [Google Calendar sync](../features/google-calendar
 
 - While the Google Cloud consent screen is in Testing, the refresh token expires after 7 days. The next sync then fails, the connection becomes `error` ("Google Calendar access expired. Reconnect to continue.") and the admin reconnects from Settings. Publishing the app would need Google's verification for the calendar scopes.
 - Reconnecting stores status `setup` even when a calendar was chosen before. The chosen calendar and the sync rows are kept, but the sync answers `204` and the after-save switch stays off until the admin picks the calendar again in the card (it opens the picker after a successful return from Google, with the saved calendar preselected). Closing the picker without **Save and sync** leaves the card at **Choose a calendar** and nothing is sent.
-- One way. LifeQuest writes to Google and never reads its events back for the sync. An event edited in Google is overwritten the next time its block changes; until then the edit stays.
+- One way. LifeQuest writes to Google and never reads its events back into plans (the planner only displays them, see below). An event edited in Google is overwritten the next time its block changes; until then the edit stays.
 - An event deleted in Google comes back only when its block changes (the update then finds it gone and creates it again).
 - Only plans dated today or later are synced. Sync rows of past days are deleted, and their events stay in Google as they were.
 - At most 50 writes per run, and none started after 40 seconds. The rest waits for the next save; there is no scheduled sync. The picker's **Save and sync** keeps asking until nothing is left.
@@ -238,3 +238,9 @@ Compromises of the admin-only [Google Calendar sync](../features/google-calendar
 - A sync failure is visible only on the Settings card (`last_error`); a plan save never reports it.
 - Changing the calendar moves the events of today and later. If the old calendar can no longer be written to (`403`), its events stay there, also when the block was removed meanwhile (its row is dropped).
 - Disconnecting keeps the events in Google and forgets which block each belongs to, so connecting again creates them a second time in the chosen calendar.
+- Calendar events on `/plan` are read when the planner opens and not refreshed while it stays open; an event added in Google meanwhile appears after a reload.
+- If the events can't be loaded, the planner works without them, so a plan can then be saved on top of an event.
+- Every calendar ticked as visible in Google counts; there is no choice of calendars.
+- A drag stops at an event rather than jumping over it. To put a block on the other side, type its time in "Edit block".
+- Blocks made from the priorities on the way into the timeline are placed without looking at events; any that land on one are flagged for "Space them out".
+- The journal's Day planner field does not show calendar events.

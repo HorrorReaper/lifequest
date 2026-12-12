@@ -1,6 +1,6 @@
 # Google Calendar sync
 
-An admin-only experiment: a trusted admin connects Google Calendar in Settings, and every block of their plans dated today or later is kept as an event in a calendar they choose. It is one way, from LifeQuest to Google. Nothing is read back from Google, and `/plan` does not show Google events. Showing them there is only proposed, in the design.
+An admin-only experiment: a trusted admin connects Google Calendar in Settings, and every block of their plans dated today or later is kept as an event in a calendar they choose. The sync is one way, from LifeQuest to Google: nothing is read back into plans. `/plan` also shows the admin's Google events as fixed time; see [Calendar events on the timeline](#calendar-events-on-the-timeline).
 
 Design: `docs/superpowers/specs/2026-12-11-google-calendar-sync-design.md`. Where it and this page differ, this page describes the code.
 
@@ -74,6 +74,19 @@ Each Google request gives up after 15 s (`REQUEST_TIMEOUT_MS`, "Google Calendar 
 
 The first two call `requestCalendarSync()` (`src/lib/integrations/google-calendar/request-sync.ts`), a `keepalive` POST that is never awaited and never fails the save. When the answer says work is left (`remaining` is `-1` because another run held the lock, or above 0 because the write cap was reached) it asks again after 3 seconds, at most 3 times per save, so a save made during a running sync is not lost. A newer save replaces a follow-up that is still waiting, and nothing more is sent once the switch is off or the answer is `204`, unreadable or has nothing left. It is switched on by `<CalendarSyncFlag>` (`src/components/integrations/CalendarSyncFlag.tsx`) in the `(app)` layout only when `calendarSyncEnabled(user)` is true: a trusted admin whose connection is `connected`. There is no scheduled sync.
 
+## Calendar events on the timeline
+
+For a trusted admin whose connection is `connected` (`calendarSyncEnabled`, the same switch as the after-save sync), `/plan` and the planner embedded in Work show the plan day's Google events as fixed time. `TodayPlanScreen` passes `calendarEventsEnabled`, and `useCalendarEvents` (`src/components/planning/useCalendarEvents.ts`) asks `GET /api/integrations/google-calendar/events?date=<plan date>` once when the planner opens. The planner is usable at once; the events appear when they arrive. They are not refreshed while the page stays open.
+
+- **Which events:** timed events from every calendar ticked as visible in Google, except LifeQuest's own synced events, cancelled events, events marked free and events the admin declined (`loadBusyEvents` in `src/lib/integrations/google-calendar/busy.ts`). An event crossing midnight is cut at it; an untitled one shows as "Busy". Nothing is stored.
+- **On the timeline** (`fixedEvents` on `PlanTimeline`): a striped, muted item with a calendar icon, title, times and the calendar's name. It can't be dragged, resized, tapped or tabbed to; its accessible name is "Calendar event: Standup, 10:00–10:30. Can't be changed here." All-day events are chips above the day ("All day: Holiday") and hold no time. Free time ("+ 45m free", Compact view) leaves events out.
+- **Blocks fit around them:** dragging or arrow-moving a block stops at an event (`clampMoveToFixed`), lengthening stops at the next one (`clampResizeToFixed`), and later blocks carried along jump past events (`applyBlockTimeChange`). A block that already sat on an event can still be moved off it.
+- **Dialogs:** "Edit block" names a time on an event at its field ("Overlaps calendar event “Standup” (10:00–10:30).") and disables Apply; a time past the event is allowed. "Add to your day" shows the same message with "Start at … instead" and disables its confirm button; its suggested start skips events.
+- **Conflicts:** a block on an event (saved before the event existed, or made from the priorities) is flagged like an overlap. The banner reads "A block overlaps a calendar event.", "Space them out" moves blocks past events too (`resolveOverlaps`), and saving is refused with "A block overlaps a calendar event. Choose “Space them out”, or move the block." (`fixedOverlapBlockIds` from `findTodayPlanBlockProblems`). Both save paths, the ritual's "Save plan" (`commitPlan`) and the editor's (`savePlanEdits`, also from the leave dialog), run the same check. A draft kept in the tab is not affected.
+- **When loading fails:** "Calendar events couldn't be loaded. Your plan works without them." above the timeline, and no fixed time. When access expired or the token can't be read (`409`): "Google Calendar access expired. Reconnect in Settings.", with a link; the server has already set the connection to `error`.
+
+The journal's Day planner field does not show calendar events.
+
 ## The Settings card
 
 `GoogleCalendarCard` (`src/components/settings/GoogleCalendarCard.tsx`, "Google Calendar (experiment)"), under the Notion card in `src/components/settings/settings-form.tsx`:
@@ -115,6 +128,7 @@ See [Testing and quality checks](../operations/testing.md#google-calendar-sync).
 ## Source locations
 
 - `src/lib/integrations/google-calendar/`: `config.ts`, `oauth.ts`, `client.ts`, `busy.ts`, `events.ts`, `plan.ts`, `plans.ts`, `store.ts`, `sync.ts`, `route-context.ts`, `enabled.ts`, `request-sync.ts`, `types.ts`.
+- `src/components/planning/useCalendarEvents.ts`, and the optional fixed spans in `src/lib/today-plan.ts` (`FixedSpan`, `clampMoveToFixed`, `clampResizeToFixed`, `fixedOverlapping`).
 - `src/lib/integrations/`: `connection-store.ts`, `secret.ts`, `http.ts`, `enabled.ts`, `types.ts`, shared with the [Notion export](./notion-export.md).
 - `src/app/api/integrations/google-calendar/`: the routes ([API](../backend/api.md#google-calendar-integration-apiintegrationsgoogle-calendar)).
 - `src/components/settings/GoogleCalendarCard.tsx`, `GoogleCalendarDialog.tsx`, `integration-client.ts`; `src/components/integrations/CalendarSyncFlag.tsx`.

@@ -16,7 +16,7 @@ Last verified: 2026-07-26 against application commit `edb6610`.
 - [Core app and dashboard](./features/core-app.md)
 - [Journal and insights](./features/journal.md)
 - [Notion export](./features/notion-export.md) — admin experiment: labelled wins, ideas and learnings sent to a Notion database.
-- [Google Calendar sync](./features/google-calendar-sync.md) — admin experiment: the plan's blocks kept as events in a Google calendar.
+- [Google Calendar sync](./features/google-calendar-sync.md) — admin experiment: the plan's blocks kept as events in a Google calendar, and Google events shown as fixed time on `/plan`.
 - [Today planning, tasks, habits, and routines](./features/planning-tasks-habits.md)
 - [Gamification, quests, learning, and city](./features/gamification.md)
 - [Self-improvement tools](./features/tools.md)
