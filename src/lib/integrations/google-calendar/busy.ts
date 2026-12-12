@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { GoogleApiError, type CalendarClient, type CalendarEventEntry } from './client'
+import { GoogleApiError, isRateLimit403, type CalendarClient, type CalendarEventEntry } from './client'
 import type { AllDayEvent, BusyEvent } from './types'
 
 const DAY_MINUTES = 24 * 60
@@ -92,11 +92,18 @@ function uniqueById<T extends { id: string }>(items: T[]): T[] {
   })
 }
 
+/** No access (a 403 that is not a rate limit) or no such calendar (404). */
+function isUnreadableCalendar(error: GoogleApiError): boolean {
+  return error.status === 404 || (error.status === 403 && !isRateLimit403(error.status, error.reason))
+}
+
 /**
  * The plan day's events from every calendar ticked as visible in Google.
  *
- * A calendar whose events cannot be read (403, 404) is left out; any other
- * failure is thrown for the route to answer. Nothing is stored.
+ * A calendar whose events cannot be read (404, or a 403 other than a rate
+ * limit) is left out. Any other failure, a rate-limited 403 included, is thrown
+ * for the route to answer, so the day is never shown partly empty without a
+ * warning. Nothing is stored.
  */
 export async function loadBusyEvents(
   client: Pick<CalendarClient, 'listCalendars' | 'listEvents'>,
@@ -111,9 +118,7 @@ export async function loadBusyEvents(
         const title = calendar.summaryOverride || calendar.summary || FALLBACK_CALENDAR_TITLE
         return dayEvents(await client.listEvents(calendar.id, window), title, date, timeZone)
       } catch (error) {
-        if (error instanceof GoogleApiError && (error.status === 403 || error.status === 404)) {
-          return { events: [], allDay: [] }
-        }
+        if (error instanceof GoogleApiError && isUnreadableCalendar(error)) return { events: [], allDay: [] }
         throw error
       }
     })

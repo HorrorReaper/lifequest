@@ -170,7 +170,7 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 
 **Server side** (`src/lib/integrations/google-calendar/busy.ts`, pure apart from the client calls):
 
-- The calendars are those in the calendar list with `selected: true` (ticked as visible in Google). A calendar whose events cannot be read (`403`/`404`) is skipped.
+- The calendars are those in the calendar list with `selected: true` (ticked as visible in Google). A calendar whose events cannot be read (`404`, or `403` other than a rate limit) is skipped; a rate-limited calendar fails the request (`502`) so the day is not shown partly empty.
 - Google is asked for a day either side of the plan date in UTC (`timeMin` `<date-1>T00:00:00Z`, `timeMax` `<date+2>T00:00:00Z`, wide enough for any offset). Each event is then placed on the plan day by its wall-clock date and time in the profile timezone (`Intl.DateTimeFormat`), which also handles daylight-saving days.
 - Left out:
   - events with `extendedProperties.private.lifequestBlockId` (LifeQuest's own synced events);
@@ -254,7 +254,7 @@ Vitest, with Google mocked by a fake `fetch`:
   - the view never containing the token;
   - `PUT /calendar` rejecting a calendar that is not writable.
 - **Phase 2**:
-  - `busy.test.ts`: selected calendars only, a calendar answering `403` skipped, own/cancelled/free/declined events left out, all-day events split off, clipping at both midnights, timezone conversion, an untitled event shown as "Busy";
+  - `busy.test.ts`: selected calendars only, a calendar answering `403` (not a rate limit) skipped, a rate-limit `403` thrown, own/cancelled/free/declined events left out, all-day events split off, clipping at both midnights, timezone conversion, an untitled event shown as "Busy";
   - `today-plan.test.ts`: every helper unchanged without fixed spans; with them, the drag clamp from both sides, the resize clamp, the tail jumping past an event, `resolveOverlaps`, `firstFreeStart`, `fixedOverlapBlockIds`, free segments;
   - the `/events` route: `204`, `400`, `409`;
   - `PlanTimeline`: fixed events rendered and not interactive, all-day chips;

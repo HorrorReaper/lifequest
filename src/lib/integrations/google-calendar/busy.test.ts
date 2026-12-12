@@ -68,6 +68,22 @@ describe('loadBusyEvents', () => {
     ).rejects.toMatchObject({ status: 500 })
   })
 
+  it('throws when a calendar is rate limited instead of showing a partly empty day', async () => {
+    const calendars = [
+      { id: 'a', summary: 'A', selected: true },
+      { id: 'b', summary: 'B', selected: true },
+    ]
+    const ok = [timed('Call', '2026-12-12T10:00:00+01:00', '2026-12-12T11:00:00+01:00')]
+    for (const reason of ['rateLimitExceeded', 'userRateLimitExceeded']) {
+      await expect(
+        loadBusyEvents(fakeClient(calendars, { a: new GoogleApiError(403, reason, 'Rate Limit Exceeded'), b: ok }), DATE, BERLIN)
+      ).rejects.toMatchObject({ status: 403, reason })
+    }
+    await expect(
+      loadBusyEvents(fakeClient(calendars, { a: new GoogleApiError(403, 'forbidden', 'No access'), b: ok }), DATE, BERLIN)
+    ).resolves.toMatchObject({ events: [{ id: 'Call' }] })
+  })
+
   it('leaves out LifeQuest events, cancelled, free and declined events', async () => {
     const at = (id: string, extra: Partial<CalendarEventEntry>) =>
       timed(id, '2026-12-12T12:00:00+01:00', '2026-12-12T13:00:00+01:00', extra)

@@ -6,6 +6,11 @@ export const REQUEST_TIMEOUT_MS = 15_000
 const MAX_RETRY_WAIT_SECONDS = 10
 const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded'])
 
+/** A 403 Google sends for too many requests, as opposed to one that refuses access. */
+export function isRateLimit403(status: number, reason: string): boolean {
+  return status === 403 && RATE_LIMIT_REASONS.has(reason)
+}
+
 export class GoogleApiError extends Error {
   constructor(
     readonly status: number,
@@ -92,7 +97,7 @@ export function createCalendarClient(accessToken: string, options: ClientOptions
       const reason = failure?.errors?.[0]?.reason ?? ''
       // A POST insert is never retried on a 5xx: Google may have applied it, and a second
       // insert would leave a duplicate event. 429 and the rate-limit 403s are refusals.
-      const refused = response.status === 429 || (response.status === 403 && RATE_LIMIT_REASONS.has(reason))
+      const refused = response.status === 429 || isRateLimit403(response.status, reason)
       const retryable = refused || (response.status >= 500 && method !== 'POST')
       if (retryable && attempt === 0) {
         const seconds = Number(response.headers.get('retry-after'))
