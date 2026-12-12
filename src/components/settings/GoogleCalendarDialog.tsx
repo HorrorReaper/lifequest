@@ -12,16 +12,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import type { CalendarSummary } from '@/lib/integrations/google-calendar/types'
+import { call } from './integration-client'
 
 /** How long to wait before asking again when another sync run holds the lock. */
 const LOCKED_RETRY_MS = 3000
-
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { cache: 'no-store', ...init })
-  const body = response.status === 204 ? {} : await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error((body as { error?: string }).error ?? 'Something went wrong. Please try again.')
-  return body as T
-}
 
 interface GoogleCalendarDialogProps {
   currentCalendarId: string | null

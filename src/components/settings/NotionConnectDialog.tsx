@@ -23,6 +23,7 @@ import {
   type NotionMapping,
   type NotionProperty,
 } from '@/lib/integrations/notion/types'
+import { call } from './integration-client'
 
 export type NotionDialogStep = 'secret' | 'database' | 'columns'
 
@@ -38,13 +39,6 @@ const LOCKED_RETRY_MS = 3000
 
 const SELECT_CLASS =
   'flex h-11 w-full rounded-xl border border-input bg-transparent px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
-
-async function call<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { cache: 'no-store', ...init })
-  const body = response.status === 204 ? {} : await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error((body as { error?: string }).error ?? 'Something went wrong. Please try again.')
-  return body as T
-}
 
 /** For a database without a saved mapping: a column of the right kind whose name matches the field, case-insensitively. */
 function guessMapping(properties: NotionProperty[]): NotionMapping {

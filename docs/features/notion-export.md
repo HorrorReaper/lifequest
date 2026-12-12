@@ -24,7 +24,7 @@ The card "Notion (experiment)" is rendered in Settings (`/settings`) only when `
 | `connected` | Workspace and database name, a line with the mapped columns, the number of pages and "Last synced ..." (browser locale), the last error if any, **Edit mapping** (dialog at step 3) and **Disconnect** |
 | `error` | The last error and **Reconnect** (dialog at step 1) |
 
-**Disconnect** asks "Disconnect Notion? Pages already in Notion stay there." and calls `DELETE /api/integrations/notion`.
+**Disconnect** asks "Disconnect Notion? Pages already in Notion stay there." and calls `DELETE /api/integrations/notion`. If the request is refused or cannot be sent, the card shows "Could not disconnect Notion. Try again." and reloads its status. The status loading, the JSON helper `call`, the time format and this disconnect flow are shared with the Google Calendar card in `src/components/settings/integration-client.ts`.
 
 `NotionConnectDialog` (`src/components/settings/NotionConnectDialog.tsx`, built on `src/components/ui/dialog.tsx`) has three steps:
 
@@ -140,5 +140,5 @@ See [Testing and quality checks](../operations/testing.md#notion-export). The No
 - `src/lib/integrations/`: `connection-store.ts` (the connection row, lock and run outcome, shared with Google Calendar), `secret.ts` (decrypt or mark broken), `http.ts` (the JSON helper), `enabled.ts` (the "connected" check behind `notionSyncEnabled`), `types.ts`.
 - `src/lib/integrations/notion/`: `client.ts` (API client), `insights.ts` (answers to insights), `properties.ts` (page properties and body), `plan.ts` (reconcile plan), `sync.ts` (the run), `store.ts` (tables), `route-context.ts` (admin and configuration check for the routes), `enabled.ts` and `request-sync.ts` (after-save trigger), `types.ts`.
 - `src/app/api/integrations/notion/`: the routes, documented in [HTTP API](../backend/api.md#notion-integration-apiintegrationsnotion).
-- `src/components/settings/NotionConnectionCard.tsx`, `src/components/settings/NotionConnectDialog.tsx`, `src/components/integrations/NotionSyncFlag.tsx`.
+- `src/components/settings/NotionConnectionCard.tsx`, `src/components/settings/NotionConnectDialog.tsx`, `src/components/settings/integration-client.ts`, `src/components/integrations/NotionSyncFlag.tsx`.
 - `supabase/migrations/20261210120000_integration_connections.sql`.

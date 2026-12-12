@@ -144,4 +144,36 @@ describe('GoogleCalendarCard', () => {
     expect(fetchMock).toHaveBeenCalledWith('/api/integrations/google-calendar', { method: 'DELETE' })
     expect(router.refresh).toHaveBeenCalled()
   })
+
+  it('says so when disconnecting fails and still refreshes the view', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const fetchMock = mockFetch((_url, init) =>
+      init?.method === 'DELETE' ? { status: 500, body: {} } : { body: view({ status: 'connected', calendarTitle: 'Team' }) }
+    )
+    render(<GoogleCalendarCard />)
+    const disconnect = await screen.findByRole('button', { name: 'Disconnect' })
+    await act(async () => {
+      fireEvent.click(disconnect)
+    })
+    expect(await screen.findByText('Could not disconnect Google Calendar. Try again.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Disconnect' })).toBeTruthy()
+    expect(router.refresh).toHaveBeenCalled()
+    const statusLoads = fetchMock.mock.calls.filter(([url, init]) => url === '/api/integrations/google-calendar' && !init?.method)
+    expect(statusLoads.length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('says so when the disconnect request cannot be sent', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') throw new TypeError('Failed to fetch')
+      return new Response(JSON.stringify(view({ status: 'connected', calendarTitle: 'Team' })), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    render(<GoogleCalendarCard />)
+    const disconnect = await screen.findByRole('button', { name: 'Disconnect' })
+    await act(async () => {
+      fireEvent.click(disconnect)
+    })
+    expect(await screen.findByText('Could not disconnect Google Calendar. Try again.')).toBeTruthy()
+  })
 })

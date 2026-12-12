@@ -200,4 +200,15 @@ describe('NotionConnectionCard', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalled())
     expect(fetchMock).toHaveBeenCalledWith('/api/integrations/notion', { method: 'DELETE' })
   })
+
+  it('says so when disconnecting fails', async () => {
+    mockFetch((_url, init) => (init?.method === 'DELETE' ? { status: 500 } : { body: connectedView }))
+    vi.stubGlobal('confirm', () => true)
+    render(<NotionConnectionCard />)
+    const disconnect = await screen.findByRole('button', { name: 'Disconnect' })
+    await act(async () => {
+      fireEvent.click(disconnect)
+    })
+    expect(await screen.findByText('Could not disconnect Notion. Try again.')).toBeTruthy()
+  })
 })
