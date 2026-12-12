@@ -220,3 +220,20 @@ Compromises of the admin-only [Notion export](../features/notion-export.md).
 - An answer longer than 100 paragraphs of 2000 characters (200,000 characters) is cut in the page body.
 - Choosing another database leaves the pages in the old one. Disconnecting keeps the pages in Notion and forgets which answer each belongs to, so connecting again to the same database creates them a second time.
 - `INTEGRATIONS_ENCRYPTION_KEY` has no rotation: a new key makes every stored secret unreadable. The next route that needs the secret marks the connection `error` ("The saved secret can't be read. Reconnect to continue.") and each admin reconnects; the sync records are kept.
+
+## Google Calendar sync
+
+Compromises of the admin-only [Google Calendar sync](../features/google-calendar-sync.md).
+
+- While the Google Cloud consent screen is in Testing, the refresh token expires after 7 days. The next sync then fails, the connection becomes `error` ("Google Calendar access expired. Reconnect to continue.") and the admin reconnects from Settings. Publishing the app would need Google's verification for the calendar scopes.
+- Reconnecting stores status `setup` even when a calendar was chosen before. The chosen calendar and the sync rows are kept, but the sync answers `204` and the after-save switch stays off until the admin picks the calendar again in the card (it opens the picker after a successful return from Google, with the saved calendar preselected). Closing the picker without **Save and sync** leaves the card at **Choose a calendar** and nothing is sent.
+- One way. LifeQuest writes to Google and never reads its events back for the sync. An event edited in Google is overwritten the next time its block changes; until then the edit stays.
+- An event deleted in Google comes back only when its block changes (the update then finds it gone and creates it again).
+- Only plans dated today or later are synced. Sync rows of past days are deleted, and their events stay in Google as they were.
+- At most 50 writes per run, and none started after 40 seconds. The rest waits for the next save; there is no scheduled sync. The picker's **Save and sync** keeps asking until nothing is left.
+- The trigger runs in the browser after a save. A save made while a run is going gets `remaining: -1`, and that change reaches Google with the next save. A journal entry triggers the sync only when its Day planner field has at least one block, so emptying a plan there does not remove its events until another save.
+- An event created in Google whose row could not be saved (the function was cut off, or the database failed) has no row, so the next run creates the block's event a second time. The first one stays until deleted by hand.
+- The after-save switch is set when the `(app)` layout renders (`calendarSyncEnabled`). The card re-renders the layout after the picker and after **Disconnect**; a status change seen elsewhere (expiry, another tab) applies at the next render.
+- A sync failure is visible only on the Settings card (`last_error`); a plan save never reports it.
+- Changing the calendar moves the events of today and later. If the old calendar can no longer be written to, its events stay there.
+- Disconnecting keeps the events in Google and forgets which block each belongs to, so connecting again creates them a second time in the chosen calendar.

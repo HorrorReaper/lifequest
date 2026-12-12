@@ -131,6 +131,22 @@ Behaviour is in [Notion export](../features/notion-export.md). Vitest files, col
 - `src/components/settings/NotionConnectionCard.test.tsx`: each card state, the three-step connect flow with its sync loop and the layout refresh after it, "Don't send" and a vanished column kept as "Don't send" when editing the mapping, **Save and sync** disabled while the columns failed to load, the loop stopping on a 204, the layout refresh after disconnecting, the error shown when disconnecting fails.
 - `src/components/journal/entry-form.test.tsx`: a sync is requested after a new entry, after an edit, and when the entry is saved but a metric write fails.
 
+### Google Calendar sync
+
+Behaviour is in [Google Calendar sync](../features/google-calendar-sync.md). Vitest files, colocated with the code; Google is mocked with a fake `fetch` and the store with an in-memory fake. `crypto.test.ts` and `admin-api.test.ts` (listed under Notion export) apply here too.
+
+- `src/lib/integrations/connection-store.test.ts`, `enabled.test.ts`: the shared connection row per provider, a secret stored as `setup`, the lock taken only while free and finished only by its owner, the "connected" check (trusted admin only, any failure is false).
+- `src/lib/integrations/google-calendar/config.test.ts`: the redirect URI from `NEXT_PUBLIC_APP_URL`, not configured without the client id, the client secret, the app URL or the encryption key (the service key is checked by the route context).
+- `oauth.test.ts`: state and S256 challenge, the cookie round trip, the consent URL, the code exchange, the scope check, refresh, `invalid_grant`, no token in an error message, revoke.
+- `client.test.ts`: the token and timeout signal, the paged calendar list, insert, patch and delete, one retry of a 429 (capped at 10 s), a rate-limit 403 and a 5xx, no retry of another 403, `GoogleApiError` after a second failure and on a 410, `GoogleTimeoutError` when the timeout fires.
+- `events.test.ts`, `plan.test.ts`: the event body in the profile timezone, `24:00` and an end before the start, invalid times skipped, the title fallback, the kind line, the hash; create, update, move, delete (also of a block that became invalid), past rows ignored, the order, duplicate ids.
+- `store.test.ts`, `plans.test.ts`: paged reads in a stable order and their failures, upsert on the key, pruning, disconnect deleting the rows first, the profile timezone with a UTC fallback.
+- `sync.test.ts`: creates recorded, the lock (`-1`), the 50-write cap and the 40-second budget, update and recreation after a deleted event, delete of an event Google already removed, a move whose old calendar refuses the delete, pruning, `invalid_grant` and a 401 setting status `error`, stopping at the first failing write, a failed read changing nothing, no calendar chosen, a result returned even when recording it fails.
+- `request-sync.test.ts`, `google-calendar/enabled.test.ts`: nothing sent while switched off, a `keepalive` post otherwise, never throws; the switch asks for `google_calendar`.
+- `src/app/api/integrations/google-calendar/routes.test.ts`: `503`, the admin check passed through, the view without the token, `none` without a connection, disconnect with a failed revoke, `connect` setting the cookie and redirecting (and redirecting to Settings instead of answering JSON), the callback's `state`, `denied`, `exchange`, `scopes`, `failed` and success (token stored encrypted, calendar kept, cookie cleared), the calendar list, `409` for an unreadable token and for access Google no longer accepts, `502` for another failure, `PUT /calendar` accepting only a writable calendar, `/sync` with `maxDuration` 60, `204` and `409`.
+- `src/components/settings/GoogleCalendarCard.test.tsx`: each card state, the redirect messages and the cleaned address, the picker's save-and-sync loop, a sync error keeping the picker open, the layout refresh after the picker and after disconnecting, the error shown when disconnecting fails or cannot be sent.
+- `src/components/planning/TodayPlanner.test.tsx`, `src/components/journal/entry-form.test.tsx`: the trigger after both plan saves (not after a failed one) and after a Day planner field with blocks is saved.
+
 ## Database and RLS verification
 
 Run database checks against a non-production Supabase project populated with:

@@ -85,9 +85,13 @@ SUPABASE_SECRET_KEY
 
 ```text
 INTEGRATIONS_ENCRYPTION_KEY
+GOOGLE_CALENDAR_CLIENT_ID
+GOOGLE_CALENDAR_CLIENT_SECRET
 ```
 
 Server-only, 32 bytes as base64, used to encrypt the secrets stored for the [Notion export](../features/notion-export.md). Generate it once with `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` and set the same value in every environment that shares a database: a secret encrypted with one key cannot be read with another, and changing the key means each admin has to connect again. Without a valid key the Notion routes answer `503` and nothing is stored. The integration also needs the service-role key above (`SUPABASE_SECRET_KEY`), because its tables are service-only.
+
+`GOOGLE_CALENDAR_CLIENT_ID` and `GOOGLE_CALENDAR_CLIENT_SECRET` are the OAuth client of the [Google Calendar sync](../features/google-calendar-sync.md#setup), server-only. Its redirect URI is `<NEXT_PUBLIC_APP_URL>/api/integrations/google-calendar/callback` and must be registered exactly in Google Cloud, so `NEXT_PUBLIC_APP_URL` has to be the public URL of each environment that offers it. Without any of these, the encryption key or the service-role key, the Google Calendar routes answer `503` and the card says it is not configured.
 
 Configure variables separately for Preview and Production as appropriate. A Vercel environment-variable change requires a new deployment to affect the built application.
 
@@ -116,6 +120,8 @@ The morning reminder adds `20261118120000_daily_plan_reminders.sql`. Apply it be
 
 
 The Notion export adds `supabase/migrations/20261210120000_integration_connections.sql` (`integration_connections` and `notion_synced_insights`). It is additive. Apply it and set `INTEGRATIONS_ENCRYPTION_KEY` before deploying, and make sure `NEXT_PUBLIC_APP_URL` is the public URL, since the "Link back" column in Notion is built from it (otherwise from the origin of the sync request). Without the key the Settings card for admins says the integration is not configured; without the migration the routes fail with a `500` and the card says "Notion is unavailable right now." In both cases `notionSyncEnabled` returns false and nothing else is affected.
+
+The Google Calendar sync adds `supabase/migrations/20261211120000_google_calendar_sync.sql`: it widens the `integration_connections` provider check to `google_calendar` and adds `calendar_synced_blocks`. It is additive and needs the Notion migration first. Without it, connecting fails at the callback (`reason=failed`) and `calendarSyncEnabled` returns false; nothing else is affected.
 
 ## Production smoke test
 
