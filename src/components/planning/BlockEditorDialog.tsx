@@ -105,6 +105,7 @@ function BlockForm({
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(block.title);
+  const [opened] = useState({ start: block.start_time, end: block.end_time });
   const [start, setStart] = useState(block.start_time);
   const [end, setEnd] = useState(block.end_time);
   const [category, setCategory] = useState<DayPlanCategory>(block.category);
@@ -147,9 +148,14 @@ function BlockForm({
   // Unlike another block, a calendar event cannot be spaced out later, so
   // it stops Apply. An event under the new start belongs to that field;
   // one that begins later, to the end.
-  const fixedConflict = valid
-    ? fixedOverlapping(fixedEvents, startMinutes, endMinutes)[0]
-    : undefined;
+  // A block already on an event when the dialog opened (the event came
+  // later) is exempt while its times are untouched, so a title or type edit
+  // still applies. Any change to a time is checked; the timeline keeps
+  // flagging the block and the plan save still refuses it.
+  const fixedConflict =
+    valid && !(start === opened.start && end === opened.end)
+      ? fixedOverlapping(fixedEvents, startMinutes, endMinutes)[0]
+      : undefined;
   const fixedText = fixedConflict ? describeFixedOverlap(fixedConflict) : null;
   const fixedAtStart = fixedConflict ? fixedConflict.startMinutes <= startMinutes : false;
 
