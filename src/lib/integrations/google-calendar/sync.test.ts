@@ -151,6 +151,24 @@ describe('runCalendarSync', () => {
     expect(rows).toEqual([])
   })
 
+  it('counts a 403 on a delete in an old calendar as done, but stops on a 403 in the current one', async () => {
+    const old = block('old')
+    const first = fakeStore([synced(TODAY, old, { calendarId: 'old-cal' })])
+    const firstClient = fakeClient()
+    firstClient.deleteEvent.mockRejectedValueOnce(new GoogleApiError(403, 'forbidden', 'Forbidden'))
+    const dropped = await run(first.store, firstClient, [{ planDate: TODAY, blocks: [] }])
+    expect(dropped).toMatchObject({ deleted: 1, error: null })
+    expect(firstClient.deleteEvent).toHaveBeenCalledWith('old-cal', 'ev-old')
+    expect(first.rows).toEqual([])
+
+    const current = fakeStore([synced(TODAY, old)])
+    const currentClient = fakeClient()
+    currentClient.deleteEvent.mockRejectedValueOnce(new GoogleApiError(403, 'forbidden', 'Forbidden'))
+    const stopped = await run(current.store, currentClient, [{ planDate: TODAY, blocks: [] }])
+    expect(stopped).toMatchObject({ deleted: 0, error: 'Google Calendar: Forbidden' })
+    expect(current.rows).toHaveLength(1)
+  })
+
   it('moves events to the chosen calendar, even when the old one refuses the delete', async () => {
     const a = block('a')
     const { store, rows } = fakeStore([synced(TODAY, a, { calendarId: 'old' })])

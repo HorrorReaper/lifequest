@@ -39,7 +39,7 @@ A reconnect replaces the token and keeps the chosen calendar (`settings`) and th
 
 One event per plan block, for every `day_plans` row dated today or later, today taken in `profiles.timezone` (`UTC` when empty or unknown; `src/lib/integrations/google-calendar/plans.ts`). `buildEvent` in `src/lib/integrations/google-calendar/events.ts`:
 
-- **Title:** the block title, or "Untitled block".
+- **Title:** the block title, or "Untitled block" when it is empty or not text.
 - **Time:** the block's start and end on the plan's date, as local times in the profile timezone. An end of `24:00`, or an end not after the start, is on the next day. A block whose times cannot be read gets no event (and loses the one it had, as if removed).
 - **Description:** what the block is (Main focus, Second task or Recharge for a priority; otherwise Task, Habit, Reflection or Training by its source; otherwise Plan block), a blank line, then "Planned in LifeQuest: <app URL>/plan". The app URL is `NEXT_PUBLIC_APP_URL`.
 - **Reminders:** the calendar's default.
@@ -53,16 +53,18 @@ An update is detected by a SHA-256 over the title, description, start and end (`
 `runCalendarSync` (`src/lib/integrations/google-calendar/sync.ts`) is one reconcile run:
 
 1. **Lock** the connection for 120 s (`LOCK_SECONDS`). Another run holding it: the run answers `remaining: -1` and does nothing.
-2. **Refresh** the access token. Access tokens are never stored. No chosen calendar ends the run with "Choose a calendar first.".
-3. **Read** the plans dated today or later (`loadUpcomingPlans`) and all sync rows, both in pages of 1000. A failed read ends the run before any write and changes nothing.
-4. **Plan** (`planCalendarSync`, `plan.ts`, pure): a block without a row gets a create; a row in another calendar than the chosen one gets a move (delete there, create here); a row whose content hash differs gets an update; a row whose block or plan is gone gets a delete. Creates, moves and updates go by date and start time, deletes last. Rows dated before today are left to step 6.
-5. **Apply** at most 50 writes (`MAX_WRITES_PER_RUN`), one after another, and start none after 40 s (`MAX_RUN_MS`). The rest is counted in `remaining`. The first failing write stops the run; what was applied before it stays recorded.
+2. **Check the calendar.** No chosen calendar ends the run with "Choose a calendar first." before anything is sent to Google.
+3. **Refresh** the access token. Access tokens are never stored.
+4. **Read** the plans dated today or later (`loadUpcomingPlans`) and all sync rows, both in pages of 1000. A failed read ends the run before any write and changes nothing.
+5. **Plan** (`planCalendarSync`, `plan.ts`, pure): a block without a row gets a create; a row in another calendar than the chosen one gets a move (delete there, create here); a row whose content hash differs gets an update; a row whose block or plan is gone gets a delete. Creates, moves and updates go by date and start time, deletes last. Rows dated before today are left to step 7.
+6. **Apply** at most 50 writes (`MAX_WRITES_PER_RUN`), one after another, and start none after 40 s (`MAX_RUN_MS`). The rest is counted in `remaining`. The first failing write stops the run; what was applied before it stays recorded.
    - An update of an event that is gone in Google (`404`/`410`) creates it again; a delete of one that is gone just drops the row.
+   - A delete in a calendar other than the chosen one (the block's row still points to the old calendar) whose calendar refuses it (`403`) also just drops the row, like a move; the event stays there. A `403` on the chosen calendar stops the run.
    - A move whose old calendar refuses the delete (`403`) or no longer has the event (`404`/`410`) leaves it there and creates the new one.
-6. **Prune** sync rows dated before today. Their events stay in Google as a record of past days. A run that stopped at an error does not reach this step.
-7. **Finish:** store the time of the run, or the first error, and release the lock (only while the run still owns it). `invalid_grant` or a `401` also sets status `error`.
+7. **Prune** sync rows dated before today. Their events stay in Google as a record of past days. A run that stopped at an error does not reach this step.
+8. **Finish:** store the time of the run, or the first error, and release the lock (only while the run still owns it). `invalid_grant` or a `401` also sets status `error`.
 
-Each Google request gives up after 15 s (`REQUEST_TIMEOUT_MS`, "Google Calendar did not answer within 15 seconds. Try again later."); a `429`, a `403` with reason `rateLimitExceeded` or `userRateLimitExceeded`, or a `5xx` is retried once after `Retry-After` (1 s without it, at most 10 s). The route exports `maxDuration = 60`; a write started late can still be cut off, and its row is then not saved (see [Known limitations](../reference/known-limitations.md#google-calendar-sync)).
+Each Google request gives up after 15 s (`REQUEST_TIMEOUT_MS`, "Google Calendar did not answer within 15 seconds. Try again later."); a `429` or a `403` with reason `rateLimitExceeded` or `userRateLimitExceeded` is retried once after `Retry-After` (1 s without it, at most 10 s), and so is a `5xx` of a read, patch or delete. A `5xx` (or a timeout) on the insert that creates an event is not retried, because Google may already have created it and a second insert would leave a duplicate; the run stops with the error and the next run creates the event. The route exports `maxDuration = 60`; a write started late can still be cut off, and its row is then not saved (see [Known limitations](../reference/known-limitations.md#google-calendar-sync)).
 
 **When it runs:**
 
@@ -70,7 +72,7 @@ Each Google request gives up after 15 s (`REQUEST_TIMEOUT_MS`, "Google Calendar 
 - after a journal entry is saved that has a Day planner field with at least one block (`src/components/journal/entry-form.tsx`);
 - from the picker's **Save and sync**.
 
-The first two call `requestCalendarSync()` (`src/lib/integrations/google-calendar/request-sync.ts`), a `keepalive` POST that is never awaited and never fails the save. It is switched on by `<CalendarSyncFlag>` (`src/components/integrations/CalendarSyncFlag.tsx`) in the `(app)` layout only when `calendarSyncEnabled(user)` is true: a trusted admin whose connection is `connected`. There is no scheduled sync.
+The first two call `requestCalendarSync()` (`src/lib/integrations/google-calendar/request-sync.ts`), a `keepalive` POST that is never awaited and never fails the save. When the answer says work is left (`remaining` is `-1` because another run held the lock, or above 0 because the write cap was reached) it asks again after 3 seconds, at most 3 times per save, so a save made during a running sync is not lost. A newer save replaces a follow-up that is still waiting, and nothing more is sent once the switch is off or the answer is `204`, unreadable or has nothing left. It is switched on by `<CalendarSyncFlag>` (`src/components/integrations/CalendarSyncFlag.tsx`) in the `(app)` layout only when `calendarSyncEnabled(user)` is true: a trusted admin whose connection is `connected`. There is no scheduled sync.
 
 ## The Settings card
 
@@ -81,7 +83,7 @@ The first two call `requestCalendarSync()` (`src/lib/integrations/google-calenda
 | loading | a spinner |
 | the call failed | the route's error text, for example "Google Calendar is not configured on this server." (`503`) or "Trusted admin access required." (`403`); otherwise "Google Calendar is unavailable right now." |
 | `none` | **Connect Google Calendar** |
-| `setup` | **Choose a calendar** |
+| `setup` | **Choose a calendar** and **Disconnect** |
 | `connected` | the calendar, "N blocks" (blocks with an event), "Last synced <time>", **Change calendar** and **Disconnect** |
 | `error` | the last error, **Reconnect** and **Disconnect** |
 

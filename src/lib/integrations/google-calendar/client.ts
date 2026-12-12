@@ -76,8 +76,10 @@ export function createCalendarClient(accessToken: string, options: ClientOptions
 
       const failure = (data as ErrorBody)?.error
       const reason = failure?.errors?.[0]?.reason ?? ''
-      const retryable =
-        response.status === 429 || response.status >= 500 || (response.status === 403 && RATE_LIMIT_REASONS.has(reason))
+      // A POST insert is never retried on a 5xx: Google may have applied it, and a second
+      // insert would leave a duplicate event. 429 and the rate-limit 403s are refusals.
+      const refused = response.status === 429 || (response.status === 403 && RATE_LIMIT_REASONS.has(reason))
+      const retryable = refused || (response.status >= 500 && method !== 'POST')
       if (retryable && attempt === 0) {
         const seconds = Number(response.headers.get('retry-after'))
         const waitSeconds = Number.isFinite(seconds) && seconds > 0 ? seconds : 1

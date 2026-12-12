@@ -41,6 +41,13 @@ describe('buildEvent', () => {
   it('names an empty title', () => {
     expect(buildEvent(block({ title: '   ' }), '2026-12-11', 'UTC', APP)?.summary).toBe('Untitled block')
   })
+
+  it('falls back to "Untitled block" when the stored title is not a string', () => {
+    for (const title of [42, { text: 'x' }, ['a'], null, true]) {
+      const event = buildEvent(block({ title: title as unknown as string }), '2026-12-11', 'UTC', APP)
+      expect(event?.summary).toBe('Untitled block')
+    }
+  })
 })
 
 describe('blockKind', () => {
@@ -53,6 +60,16 @@ describe('blockKind', () => {
     expect(blockKind(block({ source_type: 'task' }))).toBe('Task')
     expect(blockKind(block({ source_type: 'manual' }))).toBe('Plan block')
     expect(blockKind(block())).toBe('Plan block')
+  })
+
+  it('ignores inherited object keys such as "toString" and "__proto__"', () => {
+    for (const key of ['toString', '__proto__', 'constructor', 'hasOwnProperty']) {
+      expect(blockKind(block({ outcome_role: key as never }))).toBe('Plan block')
+      expect(blockKind(block({ source_type: key as never }))).toBe('Plan block')
+      expect(buildEvent(block({ source_type: key as never }), '2026-12-11', 'UTC', APP)?.description).toBe(
+        'Plan block\n\nPlanned in LifeQuest: https://uselifequest.com/plan'
+      )
+    }
   })
 })
 

@@ -63,8 +63,9 @@ describe('createCalendarClient', () => {
     expect(await first.client.insertEvent('c', {})).toEqual({ id: 'x' })
     expect(first.sleep).toHaveBeenCalledWith(1000)
 
-    const second = setup([reply(503, {}), reply(200, { id: 'y' })])
-    expect(await second.client.insertEvent('c', {})).toEqual({ id: 'y' })
+    const second = setup([reply(503, {}), reply(200, {})])
+    await second.client.patchEvent('c', 'e', {})
+    expect(second.fetch).toHaveBeenCalledTimes(2)
 
     const forbidden = { error: { code: 403, message: 'Forbidden', errors: [{ reason: 'forbidden' }] } }
     const third = setup([reply(403, forbidden)])
@@ -72,6 +73,15 @@ describe('createCalendarClient', () => {
     expect(error).toBeInstanceOf(GoogleApiError)
     expect(error).toMatchObject({ status: 403, reason: 'forbidden', message: 'Forbidden' })
     expect(third.fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not retry an insert that fails with a 5xx (Google may have applied it)', async () => {
+    const { client, fetch, sleep } = setup([reply(503, { error: { message: 'Unavailable' } }), reply(200, { id: 'dup' })])
+    const error = await client.insertEvent('c', {}).catch((e: unknown) => e)
+    expect(error).toBeInstanceOf(GoogleApiError)
+    expect(error).toMatchObject({ status: 503, message: 'Unavailable' })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(sleep).not.toHaveBeenCalled()
   })
 
   it('gives up after the second failure', async () => {

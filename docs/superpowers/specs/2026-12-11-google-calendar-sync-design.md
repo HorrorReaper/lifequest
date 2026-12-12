@@ -40,14 +40,14 @@ Plain `fetch`, no SDK dependency.
   - `PATCH /calendars/{calendarId}/events/{eventId}`: update. The body always includes `status: "confirmed"`, so an event that was deleted in Google but still exists as `cancelled` is restored. (To be confirmed against the live API in the manual check; if Google refuses, a `404`/`410` path below still recreates it.)
   - `DELETE /calendars/{calendarId}/events/{eventId}`: delete.
   - `GET /users/me/calendarList` (all access roles, following `nextPageToken`) and `GET /calendars/{calendarId}/events?timeMin=…&timeMax=…&singleEvents=true&orderBy=startTime&maxResults=250`, following `nextPageToken`: the events shown on `/plan` (phase 2).
-  - Every request has a 15 s timeout. A `429`, a `403` with reason `rateLimitExceeded` or `userRateLimitExceeded`, or a `5xx` is retried once after `Retry-After` seconds (1 s without the header, capped at 10 s).
+  - Every request has a 15 s timeout. A `429` or a `403` with reason `rateLimitExceeded` or `userRateLimitExceeded` is retried once after `Retry-After` seconds (1 s without the header, capped at 10 s); so is a `5xx`, except on the insert (`POST`): Google may have applied it, and a second insert would leave a duplicate event. An insert that fails with a `5xx` or times out is not retried (a duplicate can still appear one run later if the row was not saved).
   - A `404` or `410` on update or delete means the event is gone (see [Sync](#sync)).
 
 ## Event content
 
 Built by `events.ts` from one block, its plan date and the profile timezone (`profiles.timezone`, `UTC` when empty).
 
-- `summary`: the block title, trimmed; "Untitled block" when empty.
+- `summary`: the block title, trimmed; "Untitled block" when empty or not a string.
 - `start` / `end`: `{ dateTime: "<plan_date>T<HH:mm>:00", timeZone: <profile timezone> }`. An `end_time` of `24:00`, or one not after `start_time`, ends on the next day (`24:00` becomes `00:00` of the next day). Google resolves daylight-saving changes from the time zone.
 - `description`: a first line naming what the block is, then a link: "Planned in LifeQuest: `<app URL>/plan`".
   - First line: the priority when there is one ("Main focus", "Second task", "Recharge"), otherwise the source ("Task", "Habit", "Reflection", "Training"), otherwise "Plan block".
@@ -121,11 +121,12 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 `runCalendarSync`:
 
 1. **Lock** the connection (owned token, 120 s). Another run holding it: `remaining: -1`, nothing else happens.
-2. **Refresh** the access token. `invalid_grant` ends the run (status `error`, expiry message).
+2. **Check the calendar**: none chosen ends the run with "Choose a calendar first." before Google is contacted.
+   **Refresh** the access token. `invalid_grant` ends the run (status `error`, expiry message).
 3. **Read** the plans dated today or later, in the profile timezone, and all sync rows. A failed read ends the run and changes nothing.
 4. **Plan** (pure):
    - A block without a row gets a create.
-   - A row whose calendar is not the chosen one gets a delete in its calendar, then a create in the chosen one. In the old calendar, a `403`, `404` or `410` counts as done.
+   - A row whose calendar is not the chosen one gets a delete in its calendar, then a create in the chosen one. In the old calendar, a `403`, `404` or `410` counts as done. The same holds for a plain delete of a row that still points to an old calendar (a `403` drops the row); a `403` on the chosen calendar stops the run.
    - A row whose hash differs gets an update.
    - A row whose block is no longer in its plan, or whose plan is gone, gets a delete. Only rows dated today or later count.
    - Unchanged blocks are left alone.
@@ -133,7 +134,7 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 5. **Apply** at most 50 writes, one after another, and start none after 40 s. What is left counts in `remaining`.
    - create: insert the event, then save the row.
    - update: patch. On `404`/`410`, insert a new event and point the row to it.
-   - delete: delete. On `404`/`410`, just drop the row.
+   - delete: delete. On `404`/`410` (and `403` in a calendar other than the chosen one), just drop the row.
 6. **Prune** the sync rows dated before today. Only rows are deleted; their events stay as a record of past days.
 7. **Finish**:
    - No error: store `last_synced_at` and clear `last_error`.
@@ -149,7 +150,7 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
   | loading | — |
   | `503` | "Google Calendar is not configured on this server." |
   | `none` | **Connect**: a link to `/api/integrations/google-calendar/connect`, a full navigation, not `fetch`. |
-  | `setup` | **Choose a calendar** |
+  | `setup` | **Choose a calendar** and **Disconnect** |
   | `connected` | The calendar title, the number of synced blocks, the last sync, **Change calendar** and **Disconnect**. |
   | `error` | The last error, **Reconnect** (the connect link) and **Disconnect**. |
 
@@ -159,7 +160,7 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
   - It shows "Sending to Google Calendar… N left".
   - On close, and after **Disconnect**, it calls `router.refresh()` so the layout's trigger switch follows the status.
 - **Trigger:**
-  - `TodayPlanner` calls `requestCalendarSync()` after a successful `savePlanEdits` and `commitPlan`.
+  - `TodayPlanner` calls `requestCalendarSync()` after a successful `savePlanEdits` and `commitPlan`. The call is still fire-and-forget, but it follows up: when the answer's `remaining` is `-1` (another run holds the lock) or above 0 (write cap reached) it asks again after 3 s, at most 3 times, so a save made during a running sync is not dropped. A newer call replaces a chain that is still waiting; the chain stops when the switch is turned off, on `204` or an unreadable answer.
   - `entry-form` calls it after a journal save that wrote at least one Day planner field.
   - The `(app)` layout switches it on for a trusted admin whose Google Calendar connection is `connected` (`calendarSyncEnabled`), through a flag component like `NotionSyncFlag`.
 
@@ -233,14 +234,14 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 Vitest, with Google mocked by a fake `fetch`:
 
 - **`oauth.test.ts`**: the auth URL parameters, an S256 challenge that matches its verifier, the code exchange, the scope check, the refresh, `invalid_grant`, and revoke.
-- **`client.test.ts`**: the paged calendar list, insert, patch (with `status: confirmed`), delete, the timeout, one retry on 429, rate-limit 403s and 5xx, and `GoogleApiError`.
+- **`client.test.ts`**: the paged calendar list, insert, patch (with `status: confirmed`), delete, the timeout, one retry on 429, rate-limit 403s and 5xx (not on the insert), and `GoogleApiError`.
 - **`events.test.ts`**: the times in the profile timezone, an end of `24:00` and an end before the start, the description lines, an empty title, and invalid times skipped.
 - **`plan.test.ts`**: create, update on a changed hash, nothing when unchanged, delete of a removed block or plan, a calendar switch, past rows ignored, the order, and duplicate block ids.
 - **`sync.test.ts`**:
   - the write cap and the 40 s budget;
   - the lock (`-1`);
   - gone events on update and delete;
-  - the old calendar's `403`/`404`/`410` counted as done;
+  - the old calendar's `403`/`404`/`410` counted as done, on a move and on a delete;
   - `invalid_grant` and a `401` setting status `error`;
   - a failed read changing nothing;
   - pruning.

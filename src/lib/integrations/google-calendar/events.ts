@@ -29,8 +29,9 @@ const SOURCE: Partial<Record<DayPlanSourceType, string>> = {
 
 /** The first line of the event's description. */
 export function blockKind(block: DayPlanBlock): string {
-  if (block.outcome_role && PRIORITY[block.outcome_role]) return PRIORITY[block.outcome_role]
-  if (block.source_type && SOURCE[block.source_type]) return SOURCE[block.source_type] as string
+  // Own keys only: the stored values are not trusted, and "toString" must not find Object.prototype.
+  if (block.outcome_role && Object.hasOwn(PRIORITY, block.outcome_role)) return PRIORITY[block.outcome_role]
+  if (block.source_type && Object.hasOwn(SOURCE, block.source_type)) return SOURCE[block.source_type] as string
   return 'Plan block'
 }
 
@@ -56,7 +57,8 @@ export function buildEvent(block: DayPlanBlock, planDate: string, timeZone: stri
   const endDate = nextDay ? addDays(planDate, 1) : planDate
   const endClock = end === 24 * 60 ? '00:00' : hhmm(end)
   return {
-    summary: block.title?.trim() || 'Untitled block',
+    // The title comes from stored JSON; a non-string must not throw and stop every run.
+    summary: (typeof block.title === 'string' ? block.title.trim() : '') || 'Untitled block',
     description: `${blockKind(block)}\n\nPlanned in LifeQuest: ${appUrl}/plan`,
     start: { dateTime: `${planDate}T${hhmm(start)}:00`, timeZone },
     end: { dateTime: `${endDate}T${endClock}:00`, timeZone },

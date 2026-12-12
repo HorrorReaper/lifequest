@@ -81,12 +81,6 @@ export function GoogleCalendarCard() {
           </a>
         )}
 
-        {view?.status === 'setup' && (
-          <Button type="button" onClick={() => setPicking(true)}>
-            Choose a calendar
-          </Button>
-        )}
-
         {view?.status === 'connected' && (
           <>
             <p className="font-medium">{view.calendarTitle ?? 'Google Calendar'}</p>
@@ -108,13 +102,19 @@ export function GoogleCalendarCard() {
           </p>
         )}
 
-        {view && (view.status === 'connected' || view.status === 'error') && (
+        {view && (view.status === 'setup' || view.status === 'connected' || view.status === 'error') && (
           <div className="flex flex-wrap gap-2">
-            {view.status === 'connected' ? (
+            {view.status === 'setup' && (
+              <Button type="button" onClick={() => setPicking(true)}>
+                Choose a calendar
+              </Button>
+            )}
+            {view.status === 'connected' && (
               <Button type="button" variant="outline" onClick={() => setPicking(true)}>
                 Change calendar
               </Button>
-            ) : (
+            )}
+            {view.status === 'error' && (
               <a href={CONNECT_URL} className={buttonVariants()}>
                 Reconnect
               </a>

@@ -347,7 +347,7 @@ Shared behaviour:
 - `503` `{ "error": "Google Calendar is not configured on this server." }` when `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `NEXT_PUBLIC_APP_URL`, `INTEGRATIONS_ENCRYPTION_KEY` or the Supabase service key is missing.
 - Responses use `Cache-Control: private, no-store`. The refresh token is never returned; access tokens are never stored.
 - `409` `{ "error": "The saved Google access can't be read. Reconnect to continue." }` when the stored token cannot be decrypted, and `409` `{ "error": "Google Calendar access expired. Reconnect to continue." }` when Google answers `invalid_grant` or `401` (the refresh token expires after 7 days while the consent screen is in Testing). Either way the connection is set to status `error` with that message first.
-- Any other Google failure answers `502` with `{ "error": "Google Calendar: <Google's message>" }`, except on `POST /sync`, which reports failures in the body. Each Google request times out after 15 s; a `429`, a rate-limit `403` or a `5xx` is retried once.
+- Any other Google failure answers `502` with `{ "error": "Google Calendar: <Google's message>" }`, except on `POST /sync`, which reports failures in the body. Each Google request times out after 15 s; a `429` or a rate-limit `403` is retried once, and so is a `5xx` except on the insert (`POST`) that creates an event, which Google may already have applied.
 
 ### `GET /api/integrations/google-calendar`
 
@@ -375,7 +375,7 @@ Request `{ "calendarId" }`. The id must be one of the writable calendars, else `
 
 ### `POST /api/integrations/google-calendar/sync`
 
-Runs one reconcile (`runCalendarSync` in `src/lib/integrations/google-calendar/sync.ts`) and returns `{ "created", "updated", "deleted", "remaining", "error" }`. `remaining` is the number of writes left for a further run, or `-1` when another run holds the lock. `204` with no body when there is no connection or it is not `connected`. The route exports `maxDuration = 60`. A Google failure does not change the status code: the run stops at the first failing write and the message is in `error`.
+Runs one reconcile (`runCalendarSync` in `src/lib/integrations/google-calendar/sync.ts`) and returns `{ "created", "updated", "deleted", "remaining", "error" }`. `remaining` is the number of writes left for a further run, or `-1` when another run holds the lock; the after-save trigger asks again after 3 s (at most 3 times) while it is not 0. `204` with no body when there is no connection or it is not `connected`. The route exports `maxDuration = 60`. A Google failure does not change the status code: the run stops at the first failing write and the message is in `error`.
 
 ## External service configuration
 

@@ -91,7 +91,10 @@ export async function runCalendarSync({
         try {
           await client.deleteEvent(operation.calendarId, operation.eventId)
         } catch (error) {
-          if (!isGone(error)) throw error
+          // As with a move: an old calendar may no longer be writable; its event then stays there.
+          const oldCalendarRefused =
+            operation.calendarId !== calendarId && error instanceof GoogleApiError && error.status === 403
+          if (!isGone(error) && !oldCalendarRefused) throw error
         }
         await store.deleteSynced(userId, planDate, blockId)
         result.deleted++

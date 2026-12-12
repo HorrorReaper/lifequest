@@ -145,6 +145,20 @@ describe('GoogleCalendarCard', () => {
     expect(router.refresh).toHaveBeenCalled()
   })
 
+  it('offers Disconnect next to "Choose a calendar" before a calendar is chosen', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const fetchMock = mockFetch((_url, init) =>
+      init?.method === 'DELETE' ? { body: { ok: true } } : { body: view({ status: 'setup' }) }
+    )
+    render(<GoogleCalendarCard />)
+    expect(await screen.findByRole('button', { name: 'Choose a calendar' })).toBeTruthy()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }))
+    })
+    expect(fetchMock).toHaveBeenCalledWith('/api/integrations/google-calendar', { method: 'DELETE' })
+    expect(router.refresh).toHaveBeenCalled()
+  })
+
   it('says so when disconnecting fails and still refreshes the view', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const fetchMock = mockFetch((_url, init) =>
