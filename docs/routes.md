@@ -129,6 +129,7 @@ All admin pages live under the immersive `AdminShell`.
 | `GET /api/integrations/google-calendar/callback` | Trusted admin | Google's redirect target; stores the token and returns to Settings |
 | `GET /api/integrations/google-calendar/calendars` | Trusted admin | The calendars the admin can write to |
 | `PUT /api/integrations/google-calendar/calendar` | Trusted admin | Saves the calendar the plan goes to |
+| `GET /api/integrations/google-calendar/events` | Trusted admin | The plan day's Google events, shown as fixed blocks on `/plan` |
 | `POST /api/integrations/google-calendar/sync` | Trusted admin | Runs one Google Calendar reconcile |
 
 Detailed contracts are in [HTTP API and external providers](./backend/api.md).

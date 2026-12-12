@@ -373,6 +373,10 @@ Google's redirect target. Always clears the cookie and answers `303` to `/settin
 
 Request `{ "calendarId" }`. The id must be one of the writable calendars, else `400` `Choose one of your calendars.` Saves `calendarId` and `calendarTitle`, sets the status to `connected`, and returns `{ "ok": true, "calendarId", "calendarTitle" }`. `409` without a connection.
 
+### `GET /api/integrations/google-calendar/events?date=YYYY-MM-DD`
+
+The plan day's events for `/plan`, which shows them as fixed blocks ([Calendar events on the timeline](../features/google-calendar-sync.md#calendar-events-on-the-timeline)). Returns `{ "events": [{ "id", "title", "calendarTitle", "startMinutes", "endMinutes" }], "allDay": [{ "id", "title" }] }`. Minutes count from 00:00 of the date in the profile timezone (`profiles.timezone`, `UTC` when empty), from `0` to `1440`; an event crossing midnight is cut at it. Built by `loadBusyEvents` in `src/lib/integrations/google-calendar/busy.ts` from every calendar ticked as visible in Google (`selected: true`). Calendars answering `403` or `404` are skipped. Left out: LifeQuest's own synced events, cancelled events, events marked free and events the admin declined. An untitled event is "Busy". Nothing is stored. `204` with no body when the connection is missing or not `connected`; `400` `Give the date as YYYY-MM-DD.`; `409` when access expired or the token can't be read (the connection is set to `error`); `502` for another Google failure.
+
 ### `POST /api/integrations/google-calendar/sync`
 
 Runs one reconcile (`runCalendarSync` in `src/lib/integrations/google-calendar/sync.ts`) and returns `{ "created", "updated", "deleted", "remaining", "error" }`. `remaining` is the number of writes left for a further run, or `-1` when another run holds the lock; the after-save trigger asks again after 3 s (at most 3 times) while it is not 0. `204` with no body when there is no connection or it is not `connected`. The route exports `maxDuration = 60`. A Google failure does not change the status code: the run stops at the first failing write and the message is in `error`.

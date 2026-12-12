@@ -34,6 +34,20 @@ export interface CalendarListEntry {
   selected?: boolean
 }
 
+/** One event as the Calendar API returns it; only the fields the planner reads. */
+export interface CalendarEventEntry {
+  id: string
+  status?: string
+  summary?: string
+  /** "transparent" when the event is marked as free. */
+  transparency?: string
+  /** `date` for an all-day event, `dateTime` (with offset) otherwise. */
+  start?: { date?: string; dateTime?: string }
+  end?: { date?: string; dateTime?: string }
+  attendees?: { self?: boolean; responseStatus?: string }[]
+  extendedProperties?: { private?: Record<string, string> }
+}
+
 interface ClientOptions {
   fetch?: typeof fetch
   sleep?: (ms: number) => Promise<void>
@@ -119,6 +133,28 @@ export function createCalendarClient(accessToken: string, options: ClientOptions
 
     async deleteEvent(calendarId: string, eventId: string): Promise<void> {
       await request('DELETE', `/calendars/${enc(calendarId)}/events/${enc(eventId)}`)
+    },
+
+    async listEvents(calendarId: string, window: { timeMin: string; timeMax: string }): Promise<CalendarEventEntry[]> {
+      const events: CalendarEventEntry[] = []
+      let pageToken: string | undefined
+      do {
+        const params = new URLSearchParams({
+          timeMin: window.timeMin,
+          timeMax: window.timeMax,
+          singleEvents: 'true',
+          orderBy: 'startTime',
+          maxResults: '250',
+        })
+        if (pageToken) params.set('pageToken', pageToken)
+        const page = await request<{ items?: CalendarEventEntry[]; nextPageToken?: string }>(
+          'GET',
+          `/calendars/${enc(calendarId)}/events?${params.toString()}`
+        )
+        events.push(...(page?.items ?? []))
+        pageToken = page?.nextPageToken
+      } while (pageToken)
+      return events
     },
   }
 }

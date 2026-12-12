@@ -107,4 +107,33 @@ describe('createCalendarClient', () => {
     expect(error).toBeInstanceOf(GoogleTimeoutError)
     expect(new GoogleTimeoutError(15_000).message).toBe('Google Calendar did not answer within 15 seconds. Try again later.')
   })
+
+  it('lists events across pages with the window, single events and start order', async () => {
+    const { client, fetch } = setup([
+      reply(200, { items: [{ id: 'e1' }], nextPageToken: 'p2' }),
+      reply(200, { items: [{ id: 'e2' }] }),
+    ])
+    const events = await client.listEvents('team@group.calendar.google.com', {
+      timeMin: '2026-12-11T00:00:00Z',
+      timeMax: '2026-12-14T00:00:00Z',
+    })
+    expect(events.map((event) => event.id)).toEqual(['e1', 'e2'])
+    const first = new URL(call(fetch, 0)[0])
+    expect(first.pathname).toBe('/calendar/v3/calendars/team%40group.calendar.google.com/events')
+    expect(Object.fromEntries(first.searchParams)).toEqual({
+      timeMin: '2026-12-11T00:00:00Z',
+      timeMax: '2026-12-14T00:00:00Z',
+      singleEvents: 'true',
+      orderBy: 'startTime',
+      maxResults: '250',
+    })
+    expect(new URL(call(fetch, 1)[0]).searchParams.get('pageToken')).toBe('p2')
+  })
+
+  it('retries a listEvents read on a 5xx', async () => {
+    const { client, fetch } = setup([reply(500, {}), reply(200, { items: [{ id: 'e1' }] })])
+    const events = await client.listEvents('c', { timeMin: '2026-12-11T00:00:00Z', timeMax: '2026-12-14T00:00:00Z' })
+    expect(events.map((event) => event.id)).toEqual(['e1'])
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
 })

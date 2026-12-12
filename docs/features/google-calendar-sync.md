@@ -114,7 +114,7 @@ See [Testing and quality checks](../operations/testing.md#google-calendar-sync).
 
 ## Source locations
 
-- `src/lib/integrations/google-calendar/`: `config.ts`, `oauth.ts`, `client.ts`, `events.ts`, `plan.ts`, `plans.ts`, `store.ts`, `sync.ts`, `route-context.ts`, `enabled.ts`, `request-sync.ts`, `types.ts`.
+- `src/lib/integrations/google-calendar/`: `config.ts`, `oauth.ts`, `client.ts`, `busy.ts`, `events.ts`, `plan.ts`, `plans.ts`, `store.ts`, `sync.ts`, `route-context.ts`, `enabled.ts`, `request-sync.ts`, `types.ts`.
 - `src/lib/integrations/`: `connection-store.ts`, `secret.ts`, `http.ts`, `enabled.ts`, `types.ts`, shared with the [Notion export](./notion-export.md).
 - `src/app/api/integrations/google-calendar/`: the routes ([API](../backend/api.md#google-calendar-integration-apiintegrationsgoogle-calendar)).
 - `src/components/settings/GoogleCalendarCard.tsx`, `GoogleCalendarDialog.tsx`, `integration-client.ts`; `src/components/integrations/CalendarSyncFlag.tsx`.
