@@ -124,6 +124,12 @@ All admin pages live under the immersive `AdminShell`.
 | `GET /api/integrations/notion/data-sources/[id]` | Trusted admin | Columns of one shared database; `list` returns the shared databases |
 | `PUT /api/integrations/notion/mapping` | Trusted admin | Saves the chosen database and column mapping after a type check |
 | `POST /api/integrations/notion/sync` | Trusted admin | Runs one Notion reconcile |
+| `GET`/`DELETE /api/integrations/google-calendar` | Trusted admin | Reads the Google Calendar connection (never its token) / disconnects it ([API](backend/api.md#google-calendar-integration-apiintegrationsgoogle-calendar)) |
+| `GET /api/integrations/google-calendar/connect` | Trusted admin | Starts the Google sign-in (redirect) |
+| `GET /api/integrations/google-calendar/callback` | Trusted admin | Google's redirect target; stores the token and returns to Settings |
+| `GET /api/integrations/google-calendar/calendars` | Trusted admin | The calendars the admin can write to |
+| `PUT /api/integrations/google-calendar/calendar` | Trusted admin | Saves the calendar the plan goes to |
+| `POST /api/integrations/google-calendar/sync` | Trusted admin | Runs one Google Calendar reconcile |
 
 Detailed contracts are in [HTTP API and external providers](./backend/api.md).
 
