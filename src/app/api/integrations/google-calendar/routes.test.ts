@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   revokeToken: vi.fn(),
   listCalendars: vi.fn(),
   runCalendarSync: vi.fn(),
+  loadProfileTimeZone: vi.fn(),
+  loadUpcomingPlans: vi.fn(),
 }))
 
 vi.mock('server-only', () => ({}))
@@ -38,6 +40,10 @@ vi.mock('@/lib/integrations/google-calendar/client', async () => {
   )
   return { ...actual, createCalendarClient: () => ({ listCalendars: mocks.listCalendars }) }
 })
+vi.mock('@/lib/integrations/google-calendar/plans', () => ({
+  loadProfileTimeZone: mocks.loadProfileTimeZone,
+  loadUpcomingPlans: mocks.loadUpcomingPlans,
+}))
 vi.mock('@/lib/integrations/google-calendar/sync', async () => {
   const actual = await vi.importActual<typeof import('@/lib/integrations/google-calendar/sync')>(
     '@/lib/integrations/google-calendar/sync'
@@ -314,6 +320,29 @@ describe('POST /sync', () => {
     expect(deps).toMatchObject({ userId: 'u1', connection: connected, appUrl: APP })
     expect(await deps.getAccessToken()).toBe('access-1')
     expect(mocks.refreshAccessToken).toHaveBeenCalledWith(expect.objectContaining({ clientId: 'client-id' }), 'refresh-1')
+  })
+
+  it('loads the plans from today in the profile timezone, not in UTC', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      // 20:00 UTC on the 11th is already the 12th in Auckland (UTC+13 in December).
+      vi.setSystemTime(new Date('2026-12-11T20:00:00Z'))
+      mocks.store = makeStore(connected)
+      mocks.loadProfileTimeZone.mockResolvedValueOnce('Pacific/Auckland')
+      const plans = [{ planDate: '2026-12-12', blocks: [] }]
+      mocks.loadUpcomingPlans.mockResolvedValueOnce(plans)
+      mocks.runCalendarSync.mockResolvedValueOnce({ created: 0, updated: 0, deleted: 0, remaining: 0, error: null })
+      const supabase = { marker: 'user-session' }
+      mocks.admin.mockResolvedValue({ user: { id: 'u1' }, supabase })
+
+      await sync()
+      const deps = mocks.runCalendarSync.mock.calls[0][0]
+      expect(await deps.loadPlans()).toEqual({ timeZone: 'Pacific/Auckland', today: '2026-12-12', plans })
+      expect(mocks.loadProfileTimeZone).toHaveBeenCalledWith(supabase, 'u1')
+      expect(mocks.loadUpcomingPlans).toHaveBeenCalledWith(supabase, 'u1', '2026-12-12')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('answers 409 when the token cannot be read', async () => {

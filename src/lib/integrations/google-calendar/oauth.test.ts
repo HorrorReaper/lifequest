@@ -104,9 +104,14 @@ describe('Google OAuth', () => {
   })
 
   it('never puts the token in an error message', async () => {
-    const refused = vi.fn(async () => reply(400, { error: 'invalid_grant', error_description: 'bad' }))
+    // Google's answer echoes the token, so the test fails if its description ever reaches the message.
+    const refused = vi.fn(async () =>
+      reply(400, { error: 'invalid_grant', error_description: 'Token secret-refresh-token has been expired or revoked.' })
+    )
     const error = (await refreshAccessToken(config, 'secret-refresh-token', refused as unknown as typeof fetch).catch((e: unknown) => e)) as Error
+    expect(error).toMatchObject({ code: 'invalid_grant' })
     expect(error.message).not.toContain('secret-refresh-token')
+    expect(JSON.stringify(error, Object.getOwnPropertyNames(error))).not.toContain('secret-refresh-token')
   })
 
   it('revokes with the token in the form body', async () => {

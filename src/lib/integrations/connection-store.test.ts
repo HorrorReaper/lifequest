@@ -87,6 +87,28 @@ describe('createConnectionStore', () => {
     expect(queries[0].calls).toContainEqual(['eq', 'sync_locked_until', 'token-1'])
   })
 
+  it('lets a stale run neither take nor release a lock another run holds', async () => {
+    const acquire = fakeDb({ data: [{ id: 'c1' }] })
+    const before = Date.now()
+    const token = await createConnectionStore(acquire.db, 'google_calendar', settingsOf).acquireLock('c1', 120)
+    const acquireCalls = acquire.queries[0].calls
+    // Free means null or already expired: an unexpired lock matches no row, so the update touches nothing.
+    const filter = acquireCalls.find(([method]) => method === 'or')?.[1] as string
+    expect(filter).toMatch(/^sync_locked_until\.is\.null,sync_locked_until\.lt\.\d{4}-\d{2}-\d{2}T[\d:.]+Z$/)
+    expect(new Date(filter.split('lt.')[1]).getTime()).toBeGreaterThanOrEqual(before - 1000)
+    expect(acquireCalls).toContainEqual(['eq', 'id', 'c1'])
+    expect(acquireCalls).toContainEqual(['update', { sync_locked_until: token }])
+
+    // The release matches the token this run set, so a run whose lock expired and was re-taken updates no row.
+    const finish = fakeDb()
+    await createConnectionStore(finish.db, 'google_calendar', settingsOf).finishRun('c1', 'token-1', { error: 'x' })
+    expect(finish.queries[0].calls).toContainEqual(['eq', 'id', 'c1'])
+    expect(finish.queries[0].calls).toContainEqual(['eq', 'sync_locked_until', 'token-1'])
+    const [, values] = finish.queries[0].calls.find(([method]) => method === 'update') as [string, Record<string, unknown>]
+    expect(values).toMatchObject({ sync_locked_until: null, last_error: 'x' })
+    expect(values).not.toHaveProperty('last_synced_at')
+  })
+
   it('throws the database error', async () => {
     const { db } = fakeDb({ error: { message: 'boom' } })
     await expect(createConnectionStore(db, 'notion', settingsOf).markBroken('u1', 'x')).rejects.toThrow('boom')
