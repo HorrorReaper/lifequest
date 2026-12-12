@@ -50,6 +50,20 @@ describe("AddToDayDialog with calendar events", () => {
     expect(confirm().disabled).toBe(false);
   });
 
+  it("announces the event conflict as an error on the start field", () => {
+    renderAdd({ kind: "general", startMinutes: 600 });
+    expect(starts().getAttribute("aria-invalid")).toBe("true");
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toMatch(/Overlaps calendar event “Standup” \(10:30–11:00\)\./);
+    expect(starts().getAttribute("aria-describedby")).toBe(alert.id);
+    // The way out stays inside the announced message.
+    expect(alert.contains(screen.getByRole("button", { name: "Start at 11:00 instead" }))).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Start at 11:00 instead" }));
+    expect(starts().getAttribute("aria-invalid")).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("suggests a start clear of events", () => {
     renderAdd({ kind: "general" }, [{ id: "e0", title: "Early", startMinutes: 480, endMinutes: 540 }]);
     expect(starts().value).toBe("09:00");

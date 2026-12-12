@@ -8,8 +8,8 @@ interface PlanTimeFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
-  /** Shown under the field and tied to it; marks the field invalid. */
-  error?: string | null;
+  /** Shown under the field and tied to it; marks the field invalid. May hold a way out, such as a button. */
+  error?: ReactNode;
   /** A quieter note under the field, such as a conflict that is allowed. */
   hint?: ReactNode;
   disabled?: boolean;

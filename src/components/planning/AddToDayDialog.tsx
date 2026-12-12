@@ -570,13 +570,16 @@ function AddForm({
               setStart(value);
               setStartTouched(true);
             }}
-            error={startError}
-            hint={
-              fixedConflict ? (
-                <span className="text-destructive">
+            error={
+              startError ??
+              (fixedConflict ? (
+                <>
                   {describeFixedOverlap(fixedConflict)} {startInstead}
-                </span>
-              ) : conflicts.length > 0 ? (
+                </>
+              ) : null)
+            }
+            hint={
+              conflicts.length > 0 ? (
                 <span className="text-amber-800 dark:text-amber-200">
                   Overlaps “{conflicts[0].title || "Untitled block"}” (
                   {conflicts[0].start_time}–{conflicts[0].end_time}).{" "}
