@@ -80,7 +80,8 @@ export interface SyncedRow {
   contentHash: string
 }
 
-export type ConnectionStatus = 'setup' | 'connected' | 'error'
+export type { ConnectionStatus } from '../types'
+import type { ConnectionStatus } from '../types'
 
 /** What `GET /api/integrations/notion` returns: never the secret. */
 export interface NotionConnectionView {
