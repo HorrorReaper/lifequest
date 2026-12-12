@@ -23,11 +23,14 @@ import type { DayPlanBlock } from "@/lib/types";
 import {
   blockForAnchor,
   blocksOverlapping,
+  describeFixedOverlap,
   describeTaskDue,
   firstFreeStart,
+  fixedOverlapping,
   formatPlanMinutes,
   minutesToTime,
   timeToMinutes,
+  type FixedSpan,
   type TodayPlanAnchor,
 } from "@/lib/today-plan";
 import { cn } from "@/lib/utils";
@@ -105,7 +108,11 @@ interface AddToDayDialogProps {
    * then everything added gets a time block.
    */
   allowFlexible?: boolean;
+  /** Calendar events: nothing may be added on one, and suggested starts skip them. */
+  fixedEvents?: FixedSpan[];
 }
+
+const NO_FIXED: FixedSpan[] = [];
 
 const DEFAULT_MINUTES: Record<AddKind, number> = {
   task: 60,
@@ -166,6 +173,7 @@ function AddForm({
   onSubmit,
   onOpenChange,
   allowFlexible = true,
+  fixedEvents = NO_FIXED,
 }: AddToDayDialogProps) {
   const preselected = request.anchorId
     ? anchorOptions.find((anchor) => anchor.id === request.anchorId) ?? null
@@ -207,7 +215,7 @@ function AddForm({
   const dayStartMinutes = timeToMinutes(dayStart);
   const suggestStart = (length: number) => {
     const from = Number.isFinite(dayStartMinutes) ? dayStartMinutes : 8 * 60;
-    return minutesToTime(firstFreeStart(blocks, from, length) ?? from);
+    return minutesToTime(firstFreeStart(blocks, from, length, fixedEvents) ?? from);
   };
   const [start, setStart] = useState(
     request.startMinutes !== undefined
@@ -265,12 +273,18 @@ function AddForm({
     needsTime && !startError
       ? blocksOverlapping(blocks, startMinutes, endMinutes, anchorBlock?.id)
       : [];
+  // An event cannot be spaced out later, so it stops the confirm button.
+  const fixedConflict =
+    needsTime && !startError
+      ? fixedOverlapping(fixedEvents, startMinutes, endMinutes)[0]
+      : undefined;
   const freeStart =
-    conflicts.length > 0
+    conflicts.length > 0 || fixedConflict
       ? firstFreeStart(
           blocks.filter((block) => block.id !== anchorBlock?.id),
           startMinutes,
-          duration
+          duration,
+          fixedEvents
         )
       : null;
   const dayEndMinutes = timeToMinutes(dayEnd);
@@ -297,7 +311,7 @@ function AddForm({
   function submit() {
     if (submitted.current) return;
     setAttempted(true);
-    if (needsTime && startError) return;
+    if (needsTime && (startError || fixedConflict)) return;
     const startTime = start;
     const endTime = minutesToTime(endMinutes);
 
@@ -332,6 +346,20 @@ function AddForm({
   const kinds: AddKind[] = trainingAnchor
     ? ["task", "habit", "reflection", "break", "general", "training"]
     : ["task", "habit", "reflection", "break", "general"];
+
+  const startInstead =
+    freeStart !== null ? (
+      <button
+        type="button"
+        onClick={() => {
+          setStart(minutesToTime(freeStart));
+          setStartTouched(true);
+        }}
+        className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline underline-offset-4 sm:min-h-0"
+      >
+        Start at {minutesToTime(freeStart)} instead
+      </button>
+    ) : null;
 
   return (
     <form
@@ -544,22 +572,15 @@ function AddForm({
             }}
             error={startError}
             hint={
-              conflicts.length > 0 ? (
+              fixedConflict ? (
+                <span className="text-destructive">
+                  {describeFixedOverlap(fixedConflict)} {startInstead}
+                </span>
+              ) : conflicts.length > 0 ? (
                 <span className="text-amber-800 dark:text-amber-200">
                   Overlaps “{conflicts[0].title || "Untitled block"}” (
                   {conflicts[0].start_time}–{conflicts[0].end_time}).{" "}
-                  {freeStart !== null && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setStart(minutesToTime(freeStart));
-                        setStartTouched(true);
-                      }}
-                      className="inline-flex min-h-11 cursor-pointer items-center font-medium text-primary underline underline-offset-4 sm:min-h-0"
-                    >
-                      Start at {minutesToTime(freeStart)} instead
-                    </button>
-                  )}
+                  {startInstead}
                 </span>
               ) : outsideDay ? (
                 `Outside your day hours (${dayStart}–${dayEnd}).`
@@ -603,7 +624,7 @@ function AddForm({
         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
           Cancel
         </Button>
-        <Button type="submit" disabled={creatingTask}>
+        <Button type="submit" disabled={creatingTask || Boolean(fixedConflict)}>
           {anchorPlanned ? "Update today's plan" : "Add to your day"}
         </Button>
       </DialogFooter>
