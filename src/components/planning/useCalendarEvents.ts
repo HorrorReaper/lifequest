@@ -30,21 +30,25 @@ function isAllDayEvent(item: unknown): item is AllDayEvent {
   return typeof event?.id === "string" && typeof event.title === "string";
 }
 
+const LOADING: CalendarEventsState = { status: "loading", events: [], allDay: [] };
+
 /**
  * The plan day's Google Calendar events, for an admin whose connection is
  * `connected` (`enabled`). Asked once when the planner opens and never
  * polled. Any failure leaves the planner working without them.
+ *
+ * The stored answer remembers the date it belongs to. Until the answer for
+ * the current date has arrived the hook reports `loading` with no events, so
+ * a previous day's events are never drawn or checked against.
  */
 export function useCalendarEvents(date: string, enabled: boolean): CalendarEventsState {
-  const [state, setState] = useState<CalendarEventsState>(() =>
-    enabled ? { status: "loading", events: [], allDay: [] } : OFF
-  );
+  const [stored, setStored] = useState<{ date: string; state: CalendarEventsState } | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
     const controller = new AbortController();
-    const settle = (next: CalendarEventsState) => {
-      if (!controller.signal.aborted) setState(next);
+    const settle = (state: CalendarEventsState) => {
+      if (!controller.signal.aborted) setStored({ date, state });
     };
 
     fetch(`${EVENTS_URL}?date=${encodeURIComponent(date)}`, {
@@ -67,5 +71,6 @@ export function useCalendarEvents(date: string, enabled: boolean): CalendarEvent
     return () => controller.abort();
   }, [date, enabled]);
 
-  return enabled ? state : OFF;
+  if (!enabled) return OFF;
+  return stored?.date === date ? stored.state : LOADING;
 }
