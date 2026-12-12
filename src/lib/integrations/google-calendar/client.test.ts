@@ -57,6 +57,16 @@ describe('createCalendarClient', () => {
     expect(sleep).toHaveBeenCalledWith(10_000)
   })
 
+  it('does not retry a quota 403 (a daily cap will not clear in a second)', async () => {
+    for (const reason of ['dailyLimitExceeded', 'quotaExceeded']) {
+      const body = { error: { code: 403, message: 'Quota', errors: [{ reason }] } }
+      const { client, fetch, sleep } = setup([reply(403, body), reply(200, { items: [] })])
+      await expect(client.listCalendars()).rejects.toMatchObject({ status: 403, reason })
+      expect(fetch).toHaveBeenCalledTimes(1)
+      expect(sleep).not.toHaveBeenCalled()
+    }
+  })
+
   it('retries a rate-limit 403 and a 5xx, but not another 403', async () => {
     const rateLimited = { error: { code: 403, message: 'Rate Limit Exceeded', errors: [{ reason: 'rateLimitExceeded' }] } }
     const first = setup([reply(403, rateLimited), reply(200, { id: 'x' })])

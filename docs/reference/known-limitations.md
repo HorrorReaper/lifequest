@@ -230,7 +230,7 @@ Compromises of the admin-only [Google Calendar sync](../features/google-calendar
 - One way. LifeQuest writes to Google and never reads its events back into plans (the planner only displays them, see below). An event edited in Google is overwritten the next time its block changes; until then the edit stays.
 - An event deleted in Google comes back only when its block changes (the update then finds it gone and creates it again).
 - Only plans dated today or later are synced. Sync rows of past days are deleted, and their events stay in Google as they were.
-- At most 50 writes per run, and none started after 40 seconds. The rest waits for the next save; there is no scheduled sync. The picker's **Save and sync** keeps asking until nothing is left.
+- At most 50 writes per run, and none started after 40 seconds. The rest is asked for again up to 3 times (see the follow-up bullet below), then waits for the next save; there is no scheduled sync. The picker's **Save and sync** keeps asking until nothing is left.
 - The trigger runs in the browser after a save. A save made while a run is going gets `remaining: -1`; the browser then asks again after 3 seconds, up to 3 times, and a newer save replaces that chain. If the other run is still going after the third follow-up (about 9 seconds), the change reaches Google only with the next save. The follow-ups need the page to stay open: closing it during the wait drops them. A journal entry triggers the sync only when its Day planner field has at least one block, so emptying a plan there does not remove its events until another save.
 - An insert that times out (15 s) or fails with a `5xx` is not retried, because Google may have created the event anyway. If it had, the row was not saved and one run later the block's event is created a second time; the first stays until deleted by hand. Rate-limit refusals (`429`, rate-limit `403`) are retried, since Google applied nothing.
 - An event created in Google whose row could not be saved (the function was cut off, or the database failed) has no row, so the next run creates the block's event a second time. The first one stays until deleted by hand.
@@ -241,6 +241,8 @@ Compromises of the admin-only [Google Calendar sync](../features/google-calendar
 - Calendar events on `/plan` are read when the planner opens and not refreshed while it stays open; an event added in Google meanwhile appears after a reload.
 - If the events can't be loaded, the planner works without them, so a plan can then be saved on top of an event.
 - Every calendar ticked as visible in Google counts; there is no choice of calendars.
+- Whole-day timed events (for example a multi-day trip), Out-of-office events and free all-day events show as chips and do not block time; only a timed event shorter than the whole plan day, not marked free, is a fixed span.
+- On the autumn daylight-saving day, an event spanning the repeated hour can be dropped or shown shorter: events are placed by wall-clock date and time in the profile timezone (`src/lib/integrations/google-calendar/busy.ts`), and the repeated hour has the same wall-clock time twice.
 - A drag stops at an event rather than jumping over it. To put a block on the other side, type its time in "Edit block".
 - Blocks made from the priorities on the way into the timeline are placed without looking at events; any that land on one are flagged for "Space them out".
 - The journal's Day planner field does not show calendar events.

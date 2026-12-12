@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { GoogleApiError, isRateLimit403, type CalendarClient, type CalendarEventEntry } from './client'
+import { GoogleApiError, isQuota403, isRateLimit403, type CalendarClient, type CalendarEventEntry } from './client'
 import type { AllDayEvent, BusyEvent } from './types'
 
 const DAY_MINUTES = 24 * 60
@@ -46,11 +46,13 @@ function minutesOnDay(instant: Date, date: string, timeZone: string): number {
   return Number(part('hour')) * 60 + Number(part('minute'))
 }
 
-/** Whether an event holds the admin's time. */
-function blocksTime(event: CalendarEventEntry): boolean {
+/**
+ * Whether an event is worth showing at all. A free (transparent) timed event is left out;
+ * a free all-day event is still shown as a chip, so that is decided per kind in `dayEvents`.
+ */
+function isShown(event: CalendarEventEntry): boolean {
   if (event.extendedProperties?.private?.lifequestBlockId) return false // LifeQuest's own synced event
   if (event.status === 'cancelled') return false
-  if (event.transparency === 'transparent') return false
   if (event.attendees?.some((attendee) => attendee.self && attendee.responseStatus === 'declined')) return false
   return true
 }
@@ -60,7 +62,7 @@ export function dayEvents(items: CalendarEventEntry[], calendarTitle: string, da
   const events: BusyEvent[] = []
   const allDay: AllDayEvent[] = []
   for (const event of items) {
-    if (!event.id || !blocksTime(event)) continue
+    if (!event.id || !isShown(event)) continue
     const title = event.summary?.trim() || UNTITLED_EVENT
 
     if (event.start?.date) {
@@ -70,6 +72,7 @@ export function dayEvents(items: CalendarEventEntry[], calendarTitle: string, da
       continue
     }
 
+    if (event.transparency === 'transparent') continue
     if (!event.start?.dateTime || !event.end?.dateTime) continue
     const start = new Date(event.start.dateTime)
     const end = new Date(event.end.dateTime)
@@ -77,6 +80,13 @@ export function dayEvents(items: CalendarEventEntry[], calendarTitle: string, da
     const startMinutes = minutesOnDay(start, date, timeZone)
     const endMinutes = minutesOnDay(end, date, timeZone)
     if (endMinutes <= startMinutes) continue
+    // Whole-day timed events (a multi-day trip) and Out-of-office say "away", not "busy at these
+    // minutes": shown as chips, they do not pin a fixed span over the whole plan.
+    const wholeDay = startMinutes === 0 && endMinutes === DAY_MINUTES
+    if (wholeDay || event.eventType === 'outOfOffice') {
+      allDay.push({ id: event.id, title })
+      continue
+    }
     events.push({ id: event.id, title, calendarTitle, startMinutes, endMinutes })
   }
   return { events, allDay }
@@ -92,16 +102,17 @@ function uniqueById<T extends { id: string }>(items: T[]): T[] {
   })
 }
 
-/** No access (a 403 that is not a rate limit) or no such calendar (404). */
+/** No access (a 403 that is neither a rate limit nor a used-up quota) or no such calendar (404). */
 function isUnreadableCalendar(error: GoogleApiError): boolean {
-  return error.status === 404 || (error.status === 403 && !isRateLimit403(error.status, error.reason))
+  if (error.status === 404) return true
+  return error.status === 403 && !isRateLimit403(error.status, error.reason) && !isQuota403(error.status, error.reason)
 }
 
 /**
  * The plan day's events from every calendar ticked as visible in Google.
  *
  * A calendar whose events cannot be read (404, or a 403 other than a rate
- * limit) is left out. Any other failure, a rate-limited 403 included, is thrown
+ * limit or quota) is left out. Any other failure, a rate-limited or over-quota 403 included, is thrown
  * for the route to answer, so the day is never shown partly empty without a
  * warning. Nothing is stored.
  */

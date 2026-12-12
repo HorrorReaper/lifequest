@@ -11,7 +11,7 @@ An admin can connect their Google account, pick one of their calendars, and ever
 | Question | Decision |
 | --- | --- |
 | Direction | Blocks are written to the chosen calendar. Edits made to those events in Google are overwritten when the block changes in LifeQuest. Events from the admin's visible calendars are read for `/plan` only and are never stored or written back. |
-| Calendar events on `/plan` | Shown as fixed blocks that cannot be moved, resized or edited. No block can be placed on one. Events come from every calendar ticked as visible in Google (`selected`), except LifeQuest's own synced events, cancelled and declined events, and events marked free. |
+| Calendar events on `/plan` | Shown as fixed blocks that cannot be moved, resized or edited. No block can be placed on one. Events come from every calendar ticked as visible in Google (`selected`), except LifeQuest's own synced events, cancelled and declined events, and timed events marked free (an all-day event marked free is still shown as a chip). Whole-day timed events and Out-of-office events show as chips and do not block time. |
 | Conflicts with events | An existing block that overlaps an event (for example a meeting added later in Google) is flagged, the conflict banner shows, and **Space them out** moves blocks past events. Saving is refused while a block overlaps an event. |
 | Phasing | Phase 1: the sync to Google. Phase 2: the events on `/plan`. Same branch and spec, each phase reviewed on its own. |
 | Which calendar | One the admin picks from their calendars with access role `owner` or `writer`. |
@@ -170,14 +170,14 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 
 **Server side** (`src/lib/integrations/google-calendar/busy.ts`, pure apart from the client calls):
 
-- The calendars are those in the calendar list with `selected: true` (ticked as visible in Google). A calendar whose events cannot be read (`404`, or `403` other than a rate limit) is skipped; a rate-limited calendar fails the request (`502`) so the day is not shown partly empty.
+- The calendars are those in the calendar list with `selected: true` (ticked as visible in Google). A calendar whose events cannot be read (`404`, or `403` other than a rate limit or a quota) is skipped; a rate-limited calendar, or one over its quota (`403` with reason `dailyLimitExceeded` or `quotaExceeded`), fails the request (`502`) so the day is not shown partly empty. A quota `403` is not retried by the client: a daily cap will not clear in a second (`isQuota403` in `client.ts`).
 - Google is asked for a day either side of the plan date in UTC (`timeMin` `<date-1>T00:00:00Z`, `timeMax` `<date+2>T00:00:00Z`, wide enough for any offset). Each event is then placed on the plan day by its wall-clock date and time in the profile timezone (`Intl.DateTimeFormat`), which also handles daylight-saving days.
 - Left out:
   - events with `extendedProperties.private.lifequestBlockId` (LifeQuest's own synced events);
   - `status: cancelled`;
-  - `transparency: transparent` (marked free);
+  - timed events with `transparency: transparent` (marked free); an all-day event marked free is still shown;
   - events where the attendee with `self: true` has `responseStatus: declined`.
-- All-day events (`start.date` instead of `start.dateTime`) go to `allDay` and do not block time.
+- All-day events (`start.date` instead of `start.dateTime`) go to `allDay` and do not block time. So do timed events that, after placement on the plan day, cover the whole day (start `0`, end `1440`, such as a multi-day trip) and events with `eventType: outOfOffice`: they are chips with their title, not fixed spans. A 00:00–23:00 event stays a fixed span.
 - Timed events are converted to minutes from 00:00 in the profile timezone and cut to the day: a start before 00:00 becomes `0`, an end after midnight becomes `1440` (shown as `24:00`). Events left with no length are dropped. An event held by two visible calendars is kept once.
 - The result is sorted by start; an untitled event is "Busy".
 - The response is `Cache-Control: private, no-store`. Event data is never stored.
@@ -202,8 +202,8 @@ A token that cannot be decrypted in `calendars`, `calendar` or `sync` marks the 
 - Dragging or arrow-key moving a block goes through `clampMoveToFixed` / `clampResizeToFixed`, then `applyBlockTimeChange` with the spans, so the block visibly stops at an event.
 
 **Dialogs.**
-- `BlockEditorDialog`: a start or end on an event shows "Overlaps calendar event “<title>” (10:00–10:30)." at the field and disables Apply. The ripple preview uses the fixed spans.
-- `AddToDayDialog`: shows the same message, disables the confirm button, and its "Start at … instead" uses `firstFreeStart` with the fixed spans.
+- `BlockEditorDialog`: a start or end on an event shows "Overlaps calendar event “<title>” (10:00–10:30)." at the field and disables Apply. A block already on an event when the dialog opened can be edited (title, kind, ...) while its times stay unchanged; it stays flagged and the plan save is still refused until it is moved or spaced out. The ripple preview uses the fixed spans.
+- `AddToDayDialog`: shows the same message as an error on the start field (`aria-invalid`, `role="alert"`, with the "Start at … instead" button inside), disables the confirm button, and its "Start at … instead" uses `firstFreeStart` with the fixed spans.
 
 **States.**
 - Loading: no message. The timeline gains the events when they arrive.
@@ -254,7 +254,7 @@ Vitest, with Google mocked by a fake `fetch`:
   - the view never containing the token;
   - `PUT /calendar` rejecting a calendar that is not writable.
 - **Phase 2**:
-  - `busy.test.ts`: selected calendars only, a calendar answering `403` (not a rate limit) skipped, a rate-limit `403` thrown, own/cancelled/free/declined events left out, all-day events split off, clipping at both midnights, timezone conversion, an untitled event shown as "Busy";
+  - `busy.test.ts`: selected calendars only, a calendar answering `403` (not a rate limit or quota) skipped, a rate-limit or quota `403` thrown, own/cancelled/free/declined events left out (a free all-day event kept as a chip), all-day, whole-day timed and Out-of-office events split off, clipping at both midnights, timezone conversion, an untitled event shown as "Busy";
   - `today-plan.test.ts`: every helper unchanged without fixed spans; with them, the drag clamp from both sides, the resize clamp, the tail jumping past an event, `resolveOverlaps`, `firstFreeStart`, `fixedOverlapBlockIds`, free segments;
   - the `/events` route: `204`, `400`, `409`;
   - `PlanTimeline`: fixed events rendered and not interactive, all-day chips;

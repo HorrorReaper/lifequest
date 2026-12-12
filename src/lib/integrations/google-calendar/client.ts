@@ -5,10 +5,20 @@ export const CALENDAR_API = 'https://www.googleapis.com/calendar/v3'
 export const REQUEST_TIMEOUT_MS = 15_000
 const MAX_RETRY_WAIT_SECONDS = 10
 const RATE_LIMIT_REASONS = new Set(['rateLimitExceeded', 'userRateLimitExceeded'])
+const QUOTA_REASONS = new Set(['dailyLimitExceeded', 'quotaExceeded'])
 
 /** A 403 Google sends for too many requests, as opposed to one that refuses access. */
 export function isRateLimit403(status: number, reason: string): boolean {
   return status === 403 && RATE_LIMIT_REASONS.has(reason)
+}
+
+/**
+ * A 403 Google sends when a quota is used up. Unlike a rate limit it will not clear within a
+ * second, so it is not retried; it is also not an access refusal, so a read must not treat
+ * it as "this calendar cannot be read".
+ */
+export function isQuota403(status: number, reason: string): boolean {
+  return status === 403 && QUOTA_REASONS.has(reason)
 }
 
 export class GoogleApiError extends Error {
@@ -44,6 +54,8 @@ export interface CalendarEventEntry {
   id: string
   status?: string
   summary?: string
+  /** "outOfOffice" for an Out-of-office event; "default" and others for the rest. */
+  eventType?: string
   /** "transparent" when the event is marked as free. */
   transparency?: string
   /** `date` for an all-day event, `dateTime` (with offset) otherwise. */

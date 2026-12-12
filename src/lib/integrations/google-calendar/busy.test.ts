@@ -84,6 +84,19 @@ describe('loadBusyEvents', () => {
     ).resolves.toMatchObject({ events: [{ id: 'Call' }] })
   })
 
+  it('throws when a calendar hit its daily quota instead of showing a free day', async () => {
+    const calendars = [
+      { id: 'a', summary: 'A', selected: true },
+      { id: 'b', summary: 'B', selected: true },
+    ]
+    const ok = [timed('Call', '2026-12-12T10:00:00+01:00', '2026-12-12T11:00:00+01:00')]
+    for (const reason of ['dailyLimitExceeded', 'quotaExceeded']) {
+      await expect(
+        loadBusyEvents(fakeClient(calendars, { a: new GoogleApiError(403, reason, 'Quota'), b: ok }), DATE, BERLIN)
+      ).rejects.toMatchObject({ status: 403, reason })
+    }
+  })
+
   it('leaves out LifeQuest events, cancelled, free and declined events', async () => {
     const at = (id: string, extra: Partial<CalendarEventEntry>) =>
       timed(id, '2026-12-12T12:00:00+01:00', '2026-12-12T13:00:00+01:00', extra)
@@ -118,6 +131,56 @@ describe('loadBusyEvents', () => {
       allDay: [
         { id: 'today', title: 'Holiday' },
         { id: 'trip', title: 'Trip' },
+      ],
+    })
+  })
+
+  it('shows a free all-day event as a chip but leaves out a free timed one', async () => {
+    const client = fakeClient([work], {
+      work: [
+        { id: 'free-day', summary: 'Birthday', transparency: 'transparent', start: { date: '2026-12-12' }, end: { date: '2026-12-13' } },
+        { id: 'cancelled-day', status: 'cancelled', start: { date: '2026-12-12' }, end: { date: '2026-12-13' } },
+        timed('free-timed', '2026-12-12T12:00:00+01:00', '2026-12-12T13:00:00+01:00', { transparency: 'transparent' }),
+      ],
+    })
+    expect(await loadBusyEvents(client, DATE, BERLIN)).toEqual({
+      events: [],
+      allDay: [{ id: 'free-day', title: 'Birthday' }],
+    })
+  })
+
+  it('shows a timed event that covers the whole plan day as a chip, not a fixed span', async () => {
+    const wholeDay = timed('trip', '2026-12-11T10:00:00+01:00', '2026-12-13T18:00:00+01:00', { summary: 'Conference' })
+    const client = fakeClient(
+      [work, { id: 'team', summary: 'Team', selected: true }],
+      {
+        work: [wholeDay, timed('evening', '2026-12-12T18:00:00+01:00', '2026-12-12T23:00:00+01:00')],
+        team: [wholeDay],
+      }
+    )
+    expect(await loadBusyEvents(client, DATE, BERLIN)).toEqual({
+      events: [{ id: 'evening', title: 'evening', calendarTitle: 'Work', startMinutes: 1080, endMinutes: 1380 }],
+      allDay: [{ id: 'trip', title: 'Conference' }],
+    })
+  })
+
+  it('shows an Out-of-office event as a chip, not a fixed span', async () => {
+    const client = fakeClient([work], {
+      work: [
+        timed('ooo', '2026-12-12T09:00:00+01:00', '2026-12-12T17:00:00+01:00', { eventType: 'outOfOffice' }),
+        { ...timed('ooo-untitled', '2026-12-12T09:00:00+01:00', '2026-12-12T17:00:00+01:00', { eventType: 'outOfOffice' }), summary: '' },
+        timed('declined-ooo', '2026-12-12T09:00:00+01:00', '2026-12-12T17:00:00+01:00', {
+          eventType: 'outOfOffice',
+          attendees: [{ self: true, responseStatus: 'declined' }],
+        }),
+        timed('focus', '2026-12-12T09:00:00+01:00', '2026-12-12T17:00:00+01:00', { eventType: 'focusTime' }),
+      ],
+    })
+    expect(await loadBusyEvents(client, DATE, BERLIN)).toEqual({
+      events: [{ id: 'focus', title: 'focus', calendarTitle: 'Work', startMinutes: 540, endMinutes: 1020 }],
+      allDay: [
+        { id: 'ooo', title: 'ooo' },
+        { id: 'ooo-untitled', title: 'Busy' },
       ],
     })
   })
