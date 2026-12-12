@@ -146,6 +146,8 @@ export interface TodayPlanCapacity {
 export interface TodayPlanBlockProblems {
   invalidBlockIds: string[];
   overlappingBlockIds: string[];
+  /** Valid blocks that share minutes with a calendar event (a fixed span). */
+  fixedOverlapBlockIds: string[];
 }
 
 export function createDefaultTodayPlanMetadata(): TodayPlanMetadata {
@@ -394,6 +396,86 @@ function byStartTime(a: DayPlanBlock, b: DayPlanBlock) {
   return a.start_time.localeCompare(b.start_time);
 }
 
+/**
+ * Time a calendar already holds, which no block may cover: a Google event
+ * on /plan. Minutes from 00:00 of the plan day, 0 to 1440.
+ */
+export interface FixedSpan {
+  id: string;
+  title: string;
+  startMinutes: number;
+  endMinutes: number;
+  calendarTitle?: string;
+}
+
+/** "HH:mm" for a fixed span's edge; an event running to midnight ends at "24:00". */
+export function fixedSpanTime(minutes: number): string {
+  return minutes >= 24 * 60 ? "24:00" : minutesToTime(minutes);
+}
+
+/** The fixed spans that share minutes with a span, earliest first. Touching edges do not count. */
+export function fixedOverlapping(
+  fixed: readonly FixedSpan[],
+  startMinutes: number,
+  endMinutes: number
+): FixedSpan[] {
+  return fixed
+    .filter((span) => span.startMinutes < endMinutes && span.endMinutes > startMinutes)
+    .sort((a, b) => a.startMinutes - b.startMinutes);
+}
+
+/** The message a dialog shows at the field whose time lies on an event. */
+export function describeFixedOverlap(span: FixedSpan): string {
+  return `Overlaps calendar event “${span.title}” (${fixedSpanTime(span.startMinutes)}–${fixedSpanTime(span.endMinutes)}).`;
+}
+
+/** Spans the block did not already overlap where the gesture began. */
+function spansClearOf(fixed: readonly FixedSpan[], originStart: number, originEnd: number) {
+  return fixed.filter((span) => !(span.startMinutes < originEnd && span.endMinutes > originStart));
+}
+
+/**
+ * Where a block being dragged or arrow-moved may start.
+ *
+ * It stops at the edge of the first event in its way, on the side it came
+ * from: moving later it ends where the event begins, moving earlier it
+ * starts where the event ends. Events it already overlapped when the move
+ * began do not hold it, so it can still be moved off one.
+ */
+export function clampMoveToFixed(
+  originStart: number,
+  duration: number,
+  nextStart: number,
+  fixed: readonly FixedSpan[]
+): number {
+  const clear = spansClearOf(fixed, originStart, originStart + duration);
+  if (nextStart > originStart) {
+    const ahead = clear
+      .filter((span) => span.startMinutes >= originStart + duration)
+      .sort((a, b) => a.startMinutes - b.startMinutes)[0];
+    if (ahead && nextStart + duration > ahead.startMinutes) return ahead.startMinutes - duration;
+  } else if (nextStart < originStart) {
+    const behind = clear
+      .filter((span) => span.endMinutes <= originStart)
+      .sort((a, b) => b.endMinutes - a.endMinutes)[0];
+    if (behind && nextStart < behind.endMinutes) return behind.endMinutes;
+  }
+  return nextStart;
+}
+
+/** Where a block being lengthened may end: at the latest where the next event begins. */
+export function clampResizeToFixed(
+  originStart: number,
+  originEnd: number,
+  nextEnd: number,
+  fixed: readonly FixedSpan[]
+): number {
+  const ahead = spansClearOf(fixed, originStart, originEnd)
+    .filter((span) => span.startMinutes >= originEnd)
+    .sort((a, b) => a.startMinutes - b.startMinutes)[0];
+  return ahead && nextEnd > ahead.startMinutes ? ahead.startMinutes : nextEnd;
+}
+
 /** Vertical pixels the timeline gives one minute. */
 export const TIMELINE_PX_PER_MINUTE = 1.2;
 
@@ -413,7 +495,8 @@ export const MIN_BLOCK_MINUTES = 10;
 export function timelineWindow(
   blocks: DayPlanBlock[],
   dayStart: string,
-  dayEnd: string
+  dayEnd: string,
+  fixed: readonly FixedSpan[] = []
 ): { startMinutes: number; endMinutes: number } {
   const starts: number[] = [];
   const ends: number[] = [];
@@ -428,6 +511,10 @@ export function timelineWindow(
     const end = timeToMinutes(block.end_time);
     if (Number.isFinite(start)) starts.push(start);
     if (Number.isFinite(end)) ends.push(end);
+  }
+  for (const span of fixed) {
+    starts.push(span.startMinutes);
+    ends.push(span.endMinutes);
   }
 
   if (starts.length === 0 || ends.length === 0) {
@@ -461,13 +548,15 @@ export interface TimelineGap {
 export function findTimelineGaps(
   blocks: DayPlanBlock[],
   windowStart: number,
-  windowEnd: number
+  windowEnd: number,
+  fixed: readonly FixedSpan[] = []
 ): TimelineGap[] {
   const placed = blocks
     .map((block) => ({
       start: timeToMinutes(block.start_time),
       end: timeToMinutes(block.end_time),
     }))
+    .concat(fixed.map((span) => ({ start: span.startMinutes, end: span.endMinutes })))
     .filter(
       (span) =>
         Number.isFinite(span.start) &&
@@ -555,9 +644,10 @@ export function timelineSegments(
   blocks: DayPlanBlock[],
   windowStart: number,
   windowEnd: number,
-  isExpanded: (gapStart: number) => boolean = () => false
+  isExpanded: (gapStart: number) => boolean = () => false,
+  fixed: readonly FixedSpan[] = []
 ): TimelineSegment[] {
-  const folded = findTimelineGaps(blocks, windowStart, windowEnd).filter(
+  const folded = findTimelineGaps(blocks, windowStart, windowEnd, fixed).filter(
     (gap) =>
       gap.endMinutes - gap.startMinutes >= COMPRESS_FREE_MINUTES &&
       !isExpanded(gap.startMinutes)
@@ -669,7 +759,8 @@ export function snapToDragGrid(minutes: number): number {
 export function applyBlockTimeChange(
   blocks: DayPlanBlock[],
   id: string,
-  patch: Pick<Partial<DayPlanBlock>, "start_time" | "end_time">
+  patch: Pick<Partial<DayPlanBlock>, "start_time" | "end_time">,
+  fixed: readonly FixedSpan[] = []
 ): DayPlanBlock[] {
   const target = blocks.find((block) => block.id === id);
   if (!target) return blocks;
@@ -722,7 +813,7 @@ export function applyBlockTimeChange(
   if (shift === 0) return applyEditOnly();
 
   const shiftedIds = new Set(tail.map((block) => block.id));
-  return blocks.map((block) => {
+  const shifted = blocks.map((block) => {
     if (block.id === id) return edited;
     if (!shiftedIds.has(block.id)) return block;
     return {
@@ -731,6 +822,46 @@ export function applyBlockTimeChange(
       end_time: minutesToTime(timeToMinutes(block.end_time) + shift),
     };
   });
+  return fixed.length === 0 ? shifted : pushTailPastFixed(shifted, shiftedIds, fixed);
+}
+
+/**
+ * After the rigid shift: a tail block that landed on a fixed span starts
+ * where the span ends, and every later tail block is pushed past the block
+ * before it, keeping order and lengths. A block that would then run past
+ * the end of the day is pulled back to end at 23:59; the overlap that may
+ * leave is flagged by findTodayPlanBlockProblems.
+ */
+function pushTailPastFixed(
+  blocks: DayPlanBlock[],
+  tailIds: Set<string>,
+  fixed: readonly FixedSpan[]
+): DayPlanBlock[] {
+  const moved = new Map<string, DayPlanBlock>();
+  let pushedEnd: number | null = null;
+  for (const block of blocks.filter((item) => tailIds.has(item.id)).sort(byStartTime)) {
+    const originalStart = timeToMinutes(block.start_time);
+    const duration = timeToMinutes(block.end_time) - originalStart;
+    let start = originalStart;
+    if (pushedEnd !== null && start < pushedEnd) start = pushedEnd;
+    for (
+      let span = fixedOverlapping(fixed, start, start + duration)[0];
+      span;
+      span = fixedOverlapping(fixed, start, start + duration)[0]
+    ) {
+      start = span.endMinutes; // always later than `start`, so the loop ends
+    }
+    start = Math.min(start, END_OF_DAY_MINUTES - duration);
+    if (start !== originalStart) {
+      moved.set(block.id, {
+        ...block,
+        start_time: minutesToTime(start),
+        end_time: minutesToTime(start + duration),
+      });
+    }
+    if (pushedEnd !== null || start !== originalStart) pushedEnd = start + duration;
+  }
+  return blocks.map((block) => moved.get(block.id) ?? block);
 }
 
 /**
@@ -741,7 +872,10 @@ export function applyBlockTimeChange(
  * collide are moved, and only ever later, so a schedule that is already
  * clean comes back untouched.
  */
-export function resolveOverlaps(blocks: DayPlanBlock[]): DayPlanBlock[] {
+export function resolveOverlaps(
+  blocks: DayPlanBlock[],
+  fixed: readonly FixedSpan[] = []
+): DayPlanBlock[] {
   const ordered = blocks.slice().sort(byStartTime);
   const resolved = new Map<string, DayPlanBlock>();
   let previousEnd: number | null = null;
@@ -757,9 +891,23 @@ export function resolveOverlaps(blocks: DayPlanBlock[]): DayPlanBlock[] {
       continue;
     }
 
-    if (previousEnd !== null && start < previousEnd) {
-      const nextStart = nextGridStart(previousEnd);
-      const duration = end - start;
+    const duration = end - start;
+    let nextStart = start;
+    if (previousEnd !== null && start < previousEnd) nextStart = nextGridStart(previousEnd);
+    // Past every fixed span in the way, to the next grid start after it. A
+    // span with no room after it (one running to midnight) leaves the block
+    // where it is, still flagged.
+    for (
+      let span = fixedOverlapping(fixed, nextStart, nextStart + duration)[0];
+      span;
+      span = fixedOverlapping(fixed, nextStart, nextStart + duration)[0]
+    ) {
+      const after = nextGridStart(span.endMinutes);
+      if (after <= nextStart || after + duration > END_OF_DAY_MINUTES) break;
+      nextStart = after;
+    }
+
+    if (nextStart !== start) {
       const nextEnd = Math.min(nextStart + duration, END_OF_DAY_MINUTES);
       resolved.set(block.id, {
         ...block,
@@ -792,7 +940,8 @@ export function blockDurationMinutes(block: DayPlanBlock): number {
  * blockDurationMinutes gives them no length.
  */
 export function occupiedSpans(
-  blocks: DayPlanBlock[]
+  blocks: DayPlanBlock[],
+  fixed: readonly FixedSpan[] = []
 ): { startMinutes: number; endMinutes: number }[] {
   const spans = blocks
     .filter((block) => blockDurationMinutes(block) > 0)
@@ -800,6 +949,11 @@ export function occupiedSpans(
       startMinutes: timeToMinutes(block.start_time),
       endMinutes: timeToMinutes(block.end_time),
     }))
+    .concat(
+      fixed
+        .filter((span) => span.endMinutes > span.startMinutes)
+        .map((span) => ({ startMinutes: span.startMinutes, endMinutes: span.endMinutes }))
+    )
     .sort((a, b) => a.startMinutes - b.startMinutes);
 
   const merged: { startMinutes: number; endMinutes: number }[] = [];
@@ -913,10 +1067,11 @@ export function blocksOverlapping(
 export function firstFreeStart(
   blocks: DayPlanBlock[],
   fromMinutes: number,
-  duration: number
+  duration: number,
+  fixed: readonly FixedSpan[] = []
 ): number | null {
   let cursor = Math.max(0, fromMinutes);
-  for (const span of occupiedSpans(blocks)) {
+  for (const span of occupiedSpans(blocks, fixed)) {
     if (span.endMinutes <= cursor) continue;
     if (span.startMinutes >= cursor + duration) break;
     cursor = span.endMinutes;
@@ -957,7 +1112,8 @@ export function describeRipple(
 }
 
 export function findTodayPlanBlockProblems(
-  blocks: DayPlanBlock[]
+  blocks: DayPlanBlock[],
+  fixed: readonly FixedSpan[] = []
 ): TodayPlanBlockProblems {
   const invalidBlockIds = blocks
     .filter((block) => blockDurationMinutes(block) <= 0 || !block.title.trim())
@@ -977,9 +1133,17 @@ export function findTodayPlanBlockProblems(
     }
   }
 
+  const fixedOverlapBlockIds = valid
+    .filter(
+      (block) =>
+        fixedOverlapping(fixed, timeToMinutes(block.start_time), timeToMinutes(block.end_time)).length > 0
+    )
+    .map((block) => block.id);
+
   return {
     invalidBlockIds,
     overlappingBlockIds: Array.from(overlapping),
+    fixedOverlapBlockIds,
   };
 }
 
