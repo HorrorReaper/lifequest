@@ -40,6 +40,11 @@ vi.mock("@/lib/streak-day", () => ({
   recordStreakDay: (...args: unknown[]) => recordStreakDay(...args),
 }));
 
+const requestCalendarSync = vi.fn();
+vi.mock("@/lib/integrations/google-calendar/request-sync", () => ({
+  requestCalendarSync: () => requestCalendarSync(),
+}));
+
 const defaultProps = {
   userId: "user-1",
   date: "2026-07-25",
@@ -1589,6 +1594,32 @@ describe("TodayPlanner", () => {
     expect(
       within(dialog()).getByText("The end time has to be after the start time.")
     ).toBeTruthy();
+  });
+
+  it("asks for a calendar sync once the ritual's plan is saved", async () => {
+    render(<TodayPlanner {...defaultProps} />);
+    pickMood();
+    next();
+    pickMainTask();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+    expect(requestCalendarSync).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for a calendar sync after saving edits, and not after a failed save", async () => {
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+    upsertDayPlan.mockRejectedValueOnce(new Error("offline"));
+    render(<TodayPlanner {...timelineProps} startAt="timeline" />);
+    fireEvent.keyDown(screen.getByLabelText("Write launch brief, 08:00 to 09:00"), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    await waitFor(() => expect(screen.getByText(/Not saved\./)).toBeTruthy());
+    expect(requestCalendarSync).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    await waitFor(() => expect(screen.getByText(/Saved at/)).toBeTruthy());
+    expect(requestCalendarSync).toHaveBeenCalledTimes(1);
+    quiet.mockRestore();
   });
 });
 

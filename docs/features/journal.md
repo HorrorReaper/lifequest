@@ -146,6 +146,8 @@ Marked responses appear in `/journal/insights`. Users can add up to five normali
 
 For admins who connected Notion, answers marked as a win, idea or learning are also sent to a Notion database after each save; see [Notion export](./notion-export.md).
 
+For admins who connected Google Calendar, saving an entry with a filled Day planner field also updates the calendar; see [Google Calendar sync](./google-calendar-sync.md).
+
 The structured learning library provides a longer-lived view of captured lessons. Legacy `learning` fields synchronize into this library so older templates remain useful.
 
 ## Metrics

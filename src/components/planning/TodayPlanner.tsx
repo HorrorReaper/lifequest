@@ -74,6 +74,7 @@ import {
   type TodayPlanOutcome,
 } from "@/lib/today-plan";
 import { cn } from "@/lib/utils";
+import { requestCalendarSync } from "@/lib/integrations/google-calendar/request-sync";
 
 export interface TodayPlannerTask {
   id: string;
@@ -793,6 +794,9 @@ export function TodayPlanner({
         }).format(new Date())
       );
       window.dispatchEvent(new CustomEvent("lifequest-data-updated"));
+      // The plan's blocks go to Google Calendar for an admin who connected it
+      // (docs/features/google-calendar-sync.md); never awaited.
+      requestCalendarSync();
       router.refresh();
     } catch (error) {
       console.error("Failed to save today plan", error);
@@ -867,6 +871,9 @@ export function TodayPlanner({
         console.error("Failed to count the planned day for the streak", streakError);
       }
       sessionStorage.removeItem(draftKey(userId, date));
+      // The plan's blocks go to Google Calendar for an admin who connected it
+      // (docs/features/google-calendar-sync.md); never awaited.
+      requestCalendarSync();
       window.dispatchEvent(new CustomEvent("lifequest-data-updated"));
       router.push(returnHref);
       router.refresh();
