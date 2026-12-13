@@ -14,8 +14,9 @@
 | `/` | Public | Primary marketing page; MVP or waitlist calls to action. Sends anonymous page views and CTA clicks to `/api/landing-events` ([Landing-page traffic](features/landing-traffic.md)) |
 | `/landing2` | Public | Alternate landing page experiment |
 | `/login` | Public | Email/password login, sign-up, Google OAuth, and password reset request |
-| `/auth/callback` | Public callback | Exchanges Supabase auth code, creates profile, redirects to onboarding/dashboard/reset-password |
-| `/reset-password` | Public callback target | Reached only via a valid Supabase recovery session forwarded by `/auth/callback`; sets a new password. No session redirects to `/login?error=reset_link_invalid` |
+| `/auth/callback` | Public callback | Exchanges the Supabase PKCE code (Google sign-in, links from Supabase's default email templates), creates profile, redirects to onboarding/dashboard/reset-password. An expired email link (`error_code=otp_expired`) goes to `/login?error=link_expired` |
+| `/auth/confirm` | Public callback | Target of LifeQuest's email templates: verifies `token_hash` + `type` with `verifyOtp`, so links work on any device; creates profile, redirects to onboarding/dashboard, or to `/reset-password` for a recovery link. Failures go to `/login?error=link_expired` or `reset_link_invalid` |
+| `/reset-password` | Public callback target | Reached only via a valid Supabase recovery session forwarded by `/auth/confirm` or `/auth/callback`; sets a new password. No session redirects to `/login?error=reset_link_invalid` |
 | `/terms` | Public | Terms of Service |
 | `/privacy` | Public | Privacy Policy |
 | `/challenge/[slug]` | Public | Landing page of a published challenge that has a slug (title, copy, cover and day images, day titles, rewards; the cover is the Open Graph image); data via `get_public_challenge` |

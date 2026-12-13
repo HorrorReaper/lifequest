@@ -9,9 +9,72 @@ Supported entry flows include:
 - Email/password sign-in and sign-up.
 - Google OAuth.
 - Password reset (`resetPasswordForEmail` from `/login`, completed at `/reset-password`).
-- Email/OAuth/recovery callback at `/auth/callback`.
+- Google OAuth callback at `/auth/callback`.
+- Email-link landing at `/auth/confirm` (confirm sign-up, reset password, magic link).
 
-The callback exchanges the code, ensures a profile exists, and routes the user to onboarding, the dashboard, or an explicit `next` target (used by the password-reset link to land on `/reset-password`).
+Both routes end the same way (`src/lib/auth-landing.ts`): they create the profile row if it is missing and send the user to onboarding, the dashboard, or an explicit `next` target.
+
+### Email links
+
+`/auth/callback` (`src/app/auth/callback/route.ts`) exchanges a PKCE `code`. The exchange needs the code-verifier cookie stored by the browser that asked for the email, so a link opened on another device or in another browser fails. Supabase's default templates (`{{ .ConfirmationURL }}`) produce exactly such links.
+
+`/auth/confirm` (`src/app/auth/confirm/route.ts`) instead receives `token_hash` and `type` and calls `verifyOtp` itself. Nothing from the original browser is needed, so confirmation and reset links work on any device. Accepted types: `email`, `signup`, `invite`, `magiclink`, `recovery`, `email_change`. Anything else, or a missing token, goes to `/login?error=link_expired` without calling Supabase.
+
+Where the user lands:
+
+| Link | Success | Expired, used or unknown token |
+| --- | --- | --- |
+| `type=recovery` | `/reset-password`, whatever `next` says | `/login?error=reset_link_invalid` (the form opens in reset mode) |
+| other types | safe `next`, else `/onboarding` or `/dashboard` | `/login?error=link_expired` |
+
+Any other verification error goes to `/login?error=auth_callback_failed`. `/auth/callback` also sends Supabase's `error_code=otp_expired` (an expired link from the default template) to `/login?error=link_expired` instead of the generic message.
+
+Links only point at `/auth/confirm` once the templates below are pasted into Supabase (Authentication → Email Templates). They use `{{ .SiteURL }}`, so the Site URL must be the production origin.
+
+Confirm signup (subject: `Confirm your LifeQuest account`):
+
+```html
+<h2>Confirm your email</h2>
+<p>Welcome to LifeQuest. Confirm your email address to start your trail:</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirm my email</a></p>
+<p>If you did not sign up for LifeQuest, you can ignore this email.</p>
+```
+
+Reset password (subject: `Reset your LifeQuest password`):
+
+```html
+<h2>Reset your password</h2>
+<p>Someone asked to reset the password of your LifeQuest account. Choose a new one here:</p>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a></p>
+<p>If you did not ask for this, ignore this email. Your password stays the same.</p>
+```
+
+Magic link (subject: `Your LifeQuest sign-in link`). The app does not send magic links today; the template only matters if that changes:
+
+```html
+<h2>Sign in to LifeQuest</h2>
+<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink">Sign in</a></p>
+<p>If you did not ask for this, you can ignore this email.</p>
+```
+
+The app does not offer email changes or invites either, so those templates can stay as they are.
+
+The order of the Supabase dashboard steps is in [Deployment](../operations/deployment.md#supabase-auth-email-setup).
+
+### Error messages
+
+The forms never show Supabase's `error.message`: it is written for developers, and some of it says more than a sign-in form should ("User already registered"). `describeAuthError` (`src/lib/auth-errors.ts`) maps the stable `error.code` to LifeQuest's wording and falls back to "Something went wrong. Please try again." for anything unknown. `src/components/auth/login-form.tsx` and `src/components/auth/reset-password-form.tsx` both use it.
+
+- `invalid_credentials`: "Wrong email or password." (one message for an unknown address and a wrong password).
+- `email_not_confirmed`: asks to confirm first and shows a "Resend confirmation email" button, which calls `auth.resend({ type: 'signup' })` for the typed address.
+- `user_already_exists` / `email_exists`: "We could not create an account with this email. If you already have one, sign in or reset your password." Supabase only returns this while email confirmation is off. With it on, a sign-up for a known address looks like a new one and no mail is sent, so the form's "Check your email" line also tells people with an account to sign in or reset their password.
+- `over_email_send_rate_limit`, `over_request_rate_limit`: wait a minute and try again.
+- `weak_password`: names the 8-character minimum, or says the password appeared in a breach when Supabase's leaked-password check (`reasons: ['pwned']`) rejected it.
+- `same_password`: the new password must differ from the old one.
+- A network failure (`AuthRetryableFetchError`): check the connection.
+- An expired session on the new-password form: the reset link has expired, request a new one.
+
+The reset-request form always answers "If an account exists for that email, a reset link is on its way." on success, so it does not reveal whether an address has an account.
 
 `next` is attacker-controllable input, since it comes straight from the URL. `src/lib/auth-redirect.ts` (`safeNextPath`) only accepts a same-origin absolute path and rejects protocol-relative values such as `//evil.com` or the `/\evil.com` variant browsers normalize into one, so the callback cannot be turned into an open redirect.
 
@@ -46,9 +109,9 @@ The middleware:
 3. Loads the profile for authenticated users.
 4. Redirects incomplete profiles to `/onboarding`.
 
-Public short-circuits are `/`, `/login`, `/auth/callback`, `/api/waitlist`, `/api/landing-events`, `/api/push/reminders` and `/api/push/evening-review`. The API routes are listed because `/api/:path*` is in the proxy matcher; without the entry a request without a session would be redirected to `/login`. The two push routes are called by the scheduler and guard themselves with `CRON_SECRET`.
+Public short-circuits are `/`, `/login`, `/auth/callback`, `/auth/confirm`, `/api/waitlist`, `/api/landing-events`, `/api/push/reminders` and `/api/push/evening-review`. The API routes are listed because `/api/:path*` is in the proxy matcher; without the entry a request without a session would be redirected to `/login`. The two push routes are called by the scheduler and guard themselves with `CRON_SECRET`.
 
-A signed-out request to `/jarvis` or below is redirected to `/login?next=<path>` (`loginNextFor` in `src/lib/auth-redirect.ts`). `/login` (`src/app/login/page.tsx`) passes the value through `safeNextPath` and then `loginNextFor`, so only a safe `/jarvis` path or one below it reaches `LoginForm`; any other `next` is dropped and the user lands on the dashboard as usual. `LoginForm` returns to that path after a password sign-in and forwards it to `/auth/callback` for Google sign-in. Narrowing it keeps a crafted `/login?next=...` link from sending a freshly signed-in user to an arbitrary page of the app; the password-reset link does not go through `/login`, it targets `/auth/callback?next=/reset-password` directly. `safeNextPath` rejects control characters, whitespace and backslashes anywhere in the value and requires the path to resolve to the same origin, because URL parsers strip tabs and newlines and would otherwise turn `/<TAB>/evil.com` into a cross-origin target.
+A signed-out request to `/jarvis` or below is redirected to `/login?next=<path>` (`loginNextFor` in `src/lib/auth-redirect.ts`). `/login` (`src/app/login/page.tsx`) passes the value through `safeNextPath` and then `loginNextFor`, so only a safe `/jarvis` path or one below it reaches `LoginForm`; any other `next` is dropped and the user lands on the dashboard as usual. `LoginForm` returns to that path after a password sign-in and forwards it to `/auth/callback` for Google sign-in. Narrowing it keeps a crafted `/login?next=...` link from sending a freshly signed-in user to an arbitrary page of the app; the password-reset link does not go through `/login`, it targets `/auth/confirm?type=recovery` (or, with Supabase's default template, `/auth/callback?next=/reset-password`) directly. `safeNextPath` rejects control characters, whitespace and backslashes anywhere in the value and requires the path to resolve to the same origin, because URL parsers strip tabs and newlines and would otherwise turn `/<TAB>/evil.com` into a cross-origin target.
 
 Server pages and route handlers still call `auth.getUser()` themselves. Middleware is routing/session support, not the only authorization control.
 

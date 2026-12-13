@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { describeAuthError, MIN_PASSWORD_LENGTH } from '@/lib/auth-errors'
 import { cn } from '@/lib/utils'
 import { AuthLoadingOverlay } from '@/components/auth/auth-loading-overlay'
 import { Button } from '@/components/ui/button'
@@ -25,14 +26,22 @@ import { Input } from '@/components/ui/input'
 
 type AuthMode = 'signin' | 'signup' | 'reset'
 
-// Codes are set by /auth/callback and the reset-password route, which cannot
-// render UI themselves.
+// Codes are set by /auth/callback, /auth/confirm and the reset-password route,
+// which cannot render UI themselves.
 const ERROR_MESSAGES: Record<string, string> = {
   auth_callback_failed:
     'We could not complete that sign-in. Please try again.',
   reset_link_invalid:
     'That password reset link is invalid or has expired. Request a new one below.',
+  link_expired:
+    'That link has expired or was already used. If you already confirmed your email, just sign in. Otherwise sign in to get a new link.',
 }
+
+// Shown after a sign-up that needs confirmation. Supabase answers a sign-up for
+// an address that already has an account exactly like a new one and sends no
+// mail, so this covers both without saying which it was.
+const SIGNUP_CHECK_EMAIL =
+  'Check your email for a confirmation link. If you already have an account, sign in or reset your password instead.'
 
 const COPY: Record<AuthMode, { title: string; description: string; submit: string }> = {
   signin: {
@@ -68,7 +77,11 @@ export function LoginForm({
   const router = useRouter()
   const supabase = createClient()
 
-  const [mode, setMode] = useState<AuthMode>(defaultSignUp ? 'signup' : 'signin')
+  // An expired reset link lands here with reset_link_invalid; its message
+  // points to the reset form, so open that one.
+  const [mode, setMode] = useState<AuthMode>(
+    errorCode === 'reset_link_invalid' ? 'reset' : defaultSignUp ? 'signup' : 'signin'
+  )
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
@@ -83,6 +96,19 @@ export function LoginForm({
   const [error, setError] = useState<string | null>(
     errorCode ? ERROR_MESSAGES[errorCode] ?? 'Something went wrong. Please try again.' : null
   )
+  // Set when sign-in failed because the address was never confirmed; offers
+  // to send the confirmation email again.
+  const [needsConfirmation, setNeedsConfirmation] = useState(false)
+  const [resending, setResending] = useState(false)
+
+  function showAuthError(
+    authError: Parameters<typeof describeAuthError>[0],
+    context: Parameters<typeof describeAuthError>[1]
+  ) {
+    const described = describeAuthError(authError, context)
+    setError(described.message)
+    setNeedsConfirmation(Boolean(described.needsConfirmation))
+  }
 
   const copy = COPY[mode]
 
@@ -90,6 +116,7 @@ export function LoginForm({
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setNeedsConfirmation(false)
     setMessage(null)
 
     if (mode === 'reset') {
@@ -97,7 +124,7 @@ export function LoginForm({
         redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       })
 
-      if (error) setError(error.message)
+      if (error) showAuthError(error, 'reset-request')
       else {
         // Deliberately not revealing whether the address has an account.
         setMessage(
@@ -118,7 +145,7 @@ export function LoginForm({
       })
 
       if (error) {
-        setError(error.message)
+        showAuthError(error, 'signup')
         setLoading(false)
         return
       }
@@ -133,7 +160,7 @@ export function LoginForm({
         return
       }
 
-      setMessage('Check your email for a confirmation link.')
+      setMessage(SIGNUP_CHECK_EMAIL)
       setLoading(false)
       return
     }
@@ -144,7 +171,7 @@ export function LoginForm({
     })
 
     if (error) {
-      setError(error.message)
+      showAuthError(error, 'signin')
       setLoading(false)
       return
     }
@@ -157,6 +184,7 @@ export function LoginForm({
   async function handleGoogleAuth() {
     setLoading(true)
     setError(null)
+    setNeedsConfirmation(false)
     setMessage(null)
 
     const { error } = await supabase.auth.signInWithOAuth({
@@ -169,14 +197,33 @@ export function LoginForm({
     })
 
     if (error) {
-      setError(error.message)
+      showAuthError(error, 'oauth')
       setLoading(false)
     }
+  }
+
+  async function handleResendConfirmation() {
+    setResending(true)
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+    })
+    setResending(false)
+
+    if (error) {
+      showAuthError(error, 'resend')
+      return
+    }
+    setError(null)
+    setNeedsConfirmation(false)
+    setMessage('A new confirmation link is on its way. Check your inbox and spam folder.')
   }
 
   function switchMode(next: AuthMode) {
     setMode(next)
     setError(null)
+    setNeedsConfirmation(false)
     setMessage(null)
     setShowPassword(false)
   }
@@ -278,7 +325,7 @@ export function LoginForm({
                       // Only enforced when choosing a password. Applying it to
                       // sign-in would block accounts created under an older,
                       // shorter minimum from even submitting the form.
-                      minLength={mode === 'signup' ? 8 : undefined}
+                      minLength={mode === 'signup' ? MIN_PASSWORD_LENGTH : undefined}
                       autoComplete={
                         mode === 'signup' ? 'new-password' : 'current-password'
                       }
@@ -299,18 +346,33 @@ export function LoginForm({
                     </button>
                   </div>
                   {mode === 'signup' && (
-                    <FieldDescription>At least 8 characters.</FieldDescription>
+                    <FieldDescription>At least {MIN_PASSWORD_LENGTH} characters.</FieldDescription>
                   )}
                 </Field>
               )}
 
               {error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
+                <div className="space-y-2">
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                  {needsConfirmation && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleResendConfirmation}
+                      disabled={resending || loading}
+                    >
+                      {resending ? 'Sending…' : 'Resend confirmation email'}
+                    </Button>
+                  )}
+                </div>
               )}
               {message && (
-                <p className="text-sm text-green-600 dark:text-green-400">{message}</p>
+                <p role="status" className="text-sm text-green-600 dark:text-green-400">
+                  {message}
+                </p>
               )}
 
               <Field>
