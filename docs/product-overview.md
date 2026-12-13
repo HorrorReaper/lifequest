@@ -18,14 +18,13 @@ The core loop is:
 
 The public surface contains:
 
-- The primary marketing landing page at `/`.
-- An alternate landing experiment at `/landing2`.
+- The interactive marketing page at `/`. Visitors can earn gear, explore the three steps and six feature previews, schedule a walk, finish a task, answer a daily question and complete a six-step Evening Review. The sample day stays in memory.
 - Login and registration at `/login`.
 - Supabase OAuth/email confirmation callback handling.
 - Terms and privacy pages.
 - A public waitlist form.
 
-`NEXT_PUBLIC_IS_MVP=true` changes the main landing page calls to action from waitlist mode to direct login/get-started mode.
+With `NEXT_PUBLIC_IS_MVP=true`, the main action opens `/login?mode=signup` and a separate link opens `/login`. Otherwise the page offers the waitlist.
 
 ### Authenticated user application
 
@@ -89,4 +88,3 @@ The current release does not include:
 - Health-platform integrations.
 - Licensed exercise images or videos from the imported dataset.
 - A general-audience rollout of admin trackers.
-

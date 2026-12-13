@@ -36,6 +36,10 @@ The build is the final framework-level integration check, not a substitute for t
 
 ## Targeted Vitest usage
 
+For the Trail landing page run `npx vitest run src/components/marketing/StepTrail.test.tsx src/lib/landing-tracker.test.ts src/app/api/waitlist/route.test.ts src/components/dashboard/DashboardGreeting.test.tsx src/app/page.test.tsx`. This covers both launch states, equipping with and without reduced motion, a fresh sample day after reload, independent scene controls, the six-step Evening Review, its three required fields, the separate daily answer, the feature previews, the mocked waitlist request and source attribution for navigation, hero and closing actions.
+
+For a manual check, verify that `/landing2?utm_source=preview` redirects to `/?utm_source=preview`. Open `/` on mobile and desktop with a dark app preference. Check that the trail connects all three previews on scroll and stays clear of the text on small screens. Start the Evening Review in the hero, mark an answer and close it. Under Write, choose Try a reflection and resume the same draft. Reopen the saved review from the hero and the journal feature. Check that the summary awards 25 XP once and the marked answer appears in Metrics & learnings. Check that the trail stays light, the walk changes the scene, and the pack travels from the reward row to the hiker when equipped. With reduced motion, the pack should appear immediately and the sections should stay still. The final hiker and landscape should move together and stop when paused or when reduced motion is enabled. Use a test environment for real signups.
+
 Run one file:
 
 ```bash

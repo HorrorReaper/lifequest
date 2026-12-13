@@ -11,8 +11,8 @@
 
 | Route | Access | Purpose |
 | --- | --- | --- |
-| `/` | Public | Primary marketing page; MVP or waitlist calls to action. Sends anonymous page views and CTA clicks to `/api/landing-events` ([Landing-page traffic](features/landing-traffic.md)) |
-| `/landing2` | Public | Alternate landing page experiment |
+| `/` | Public | Interactive Trail marketing page with a local sample day, waitlist or signup, and [anonymous page views and CTA clicks](features/landing-traffic.md) |
+| `/landing2` | Public | Temporary redirect to `/` in `next.config.ts` (307). Preserves query parameters. |
 | `/login` | Public | Email/password login, sign-up, Google OAuth, and password reset request |
 | `/auth/callback` | Public callback | Exchanges the Supabase PKCE code (Google sign-in, links from Supabase's default email templates), creates profile, redirects to onboarding/dashboard/reset-password. An expired email link (`error_code=otp_expired`) goes to `/login?error=link_expired` |
 | `/auth/confirm` | Public callback | Target of LifeQuest's email templates: verifies `token_hash` + `type` with `verifyOtp`, so links work on any device; creates profile, redirects to onboarding/dashboard, or to `/reset-password` for a recovery link. Failures go to `/login?error=link_expired` or `reset_link_invalid` |

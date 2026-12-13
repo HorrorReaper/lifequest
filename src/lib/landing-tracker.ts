@@ -29,7 +29,7 @@ export function sendLandingEvent(body: LandingEventBody) {
   try {
     const payload = JSON.stringify(body)
     // sendBeacon survives the page being left, which is what a click on a
-    // "Get started" link does.
+    // signup link does.
     if (typeof navigator.sendBeacon === 'function') {
       const queued = navigator.sendBeacon(ENDPOINT, new Blob([payload], { type: 'application/json' }))
       if (queued) return
@@ -60,7 +60,7 @@ export function trackLandingPageview() {
 }
 
 /** Where a call to action sits on the page. Also the label in the admin view. */
-export type LandingCta = 'nav' | 'hero' | 'pricing' | 'sticky'
+export type LandingCta = 'nav' | 'hero' | 'pricing' | 'sticky' | 'closing'
 
 export function trackLandingCta(cta: LandingCta) {
   if (typeof window === 'undefined') return

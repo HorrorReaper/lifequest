@@ -6,17 +6,39 @@ There is no third-party tracker, no cookie and nothing in local or session stora
 
 The privacy policy (`src/app/privacy/page.tsx`, section 7) describes the counting in plain words for visitors.
 
+## Trail landing page
+
+The hero in `src/components/marketing/trail/TrailDemo.tsx` uses the homepage headline and both introductory sentences on desktop and mobile. The headline scales with the width of its text column. The route metadata uses the same wording.
+
+`src/app/page.tsx` composes the public Trail page from `src/components/marketing/trail/`. The page and dialogs use the light Trail palette even with a dark app preference. `src/app/globals.css` excludes descendants of `data-light-surface` from the dark variant. `DashboardGreeting` in `src/components/dashboard/DashboardGreeting.tsx` accepts a caption for embedded scenes. These show their current stage immediately, use a unique label and pause locally without changing the dashboard preference.
+
+The preview begins directly with the app progress bar. The sample starts with one of two habits done, 1,240 XP and 12 coins. `TrailDemo.tsx` calculates the 12-day habit reward with `src/lib/habit-xp.ts` and reads the Day Pack price from `src/lib/avatar.ts`. Visitors check the walk directly in the demo to earn 12 XP and 3 coins. They can undo the walk until they spend the 15 coins. Equipping the pack keeps the habit checked until the page reloads and reveals the access button inside the demo. This page omits the city from the introduction, roadmap and FAQ.
+
+`TrailDay.tsx` shows Write, Complete and Level up as three consecutive rows. The Next links jump to the next row. Each scene can be paused independently. The task pays 5 XP. The level and XP remaining use the same total as the hero.
+
+The Evening Review row in the hero, “Try a reflection” and the journal feature open the same `ReflectionDialog.tsx`. The hero shows the opening question and reward below the Day Pack. After saving, the row opens the summary and the review counts as one of three steps in the landscape alongside the two habits. The six fields and 25 XP in `src/components/marketing/evening-review.ts` are a local snapshot of the system Evening Review. Keep the snapshot in sync when changing the template. The dialog uses the journal field renderer, step progress and validation. The biggest win, tomorrow’s focus and a 1–5 star rating are required. The challenge, learning and energy (1–10) are optional. The draft survives closing. Saving awards XP once and opens a read-only summary. Marked answers appear under Metrics & learnings. The shared text, star and slider controls expose accessible names.
+
+`TrailFeatures.tsx` presents the six product examples from `src/components/marketing/ProductPanels.tsx` with Trail colors and typography. The journal counts input types from `src/lib/field-registry.ts`, excluding display-only elements. The planner moves the walk to the chosen time and reorders the blocks. The daily question has a separate local answer worth 10 XP. Reloading clears all drafts, answers, marks, schedule and rewards. Demo actions have no account writes, network submissions or analytics events.
+
+The heading and preview enter in sequence. Sections below the fold use `src/components/marketing/Reveal.tsx` once as they come into view. `src/components/marketing/StepTrail.tsx` connects the alternating previews with a measured SVG path that fills as visitors scroll. Below 48 rem the Trail page draws short curves in the gaps between stacked steps. Reduced motion shows the complete path immediately. Checking a habit draws the checkmark and lifts the unlocked pack. On equip, `TrailDemo.tsx` measures the thumbnail and the worn pack, then animates the thumbnail to the hiker. Coins and equipment update immediately, including when Web Animations are unavailable or the visitor prefers reduced motion.
+
+`TrailClosingScene.tsx` pairs the walking avatar with the scrolling landscape below the final invitation. It shares the pause button and visibility observer from `src/components/dashboard/SceneMotion.tsx` with the dashboard greeting. Each scene stops off screen and respects reduced motion.
+
+`TrailAccess.tsx` opens the compact variant of `src/components/waitlist/WaitlistModal.tsx` until `NEXT_PUBLIC_IS_MVP=true`. The form sends a real request to `/api/waitlist` with the button location as its source. It skips the waitlist count, keeps unfinished drafts on close and clears the fields after success.
+
+With the flag enabled, the primary links open `/login?mode=signup` and the header also links to `/login`. Privacy and terms use their public routes.
+
 ## What is recorded
 
 | Event | Sent by | When |
 | --- | --- | --- |
-| `pageview` | Browser, `trackLandingPageview` in `src/lib/landing-tracker.ts` | Once each time `src/app/page.tsx` mounts |
-| `cta_click` | Browser, `trackLandingCta` | A click on a waitlist or "Get started" call to action: `nav` (`src/components/layout/Navbar.tsx`), `hero` and `pricing` (`src/components/marketing/PrimaryCta.tsx`), `sticky` (`src/components/marketing/StickyCta.tsx`) |
+| `pageview` | Browser, `trackLandingPageview` in `src/lib/landing-tracker.ts` | Once when `TrailDemo.tsx` mounts on `/` |
+| `cta_click` | Browser, `trackLandingCta` | A click on “Join the waitlist” or “Start for free” in `src/components/marketing/trail/TrailAccess.tsx`. Locations are `nav`, `hero` (after equipping the pack) and `closing`. |
 | `waitlist_signup` | Server, `src/app/api/waitlist/route.ts` | After a new address is saved; not for a duplicate (409) or a honeypot hit |
 
 Each event row (`landing_events`) holds:
 
-- The path, currently always `/` (`TRACKED_LANDING_PATHS` in `src/lib/landing-events.ts`).
+- Client page views and clicks only accept `/` (`TRACKED_LANDING_PATHS` in `src/lib/landing-events.ts`). `next.config.ts` redirects `/landing2` to `/` before rendering, keeping any campaign parameters.
 - The referrer as a host name only, without `www.`; no path or query. A referrer on the site's own host is dropped.
 - `utm_source`, `utm_medium`, `utm_campaign` from the page URL, trimmed, lower-cased, at most 100 characters each.
 - The device bucket `mobile`, `tablet`, `desktop` or `other`, derived on the server from Next's `userAgent()`.

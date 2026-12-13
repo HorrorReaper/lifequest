@@ -119,7 +119,7 @@ Impact: failures are primarily found through browser, Vercel, Supabase, and prov
 
 ## Experimental duplicate surfaces
 
-- `/landing2` and `/dashboard2` remain available beside canonical versions.
+- `/dashboard2` remains available alongside `/dashboard`.
 
 Impact: behavior can drift and future contributors may update the wrong implementation.
 

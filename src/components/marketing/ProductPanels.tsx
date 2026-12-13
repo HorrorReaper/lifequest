@@ -10,6 +10,7 @@ import {
   type ReflectionPrompt,
 } from "@/lib/daily-reflection";
 import { calculateHabitCheckInXp } from "@/lib/habit-xp";
+import { eveningFields, EVENING_XP } from "./evening-review";
 import { useCountUp } from "./useCountUp";
 
 // The product shots, drawn rather than photographed, and clickable where the
@@ -25,11 +26,11 @@ import { useCountUp } from "./useCountUp";
 // follow the in-app theme.
 
 const CARD =
-  "rounded-[1.25rem] border border-[#eae5da] bg-white p-5 shadow-[0_1px_2px_rgba(27,26,23,0.04)]";
-const ROW = "flex items-center gap-3 rounded-xl border border-[#f3efe6] px-3.5 py-3";
-const PILL = "shrink-0 rounded-full bg-[#fdf4e2] px-2.5 py-1 text-[0.76rem] font-bold text-[#9a6200]";
+  "rounded-[1.25rem] border border-[color:var(--shot-edge,#eae5da)] bg-white p-5 shadow-[0_1px_2px_rgba(27,26,23,0.04)]";
+const ROW = "flex items-center gap-3 rounded-xl border border-[color:var(--shot-soft,#f3efe6)] px-3.5 py-3";
+const PILL = "shrink-0 rounded-full bg-[color:var(--shot-tint,#fdf4e2)] px-2.5 py-1 text-[0.76rem] font-bold text-[color:var(--shot-accent,#9a6200)]";
 const PILL_GREEN =
-  "shrink-0 rounded-full bg-[#eaf3ed] px-2.5 py-1 text-[0.76rem] font-bold text-[#3f7d5b]";
+  "shrink-0 rounded-full bg-[color:var(--shot-leaf,#eaf3ed)] px-2.5 py-1 text-[0.76rem] font-bold text-[color:var(--shot-green,#3f7d5b)]";
 
 // ── The numbers, taken from the app rather than invented ─────────────────
 //
@@ -110,8 +111,8 @@ function Row({
     <div className={ROW}>
       {emoji && <span aria-hidden="true" className="shrink-0 text-lg">{emoji}</span>}
       <span className="min-w-0 flex-1">
-        <span className="block text-[0.95rem] font-semibold text-[#1b1a17]">{label}</span>
-        {sub && <span className="block text-[0.8rem] font-medium text-[#6f6b63]">{sub}</span>}
+        <span className="block text-[0.95rem] font-semibold text-[color:var(--shot-ink,#1b1a17)]">{label}</span>
+        {sub && <span className="block text-[0.8rem] font-medium text-[color:var(--shot-muted,#6f6b63)]">{sub}</span>}
       </span>
       {trailing}
     </div>
@@ -333,15 +334,8 @@ const TEMPLATES: TemplateTab[] = [
     id: "evening",
     emoji: "🌙",
     name: "Evening Review",
-    xp: 25,
-    fields: [
-      "What was my biggest win today?",
-      "What challenge did I face?",
-      "What did I learn today?",
-      "Tomorrow I will focus on…",
-      "Rate your day",
-      "Evening energy level",
-    ],
+    xp: EVENING_XP,
+    fields: eveningFields.map((field) => field.label),
   },
   {
     id: "weekly",
@@ -395,10 +389,10 @@ export function TemplatesPanel() {
               aria-selected={selected}
               aria-controls={panelId}
               onClick={() => setActiveId(template.id)}
-              className={`cursor-pointer rounded-full px-3 py-1.5 text-[0.78rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1870b] ${
+              className={`cursor-pointer rounded-full px-3 py-1.5 text-[0.78rem] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--shot-gold,#d1870b)] ${
                 selected
-                  ? "bg-[#1b1a17] text-white"
-                  : "bg-[#f3efe6] text-[#6f6b63] hover:text-[#1b1a17]"
+                  ? "bg-[color:var(--shot-ink,#1b1a17)] text-white"
+                  : "bg-[color:var(--shot-soft,#f3efe6)] text-[color:var(--shot-muted,#6f6b63)] hover:text-[color:var(--shot-ink,#1b1a17)]"
               }`}
             >
               <span aria-hidden="true" className="mr-1">{template.emoji}</span>
@@ -410,7 +404,7 @@ export function TemplatesPanel() {
 
       <div id={panelId} role="tabpanel" className="mt-4">
         <div className="flex items-baseline justify-between gap-3">
-          <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[#1b1a17]">
+          <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[color:var(--shot-ink,#1b1a17)]">
             {active.name}
           </p>
           <span className={PILL}>+{active.xp} XP</span>
@@ -424,7 +418,7 @@ export function TemplatesPanel() {
           {active.fields.map((field) => (
             <p
               key={field}
-              className="rounded-xl border border-[#f3efe6] px-3.5 py-2.5 text-[0.88rem] text-[#6f6b63]"
+              className="rounded-xl border border-[color:var(--shot-soft,#f3efe6)] px-3.5 py-2.5 text-[0.88rem] text-[color:var(--shot-muted,#6f6b63)]"
             >
               {field}
             </p>
@@ -448,9 +442,9 @@ export function StreakPanel() {
   ] as const;
 
   const dotClass = {
-    done: "bg-[#eaf3ed] text-[#3f7d5b]",
-    today: "bg-[#d1870b] text-[#1b1a17]",
-    open: "bg-[#f3efe6] text-[#6f6b63]",
+    done: "bg-[color:var(--shot-leaf,#eaf3ed)] text-[color:var(--shot-green,#3f7d5b)]",
+    today: "bg-[color:var(--shot-gold,#d1870b)] text-[color:var(--shot-ink,#1b1a17)]",
+    open: "bg-[color:var(--shot-soft,#f3efe6)] text-[color:var(--shot-muted,#6f6b63)]",
   };
 
   // Derived rather than typed, so the number beside each habit is what the
@@ -462,10 +456,10 @@ export function StreakPanel() {
   return (
     <div className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[#1b1a17]">
+        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[color:var(--shot-ink,#1b1a17)]">
           This week
         </p>
-        <p className="text-[0.82rem] tabular-nums text-[#6f6b63]">{streak} days running</p>
+        <p className="text-[0.82rem] tabular-nums text-[color:var(--shot-muted,#6f6b63)]">{streak} days running</p>
       </div>
 
       <div className="mt-4 flex gap-1.5">
@@ -478,7 +472,7 @@ export function StreakPanel() {
           </span>
         ))}
       </div>
-      <p className="mt-2.5 text-[0.8rem] text-[#6f6b63]">
+      <p className="mt-2.5 text-[0.8rem] text-[color:var(--shot-muted,#6f6b63)]">
         Every check-in pays {reward.xp} XP at this streak — up from 10 on day one.
       </p>
 
@@ -495,42 +489,51 @@ export function StreakPanel() {
  * The day's question — and the same "give me a different one" the dashboard
  * has, drawing on the same authored list rather than a marketing copy of it.
  */
-export function ReflectionPanel() {
+export function ReflectionPanel({ onWrite, saved }: {
+  onWrite?: (question: string) => void
+  saved?: { question: string; answer: string } | null
+} = {}) {
   const [prompt, setPrompt] = useState<ReflectionPrompt>(REFLECTION_PROMPTS[2]);
 
   return (
     <div className={CARD}>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[#9a6200]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[color:var(--shot-accent,#9a6200)]">
           Today&apos;s question
         </p>
-        <button
+        {!saved && <button
           type="button"
           onClick={() => setPrompt((current) => randomReflectionPrompt(current.id))}
-          className="-mt-1 flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#eae5da] px-2.5 py-1 text-[0.72rem] font-bold text-[#6f6b63] transition-colors hover:border-[#d9d2c4] hover:text-[#1b1a17] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1870b]"
+          className="-mt-1 flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[color:var(--shot-edge,#eae5da)] px-2.5 py-1 text-[0.72rem] font-bold text-[color:var(--shot-muted,#6f6b63)] transition-colors hover:border-[color:var(--shot-line,#d9d2c4)] hover:text-[color:var(--shot-ink,#1b1a17)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--shot-gold,#d1870b)]"
         >
           <RefreshCw className="size-3" aria-hidden="true" />
           Another one
-        </button>
+        </button>}
       </div>
 
       <p
         key={prompt.id}
-        className="mt-2 min-h-[3.4em] [font-family:var(--font-nightfall-display)] text-[1.3rem] font-bold leading-snug text-[#1b1a17] motion-safe:animate-[lq-fade_260ms_ease-out]"
+        className="mt-2 min-h-[3.4em] [font-family:var(--font-nightfall-display)] text-[1.3rem] font-bold leading-snug text-[color:var(--shot-ink,#1b1a17)] motion-safe:animate-[lq-fade_260ms_ease-out]"
       >
-        {prompt.text}
+        {saved?.question ?? prompt.text}
       </p>
 
-      <div className="mt-4 rounded-xl border border-dashed border-[#eae5da] px-3.5 py-4">
-        <p className="text-[0.92rem] text-[#6f6b63]">
-          Whatever comes to mind. No one else reads this.
+      <div className="mt-4 rounded-xl border border-dashed border-[color:var(--shot-edge,#eae5da)] px-3.5 py-4">
+        <p className="text-[0.92rem] text-[color:var(--shot-muted,#6f6b63)]">
+          {saved?.answer ?? "Whatever comes to mind. No one else reads this."}
         </p>
       </div>
 
-      <p className="mt-3.5 w-full rounded-xl bg-[#d1870b] px-5 py-3 text-center text-[0.92rem] font-bold text-[#1b1a17]">
+      {onWrite ? (
+        <button type="button" className="mt-3.5 min-h-11 w-full rounded-xl bg-primary px-4 py-2 font-semibold text-primary-foreground hover:bg-primary/90" onClick={() => onWrite(saved?.question ?? prompt.text)}>
+          {saved ? "Read answer" : "Write about it"}
+        </button>
+      ) : (
+        <p className="mt-3.5 w-full rounded-xl bg-[color:var(--shot-gold,#d1870b)] px-5 py-3 text-center text-[0.92rem] font-bold text-[color:var(--shot-ink,#1b1a17)]">
         Write about it
       </p>
-      <p className="mt-2.5 text-center text-[0.78rem] text-[#6f6b63]">
+      )}
+      <p className="mt-2.5 text-center text-[0.78rem] text-[color:var(--shot-muted,#6f6b63)]">
         {REFLECTION_PROMPTS.length} questions, one a day, in a fixed rotation.
       </p>
     </div>
@@ -580,10 +583,10 @@ export function ToolsPanel() {
   return (
     <div className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[#1b1a17]">
+        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[color:var(--shot-ink,#1b1a17)]">
           Tools
         </p>
-        <span className="text-[0.82rem] text-[#6f6b63]">{TOOLS.length} in the library</span>
+        <span className="text-[0.82rem] text-[color:var(--shot-muted,#6f6b63)]">{TOOLS.length} in the library</span>
       </div>
 
       <div
@@ -607,21 +610,21 @@ export function ToolsPanel() {
               // in a shared class plus an override: two border-colour utilities
               // on one element is a fight settled by stylesheet order, not by
               // which one is written last.
-              className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d1870b] ${
+              className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--shot-gold,#d1870b)] ${
                 selected
-                  ? "border-[#d9d2c4] bg-[#fdf4e2]"
-                  : "border-[#f3efe6] bg-white hover:border-[#eae5da]"
+                  ? "border-[color:var(--shot-line,#d9d2c4)] bg-[color:var(--shot-tint,#fdf4e2)]"
+                  : "border-[color:var(--shot-soft,#f3efe6)] bg-white hover:border-[color:var(--shot-edge,#eae5da)]"
               }`}
             >
               <span
                 aria-hidden="true"
                 className={`grid size-8 shrink-0 place-items-center rounded-lg ${
-                  selected ? "bg-white text-[#9a6200]" : "bg-[#f3efe6] text-[#6f6b63]"
+                  selected ? "bg-white text-[color:var(--shot-accent,#9a6200)]" : "bg-[color:var(--shot-soft,#f3efe6)] text-[color:var(--shot-muted,#6f6b63)]"
                 }`}
               >
                 <Icon className="size-4" />
               </span>
-              <span className="text-[0.95rem] font-semibold text-[#1b1a17]">{tool.title}</span>
+              <span className="text-[0.95rem] font-semibold text-[color:var(--shot-ink,#1b1a17)]">{tool.title}</span>
             </button>
           );
         })}
@@ -631,7 +634,7 @@ export function ToolsPanel() {
         id={panelId}
         role="tabpanel"
         key={active.id}
-        className="mt-3 min-h-[3.2em] rounded-xl border border-dashed border-[#eae5da] px-3.5 py-3 text-[0.88rem] leading-relaxed text-[#6f6b63] motion-safe:animate-[lq-fade_260ms_ease-out]"
+        className="mt-3 min-h-[3.2em] rounded-xl border border-dashed border-[color:var(--shot-edge,#eae5da)] px-3.5 py-3 text-[0.88rem] leading-relaxed text-[color:var(--shot-muted,#6f6b63)] motion-safe:animate-[lq-fade_260ms_ease-out]"
       >
         {active.description}
       </p>
@@ -665,7 +668,7 @@ export function MetricsPanel() {
   return (
     <div className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[#1b1a17]">
+        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[color:var(--shot-ink,#1b1a17)]">
           Hours of sleep
         </p>
         <span className={PILL}>
@@ -677,7 +680,7 @@ export function MetricsPanel() {
       <div className="relative mt-4 h-28">
         <div
           aria-hidden="true"
-          className="absolute inset-x-0 border-t border-dashed border-[#d9d2c4]"
+          className="absolute inset-x-0 border-t border-dashed border-[color:var(--shot-line,#d9d2c4)]"
           style={{ bottom: `${(SLEEP_TARGET / SLEEP_SCALE) * 100}%` }}
         />
         <div className="flex h-full items-end gap-1.5">
@@ -686,8 +689,8 @@ export function MetricsPanel() {
               <div
                 className={`rounded-t-md ${
                   metTarget(night.value, SLEEP_TARGET, "at_least")
-                    ? "bg-[#3f7d5b]"
-                    : "bg-[#eae5da]"
+                    ? "bg-[color:var(--shot-green,#3f7d5b)]"
+                    : "bg-[color:var(--shot-edge,#eae5da)]"
                 }`}
                 style={{ height: `${(night.value / SLEEP_SCALE) * 100}%` }}
               />
@@ -698,24 +701,24 @@ export function MetricsPanel() {
 
       <div className="mt-1.5 flex gap-1.5">
         {SLEEP.map((night, index) => (
-          <span key={index} className="flex-1 text-center text-[0.7rem] font-bold text-[#6f6b63]">
+          <span key={index} className="flex-1 text-center text-[0.7rem] font-bold text-[color:var(--shot-muted,#6f6b63)]">
             {night.day}
           </span>
         ))}
       </div>
-      <p className="mt-2.5 text-[0.8rem] text-[#6f6b63]">
+      <p className="mt-2.5 text-[0.8rem] text-[color:var(--shot-muted,#6f6b63)]">
         {met} of {SLEEP.length} nights on target this week.
       </p>
 
-      <div className="mt-4 border-t border-[#f3efe6] pt-4">
-        <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[#9a6200]">
+      <div className="mt-4 border-t border-[color:var(--shot-soft,#f3efe6)] pt-4">
+        <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[color:var(--shot-accent,#9a6200)]">
           Marked while reflecting
         </p>
         <div className="mt-2.5 flex flex-wrap gap-1.5">
           {INSIGHT_TYPES.map((type) => (
             <span
               key={type.value}
-              className="rounded-full bg-[#f3efe6] px-2.5 py-1 text-[0.76rem] font-bold text-[#6f6b63]"
+              className="rounded-full bg-[color:var(--shot-soft,#f3efe6)] px-2.5 py-1 text-[0.76rem] font-bold text-[color:var(--shot-muted,#6f6b63)]"
             >
               {type.label}
             </span>
@@ -733,12 +736,10 @@ export function MetricsPanel() {
 // the dashboard panel at the top of this file pays for one.
 const DAY_START = "08:00";
 const DAY_END = "18:00";
-const TASK_XP = 5;
 
 const BLOCKS = [
   { time: "09:00", title: "Deep work — the pitch deck" },
   { time: "11:30", title: "Inbox and admin" },
-  { time: "14:00", title: "Move for 20 minutes" },
 ];
 
 const TASKS: Array<{ title: string; priority: "high" | "medium" | "low" }> = [
@@ -747,46 +748,48 @@ const TASKS: Array<{ title: string; priority: "high" | "medium" | "low" }> = [
 ];
 
 const PRIORITY_CLASS: Record<string, string> = {
-  high: "bg-[#fdf4e2] text-[#9a6200]",
-  medium: "bg-[#f3efe6] text-[#6f6b63]",
-  low: "bg-[#f3efe6] text-[#6f6b63]",
+  high: "bg-[color:var(--shot-tint,#fdf4e2)] text-[color:var(--shot-accent,#9a6200)]",
+  medium: "bg-[color:var(--shot-soft,#f3efe6)] text-[color:var(--shot-muted,#6f6b63)]",
+  low: "bg-[color:var(--shot-soft,#f3efe6)] text-[color:var(--shot-muted,#6f6b63)]",
 };
 
 /** Tomorrow, blocked out, with the tasks still waiting for a slot. */
-export function PlannerPanel() {
+export function PlannerPanel({ walkTime = "14:00" }: { walkTime?: string } = {}) {
+  const blocks = [...BLOCKS, { time: walkTime, title: "Move for 20 minutes" }]
+    .sort((a, b) => a.time.localeCompare(b.time));
   return (
     <div className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
-        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[#1b1a17]">
+        <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[color:var(--shot-ink,#1b1a17)]">
           Tomorrow
         </p>
-        <span className="text-[0.82rem] tabular-nums text-[#6f6b63]">
+        <span className="text-[0.82rem] tabular-nums text-[color:var(--shot-muted,#6f6b63)]">
           {DAY_START} – {DAY_END}
         </span>
       </div>
 
       <div className="mt-4 flex flex-col gap-2">
-        {BLOCKS.map((block) => (
+        {blocks.map((block) => (
           <div key={block.time} className="flex items-center gap-3">
-            <span className="w-12 shrink-0 text-[0.78rem] font-bold tabular-nums text-[#6f6b63]">
+            <span className="w-12 shrink-0 text-[0.78rem] font-bold tabular-nums text-[color:var(--shot-muted,#6f6b63)]">
               {block.time}
             </span>
-            <span className="min-w-0 flex-1 rounded-xl border-l-[3px] border-[#d1870b] bg-[#faf7f0] px-3 py-2.5 text-[0.9rem] font-semibold text-[#1b1a17]">
+            <span className="min-w-0 flex-1 rounded-xl border-l-[3px] border-[color:var(--shot-gold,#d1870b)] bg-[color:var(--shot-sheet,#faf7f0)] px-3 py-2.5 text-[0.9rem] font-semibold text-[color:var(--shot-ink,#1b1a17)]">
               {block.title}
             </span>
           </div>
         ))}
       </div>
 
-      <div className="mt-4 border-t border-[#f3efe6] pt-4">
-        <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[#9a6200]">
+      <div className="mt-4 border-t border-[color:var(--shot-soft,#f3efe6)] pt-4">
+        <p className="text-[0.7rem] font-bold uppercase tracking-[0.14em] text-[color:var(--shot-accent,#9a6200)]">
           Waiting for a slot
         </p>
         <div className="mt-2.5 flex flex-col gap-2">
           {TASKS.map((task) => (
             <div key={task.title} className={ROW}>
               <Tick done={false} />
-              <span className="min-w-0 flex-1 text-[0.95rem] font-semibold text-[#1b1a17]">
+              <span className="min-w-0 flex-1 text-[0.95rem] font-semibold text-[color:var(--shot-ink,#1b1a17)]">
                 {task.title}
               </span>
               <span
