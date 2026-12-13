@@ -120,6 +120,18 @@ All admin pages live under the immersive `AdminShell`.
 | `GET /api/admin/nutrition/foods/search?q=` | Trusted admin | Parallel USDA/Open Food Facts search |
 | `GET /api/admin/nutrition/foods/barcode/[code]` | Trusted admin | Barcode lookup with provider fallback |
 | `POST /api/admin/nutrition/foods/import` | Trusted admin | Refetches and caches an external food locally |
+| `GET`/`DELETE /api/integrations/notion` | Trusted admin | Reads the Notion connection (never its secret) / disconnects it ([API](backend/api.md#notion-integration-apiintegrationsnotion)) |
+| `POST /api/integrations/notion/connect` | Trusted admin | Checks a pasted Notion secret, stores it encrypted, lists the shared databases |
+| `GET /api/integrations/notion/data-sources/[id]` | Trusted admin | Columns of one shared database; `list` returns the shared databases |
+| `PUT /api/integrations/notion/mapping` | Trusted admin | Saves the chosen database and column mapping after a type check |
+| `POST /api/integrations/notion/sync` | Trusted admin | Runs one Notion reconcile |
+| `GET`/`DELETE /api/integrations/google-calendar` | Trusted admin | Reads the Google Calendar connection (never its token) / disconnects it ([API](backend/api.md#google-calendar-integration-apiintegrationsgoogle-calendar)) |
+| `GET /api/integrations/google-calendar/connect` | Trusted admin | Starts the Google sign-in (redirect) |
+| `GET /api/integrations/google-calendar/callback` | Trusted admin | Google's redirect target; stores the token and returns to Settings |
+| `GET /api/integrations/google-calendar/calendars` | Trusted admin | The calendars the admin can write to |
+| `PUT /api/integrations/google-calendar/calendar` | Trusted admin | Saves the calendar the plan goes to |
+| `GET /api/integrations/google-calendar/events` | Trusted admin | The plan day's Google events, shown as fixed blocks on `/plan` |
+| `POST /api/integrations/google-calendar/sync` | Trusted admin | Runs one Google Calendar reconcile |
 
 Detailed contracts are in [HTTP API and external providers](./backend/api.md).
 

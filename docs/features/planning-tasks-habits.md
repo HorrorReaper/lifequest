@@ -16,7 +16,7 @@ The step order lives in `src/components/planning/planner-steps.ts` (`PLANNER_STE
 2. **Gratitude** — "What are you grateful for?", the three lines Morning Reflection asks: "I'm grateful for…", "I'm also grateful for…" and "And grateful for…" (the last two marked "Optional"), up to 200 characters each (`PlanGratitude.tsx`). One filled line is required; "Next" without one shows "Write down one thing you are grateful for before moving on." and marks the first line. Spaces alone do not count.
 3. **Intention** — "What should guide today?". Optional.
 4. **Priorities** — "Set your priorities". One main focus (required), one optional second task, and a separate, optional moment to recharge. See [Priorities step](#priorities-step). "Next" turns the chosen priorities into blocks (`buildTodayPlanSchedule`).
-5. **Shape your day** — "Schedule your day". The timeline with "Add to your day". See [Timeline step](#timeline-step). It is the last step: the footer button reads "Save plan" and saves the day (`commitPlan`). Saving is refused, with the reason under the page, while a block is invalid or two blocks overlap. A saved plan counts as a streak day, see [Streak](#streak).
+5. **Shape your day** — "Schedule your day". The timeline with "Add to your day". See [Timeline step](#timeline-step). It is the last step: the footer button reads "Save plan" and saves the day (`commitPlan`). Saving is refused, with the reason under the page, while a block is invalid, two blocks overlap or (with a connected Google Calendar) a block sits on a calendar event. A saved plan counts as a streak day, see [Streak](#streak).
 
 Daily anchors used to be a step of their own between the priorities and the timeline, and a review step used to follow the timeline; both are gone. The footer shows "Back" (on the first step "Dashboard") and "Next", on the last step "Save plan".
 
@@ -47,7 +47,7 @@ Going back from the timeline and changing a priority updates its block: `buildTo
 From top to bottom, in one column of at most 48rem (no side panels):
 
 1. **"Add to your day"**, the step's main action, with "Tasks, habits, reflections, breaks or anything else." beside it.
-2. A conflict banner when blocks overlap: "Two blocks want the same minutes." with "Space them out" (`resolveOverlaps`).
+2. A conflict banner when blocks overlap: "Two blocks want the same minutes." with "Space them out" (`resolveOverlaps`). For a block on a calendar event it reads "A block overlaps a calendar event." (see [Calendar events on the timeline](#calendar-events-on-the-timeline)).
 3. **The timeline** (`src/components/planning/PlanTimeline.tsx`), described below.
 
 There is no day-hours setting, no summary of scheduled and unplanned time and no list of flexible items: the timeline always covers the whole day, 00:00 to 24:00 (`FULL_DAY_START` / `FULL_DAY_END` in `TodayPlanner`, passed to the timeline and both dialogs).
@@ -86,6 +86,10 @@ The planner no longer creates flexible items and no longer lists them: "Also tod
 
 At least one main priority is required to finish the ritual; the plan editor does not ask for one.
 
+### Calendar events on the timeline
+
+Admin experiment. For a trusted admin with a connected Google Calendar, the plan day's Google events are drawn on the timeline as fixed, striped items, and all-day events as chips above it ([details](./google-calendar-sync.md#calendar-events-on-the-timeline)). Blocks can't be dragged onto an event, "Edit block" and "Add to your day" refuse a time on one, "Space them out" moves blocks past events, and a plan with a block on an event is not saved until the block moves. Without a connection, and in the journal's Day planner field, nothing changes: the helpers in `src/lib/today-plan.ts` take the events as an optional `fixed` argument and behave as before without it.
+
 ### Persistence and drafts
 
 The committed plan is stored in `day_plans`. Rich Today Plan metadata is serialized into the notes field with the prefix:
@@ -98,7 +102,7 @@ The envelope preserves legacy free-form notes rather than replacing them. `grati
 
 Before commitment, the planner stores a user-and-date-scoped draft in `sessionStorage` (`lifequest:today-plan:<userId>:<date>`): the metadata, the blocks, and the step it was on as a step id (`"timeline"`). A restored draft shows "Your unfinished plan was restored." and reopens on that step, but never past a missing answer: without a mood on the mood step, without a gratitude line on the gratitude step, without a main focus on the priorities (`furthestStepFor`). Drafts from before the anchors step was folded in carry no step (reopen at the start), an old step index (0–5 of the six-step order) or the name `anchors`; `resolvePlannerStep` maps the old anchors step to the timeline, and the old `review` (or `commit`) step too. The plan editor ignores the stored step. Closing or leaving a dirty plan asks for discard confirmation. No database write occurs until commit, apart from creating a task from a picker or "Add to your day".
 
-Saving is guarded against double taps by a ref, so a second tap while a save runs sends nothing. A failed final save keeps every choice on screen and in the draft, shows "Your plan is still safe in this tab, but it could not be saved." with "Retry save", and stays on the timeline. Removing anything from the plan only changes `day_plans`; tasks, habits, journal templates and their history are separate records.
+Saving is guarded against double taps by a ref, so a second tap while a save runs sends nothing. A failed final save keeps every choice on screen and in the draft, shows "Your plan is still safe in this tab, but it could not be saved." with "Retry save", and stays on the timeline. Removing anything from the plan only changes `day_plans`; tasks, habits, journal templates and their history are separate records. After a successful save, both `savePlanEdits` and `commitPlan` call `requestCalendarSync()` (`src/lib/integrations/google-calendar/request-sync.ts`). For a trusted admin with a connected Google Calendar it sends one fire-and-forget request that brings the calendar up to date ([Google Calendar sync](./google-calendar-sync.md)); for everyone else it does nothing. The save never waits for it.
 
 ### Streak
 

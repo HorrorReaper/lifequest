@@ -1,9 +1,9 @@
-import { authenticatedFoodApi } from '@/lib/nutrition/admin-food-api'
+import { authenticatedAdminApi } from '@/lib/admin-api'
 import { fetchExternalFood } from '@/lib/nutrition/food-providers'
 import type { FoodSource } from '@/lib/nutrition/food-types'
 
 export async function POST(request: Request) {
-  const auth = await authenticatedFoodApi()
+  const auth = await authenticatedAdminApi()
   if (auth.response) return auth.response
   const body = await request.json().catch(() => null) as { source?: FoodSource; externalId?: string } | null
   if (!body?.externalId || !['usda', 'open_food_facts'].includes(body.source ?? '')) {

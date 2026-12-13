@@ -17,11 +17,14 @@ import type { DayPlanBlock, DayPlanCategory } from "@/lib/types";
 import {
   applyBlockTimeChange,
   blocksOverlapping,
+  describeFixedOverlap,
   describeRipple,
+  fixedOverlapping,
   formatPlanMinutes,
   PRIORITY_LABELS,
   shiftEndTime,
   timeToMinutes,
+  type FixedSpan,
 } from "@/lib/today-plan";
 import { cn } from "@/lib/utils";
 
@@ -50,7 +53,11 @@ interface BlockEditorDialogProps {
   onRemove: (block: DayPlanBlock) => void;
   /** For a habit or reflection block: keep it on today's list, without time. */
   onKeepFlexible?: (block: DayPlanBlock) => void;
+  /** Calendar events: a block may not be applied on one. */
+  fixedEvents?: FixedSpan[];
 }
+
+const NO_FIXED: FixedSpan[] = [];
 
 type RippleMode = "carry" | "only";
 
@@ -92,11 +99,13 @@ function BlockForm({
   onApply,
   onRemove,
   onKeepFlexible,
+  fixedEvents = NO_FIXED,
 }: Omit<BlockEditorDialogProps, "block" | "onOpenChange"> & {
   block: DayPlanBlock;
   onClose: () => void;
 }) {
   const [title, setTitle] = useState(block.title);
+  const [opened] = useState({ start: block.start_time, end: block.end_time });
   const [start, setStart] = useState(block.start_time);
   const [end, setEnd] = useState(block.end_time);
   const [category, setCategory] = useState<DayPlanCategory>(block.category);
@@ -116,7 +125,7 @@ function BlockForm({
   const valid = !titleError && !startError && !endError;
 
   const carried = valid
-    ? applyBlockTimeChange(blocks, block.id, { start_time: start, end_time: end })
+    ? applyBlockTimeChange(blocks, block.id, { start_time: start, end_time: end }, fixedEvents)
     : blocks;
   const ripple = valid ? describeRipple(blocks, carried, block.id) : [];
   const result =
@@ -136,6 +145,20 @@ function BlockForm({
   const conflictAtStart =
     conflicts.length > 0 && timeToMinutes(conflicts[0].start_time) < startMinutes;
 
+  // Unlike another block, a calendar event cannot be spaced out later, so
+  // it stops Apply. An event under the new start belongs to that field;
+  // one that begins later, to the end.
+  // A block already on an event when the dialog opened (the event came
+  // later) is exempt while its times are untouched, so a title or type edit
+  // still applies. Any change to a time is checked; the timeline keeps
+  // flagging the block and the plan save still refuses it.
+  const fixedConflict =
+    valid && !(start === opened.start && end === opened.end)
+      ? fixedOverlapping(fixedEvents, startMinutes, endMinutes)[0]
+      : undefined;
+  const fixedText = fixedConflict ? describeFixedOverlap(fixedConflict) : null;
+  const fixedAtStart = fixedConflict ? fixedConflict.startMinutes <= startMinutes : false;
+
   const outsideDay =
     valid &&
     (startMinutes < timeToMinutes(dayStart) || endMinutes > timeToMinutes(dayEnd));
@@ -147,7 +170,7 @@ function BlockForm({
       className="grid gap-5"
       onSubmit={(event) => {
         event.preventDefault();
-        if (!valid) return;
+        if (!valid || fixedConflict) return;
         onApply(
           result.map((item) =>
             item.id === block.id ? { ...item, title: title.trim(), category } : item
@@ -198,7 +221,7 @@ function BlockForm({
             setEnd(shiftEndTime(start, end, value));
             setStart(value);
           }}
-          error={startError}
+          error={startError ?? (fixedAtStart ? fixedText : null)}
           hint={
             conflictText && conflictAtStart ? (
               <span className="text-amber-800 dark:text-amber-200">{conflictText}</span>
@@ -209,7 +232,7 @@ function BlockForm({
           label="Ends"
           value={end}
           onChange={setEnd}
-          error={endError}
+          error={endError ?? (fixedText && !fixedAtStart ? fixedText : null)}
           hint={
             conflictText && !conflictAtStart ? (
               <span className="text-amber-800 dark:text-amber-200">{conflictText}</span>
@@ -325,7 +348,7 @@ function BlockForm({
         <Button type="button" variant="outline" onClick={onClose}>
           Cancel
         </Button>
-        <Button type="submit" disabled={!valid}>
+        <Button type="submit" disabled={!valid || Boolean(fixedConflict)}>
           Apply
         </Button>
       </DialogFooter>

@@ -3,6 +3,13 @@ import type { DayPlanBlock } from "@/lib/types";
 import {
   applyBlockTimeChange,
   buildTodayPlanSchedule,
+  clampMoveToFixed,
+  clampResizeToFixed,
+  describeFixedOverlap,
+  fixedOverlapping,
+  occupiedSpans,
+  timeToMinutes,
+  type FixedSpan,
   calculateTodayPlanCapacity,
   createDefaultTodayPlanMetadata,
   describeTaskDue,
@@ -1054,5 +1061,151 @@ describe("priority blocks follow the priorities", () => {
       metadata: createDefaultTodayPlanMetadata(),
     });
     expect(next.map((block) => block.id)).toEqual(["manual"]);
+  });
+});
+
+describe("fixed spans (calendar events)", () => {
+  const block = (id: string, start: string, end: string): DayPlanBlock => ({
+    id,
+    title: id,
+    start_time: start,
+    end_time: end,
+    category: "deep_work",
+  });
+  const span = (id: string, start: string, end: string): FixedSpan => ({
+    id,
+    title: id,
+    startMinutes: timeToMinutes(start),
+    endMinutes: end === "24:00" ? 24 * 60 : timeToMinutes(end),
+  });
+  const times = (blocks: DayPlanBlock[]) =>
+    Object.fromEntries(blocks.map((item) => [item.id, `${item.start_time}-${item.end_time}`]));
+
+  it("leaves every helper as it was without fixed spans", () => {
+    const day = [block("a", "08:00", "09:00"), block("b", "08:30", "10:00"), block("c", "11:00", "12:00")];
+    expect(occupiedSpans(day, [])).toEqual(occupiedSpans(day));
+    expect(findTimelineGaps(day, 480, 1080, [])).toEqual(findTimelineGaps(day, 480, 1080));
+    expect(timelineSegments(day, 0, 1440, () => false, [])).toEqual(timelineSegments(day, 0, 1440));
+    expect(timelineWindow(day, "09:00", "17:00", [])).toEqual(timelineWindow(day, "09:00", "17:00"));
+    expect(firstFreeStart(day, 480, 60, [])).toBe(firstFreeStart(day, 480, 60));
+    expect(resolveOverlaps(day, [])).toEqual(resolveOverlaps(day));
+    expect(applyBlockTimeChange(day, "a", { end_time: "09:30" }, [])).toEqual(
+      applyBlockTimeChange(day, "a", { end_time: "09:30" })
+    );
+    expect(findTodayPlanBlockProblems(day)).toEqual({
+      invalidBlockIds: [],
+      overlappingBlockIds: ["a", "b"],
+      fixedOverlapBlockIds: [],
+    });
+    expect(clampMoveToFixed(480, 60, 600, [])).toBe(600);
+    expect(clampResizeToFixed(480, 540, 600, [])).toBe(600);
+  });
+
+  it("names the event a span runs into", () => {
+    const fixed = [span("Lunch", "12:00", "13:00"), span("Standup", "10:00", "10:30")];
+    expect(fixedOverlapping(fixed, 600, 615).map((item) => item.id)).toEqual(["Standup"]);
+    // Touching edges are not an overlap.
+    expect(fixedOverlapping(fixed, 630, 720)).toEqual([]);
+    expect(fixedOverlapping(fixed, 540, 800).map((item) => item.id)).toEqual(["Standup", "Lunch"]);
+    expect(describeFixedOverlap(fixed[1])).toBe("Overlaps calendar event “Standup” (10:00–10:30).");
+    expect(describeFixedOverlap(span("Late", "23:30", "24:00"))).toBe(
+      "Overlaps calendar event “Late” (23:30–24:00)."
+    );
+  });
+
+  it("stops a moved block at the edge of the event in its way, from either side", () => {
+    const fixed = [span("Standup", "10:00", "10:30")];
+    // From above: a 60-minute block at 08:00 dragged to 09:40 stops ending at 10:00.
+    expect(clampMoveToFixed(480, 60, 580, fixed)).toBe(540);
+    // From below: a block at 11:00 dragged to 10:15 stops starting at 10:30.
+    expect(clampMoveToFixed(660, 60, 615, fixed)).toBe(630);
+    // Short of the event nothing changes.
+    expect(clampMoveToFixed(480, 60, 520, fixed)).toBe(520);
+    // An event the block already sat on does not hold it.
+    expect(clampMoveToFixed(590, 30, 700, fixed)).toBe(700);
+  });
+
+  it("stops a block being lengthened at the next event", () => {
+    const fixed = [span("Standup", "10:00", "10:30")];
+    expect(clampResizeToFixed(480, 540, 660, fixed)).toBe(600);
+    expect(clampResizeToFixed(480, 540, 570, fixed)).toBe(570);
+    // Shortening is never held.
+    expect(clampResizeToFixed(480, 540, 500, fixed)).toBe(500);
+  });
+
+  it("carries later blocks past an event they would land on", () => {
+    const fixed = [span("Standup", "10:00", "10:30")];
+    const day = [block("a", "08:00", "09:00"), block("b", "09:00", "09:45"), block("c", "09:50", "10:00")];
+    // a grows by 30 minutes: b would be 09:30–10:15 (on the event), c 10:20–10:30.
+    expect(times(applyBlockTimeChange(day, "a", { end_time: "09:30" }, fixed))).toEqual({
+      a: "08:00-09:30",
+      b: "10:30-11:15",
+      c: "11:15-11:25",
+    });
+  });
+
+  it("does not clamp the edited block itself", () => {
+    const fixed = [span("Standup", "10:00", "10:30")];
+    expect(
+      times(applyBlockTimeChange([block("a", "08:00", "09:00")], "a", { start_time: "10:00", end_time: "11:00" }, fixed))
+    ).toEqual({ a: "10:00-11:00" });
+  });
+
+  it("keeps a pushed block inside the day", () => {
+    const fixed = [span("Late", "23:00", "24:00")];
+    const day = [block("a", "20:00", "21:00"), block("b", "22:00", "22:50")];
+    // b would be 22:30–23:20; past the event there is no room, so it ends at 23:59 (and stays flagged).
+    expect(times(applyBlockTimeChange(day, "a", { end_time: "21:30" }, fixed))).toEqual({
+      a: "20:00-21:30",
+      b: "23:09-23:59",
+    });
+  });
+
+  it("spaces blocks out around events", () => {
+    const fixed = [span("Standup", "09:30", "10:30")];
+    const day = [block("a", "08:00", "09:00"), block("b", "09:15", "10:00"), block("c", "11:00", "11:45")];
+    expect(times(resolveOverlaps(day, fixed))).toEqual({
+      a: "08:00-09:00",
+      b: "10:45-11:30",
+      c: "11:45-12:30",
+    });
+  });
+
+  it("leaves a block on an event that runs to midnight where it is", () => {
+    const fixed = [span("Late", "23:00", "24:00")];
+    expect(times(resolveOverlaps([block("a", "23:15", "23:45")], fixed))).toEqual({ a: "23:15-23:45" });
+  });
+
+  it("finds free time around blocks and events", () => {
+    const fixed = [span("Standup", "09:00", "09:30")];
+    expect(firstFreeStart([block("a", "08:00", "09:00")], 480, 60, fixed)).toBe(570);
+    expect(firstFreeStart([], 480, 30, fixed)).toBe(480);
+    expect(firstFreeStart([], 23 * 60, 30, [span("Late", "23:00", "24:00")])).toBeNull();
+  });
+
+  it("reports blocks on an event apart from overlaps between blocks", () => {
+    const fixed = [span("Standup", "10:00", "10:30")];
+    const day = [block("a", "09:30", "10:15"), block("b", "11:00", "12:00"), block("bad", "13:00", "12:00")];
+    expect(findTodayPlanBlockProblems(day, fixed)).toEqual({
+      invalidBlockIds: ["bad"],
+      overlappingBlockIds: [],
+      fixedOverlapBlockIds: ["a"],
+    });
+  });
+
+  it("counts events as busy time on the timeline", () => {
+    const fixed = [span("Standup", "10:00", "10:30")];
+    const day = [block("a", "08:00", "09:00")];
+    expect(findTimelineGaps(day, 480, 720, fixed)).toEqual([
+      { startMinutes: 540, endMinutes: 600 },
+      { startMinutes: 630, endMinutes: 720 },
+    ]);
+    // Without the event, 09:00–14:00 would fold as one free stretch.
+    const folded = timelineSegments(day, 480, 840, () => false, fixed).filter((segment) => segment.collapsed);
+    expect(folded.map((segment) => [segment.startMinutes, segment.endMinutes])).toEqual([[630, 840]]);
+    expect(timelineWindow([], "09:00", "17:00", [span("Early", "07:15", "07:45")])).toEqual({
+      startMinutes: 420,
+      endMinutes: 1020,
+    });
   });
 });

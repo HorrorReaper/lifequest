@@ -46,6 +46,8 @@ NEXT_PUBLIC_APP_URL=https://your-domain.example
 
 When `NEXT_PUBLIC_IS_MVP` is `true`, the landing page directs visitors to authentication. Otherwise it presents the waitlist flow.
 
+`NEXT_PUBLIC_APP_URL` is also the base of the "Link back" column the [Notion export](features/notion-export.md) writes; without it the link uses the origin of the sync request. Set it wherever the Notion export is used.
+
 ## Admin access
 
 Route-level fallback allowlists are server-only:
@@ -123,6 +125,30 @@ SUPABASE_SERVICE_ROLE_KEY=eyJ...
 ```
 
 Never expose either key to browser code. Without one of these keys, the endpoint returns `503` and no account is deleted.
+
+## Integrations (admin experiment)
+
+The [Notion export](./features/notion-export.md) stores an admin's Notion integration secret encrypted. It needs an encryption key and the service-role key (see Account deletion above) in the server environment:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+```
+
+```bash
+INTEGRATIONS_ENCRYPTION_KEY=<the generated value: 32 bytes, base64>
+```
+
+The key is server-only; never put it in a `NEXT_PUBLIC_` variable. Without a valid key the Notion routes answer `503` "Integrations are not configured on this server." and the Settings card says so. Changing the key makes every stored secret unreadable, so the admin has to connect again. The tables come from `supabase/migrations/20261210120000_integration_connections.sql` (next section).
+
+The [Google Calendar sync](./features/google-calendar-sync.md) also needs an OAuth client from Google Cloud (Calendar API enabled, consent screen in Testing with your account as a test user, a "Web application" client with the redirect URI `http://localhost:3000/api/integrations/google-calendar/callback`):
+
+```bash
+GOOGLE_CALENDAR_CLIENT_ID=<client id>
+GOOGLE_CALENDAR_CLIENT_SECRET=<client secret>
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+The redirect URI is built from `NEXT_PUBLIC_APP_URL`, so locally it must be `http://localhost:3000`. Without the client id or secret, the app URL, the encryption key or the service-role key the Google Calendar routes answer `503` and the Settings card says so. Its table comes from `supabase/migrations/20261211120000_google_calendar_sync.sql`.
 
 ## Supabase migrations
 

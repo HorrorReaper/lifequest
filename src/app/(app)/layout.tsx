@@ -10,6 +10,10 @@ import { isPreviewingAsUser, showAdminUi } from '@/lib/admin'
 import { PreviewAsUserBanner } from '@/components/layout/PreviewAsUserBanner'
 import { PREVIEW_BANNER_HEIGHT } from '@/components/layout/preview-banner-height'
 import { fetchShellStats } from '@/lib/shell-stats'
+import { NotionSyncFlag } from '@/components/integrations/NotionSyncFlag'
+import { notionSyncEnabled } from '@/lib/integrations/notion/enabled'
+import { CalendarSyncFlag } from '@/components/integrations/CalendarSyncFlag'
+import { calendarSyncEnabled } from '@/lib/integrations/google-calendar/enabled'
 
 export default async function AppLayout({
   children,
@@ -23,10 +27,12 @@ export default async function AppLayout({
 
   if (!user) redirect('/login')
 
-  const [showAdmin, previewing, stats] = await Promise.all([
+  const [showAdmin, previewing, stats, notionSync, calendarSync] = await Promise.all([
     showAdminUi(user),
     isPreviewingAsUser(),
     fetchShellStats(supabase, user.id),
+    notionSyncEnabled(user),
+    calendarSyncEnabled(user),
   ])
 
   return (
@@ -42,6 +48,8 @@ export default async function AppLayout({
       {previewing && <PreviewAsUserBanner />}
       <AppShell isAdmin={showAdmin} initialStats={stats}>
         {children}
+        <NotionSyncFlag enabled={notionSync} />
+        <CalendarSyncFlag enabled={calendarSync} />
         <ChallengeDayOverlay />
         <StreakOverlay />
         <LevelUpOverlay />

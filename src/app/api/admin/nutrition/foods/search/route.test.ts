@@ -1,23 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { authenticatedFoodApi, searchExternalFoods } = vi.hoisted(() => ({
-  authenticatedFoodApi: vi.fn(),
+const { authenticatedAdminApi, searchExternalFoods } = vi.hoisted(() => ({
+  authenticatedAdminApi: vi.fn(),
   searchExternalFoods: vi.fn(),
 }))
 
-vi.mock('@/lib/nutrition/admin-food-api', () => ({ authenticatedFoodApi }))
+vi.mock('@/lib/admin-api', () => ({ authenticatedAdminApi }))
 vi.mock('@/lib/nutrition/food-providers', () => ({ searchExternalFoods }))
 
 import { GET } from './route'
 
 describe('food search route', () => {
   beforeEach(() => {
-    authenticatedFoodApi.mockResolvedValue({ user: { id: 'admin' }, supabase: {} })
+    authenticatedAdminApi.mockResolvedValue({ user: { id: 'admin' }, supabase: {} })
     searchExternalFoods.mockResolvedValue({ foods: [], providers: { usda: 'ok', openFoodFacts: 'ok' } })
   })
 
   it('passes through authentication failures', async () => {
-    authenticatedFoodApi.mockResolvedValue({ response: Response.json({ error: 'Authentication required.' }, { status: 401 }) })
+    authenticatedAdminApi.mockResolvedValue({ response: Response.json({ error: 'Authentication required.' }, { status: 401 }) })
     const response = await GET(new Request('http://localhost/api/admin/nutrition/foods/search?q=oats'))
     expect(response.status).toBe(401)
   })

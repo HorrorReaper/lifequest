@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { TodayPlanner } from "@/components/planning/TodayPlanner";
 import { showAdminUi } from "@/lib/admin";
+import { calendarSyncEnabled } from "@/lib/integrations/google-calendar/enabled";
 import { createClient } from "@/lib/supabase/server";
 import { dateInTimezone } from "@/lib/dates";
 import type { DayPlanBlock } from "@/lib/types";
@@ -168,6 +169,13 @@ export async function TodayPlanScreen({
 
   const blocks: DayPlanBlock[] = Array.isArray(plan?.blocks) ? plan.blocks : [];
 
+  // The same switch as the after-save sync: a trusted admin with a
+  // connected Google Calendar. Never fails; any doubt is false.
+  const [workoutsEnabled, calendarEventsEnabled] = await Promise.all([
+    showAdminUi(user),
+    calendarSyncEnabled(user),
+  ]);
+
   return (
     <TodayPlanner
       embedded={embedded}
@@ -180,7 +188,8 @@ export async function TodayPlanScreen({
       tasks={tasks}
       habits={habits}
       journals={journals}
-      workoutsEnabled={await showAdminUi(user)}
+      workoutsEnabled={workoutsEnabled}
+      calendarEventsEnabled={calendarEventsEnabled}
       // A day that already has blocks opens straight in the editor: fixing
       // one time should not mean answering mood and priorities again. The
       // full ritual is `?step=ritual`, linked from the editor. Without

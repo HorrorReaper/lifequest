@@ -4,7 +4,12 @@ import type { SupabaseClient, User } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { isAdminUser } from '@/lib/admin'
 
-export async function authenticatedFoodApi(): Promise<
+/**
+ * The check for admin-only API routes: a signed-in user who is an admin
+ * (`isAdminUser`) and carries the trusted `admin` role in the JWT. Returns
+ * either the user with their session client, or the response to send.
+ */
+export async function authenticatedAdminApi(): Promise<
   { user: User; supabase: SupabaseClient; response?: never }
   | { user?: never; supabase?: never; response: Response }
 > {

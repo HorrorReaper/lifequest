@@ -43,6 +43,7 @@ import {
   type AddRequest,
 } from "@/components/planning/AddToDayDialog";
 import { BlockEditorDialog } from "@/components/planning/BlockEditorDialog";
+import { useCalendarEvents } from "@/components/planning/useCalendarEvents";
 import {
   earlierStep,
   furthestStepFor,
@@ -74,6 +75,7 @@ import {
   type TodayPlanOutcome,
 } from "@/lib/today-plan";
 import { cn } from "@/lib/utils";
+import { requestCalendarSync } from "@/lib/integrations/google-calendar/request-sync";
 
 export interface TodayPlannerTask {
   id: string;
@@ -110,6 +112,12 @@ interface TodayPlannerProps {
   habits: TodayPlannerHabit[];
   journals: TodayPlannerJournal[];
   workoutsEnabled: boolean;
+  /**
+   * Load the plan day's Google Calendar events and treat them as fixed
+   * time. Set by the route for a trusted admin whose Google Calendar is
+   * `connected` (`calendarSyncEnabled`).
+   */
+  calendarEventsEnabled?: boolean;
   /**
    * Opens the plan editor on the timeline instead of the six-step ritual.
    *
@@ -315,6 +323,7 @@ export function TodayPlanner({
   habits,
   journals,
   workoutsEnabled,
+  calendarEventsEnabled = false,
   startAt,
   embedded = false,
   returnHref = "/dashboard",
@@ -378,11 +387,14 @@ export function TodayPlanner({
   );
   const isDirty = fingerprint(currentDraft) !== initialFingerprint.current;
   const mainOutcome = roleOutcome(metadata, "must_win");
-  const problems = findTodayPlanBlockProblems(blocks);
+  const calendar = useCalendarEvents(date, calendarEventsEnabled);
+  const fixedEvents = calendar.events;
+  const problems = findTodayPlanBlockProblems(blocks, fixedEvents);
   const canCommit =
     Boolean(mainOutcome?.title.trim()) &&
     problems.invalidBlockIds.length === 0 &&
     problems.overlappingBlockIds.length === 0 &&
+    problems.fixedOverlapBlockIds.length === 0 &&
     !saving;
 
   useEffect(() => {
@@ -708,6 +720,9 @@ export function TodayPlanner({
     if (step === TIMELINE_STEP && problems.overlappingBlockIds.length > 0) {
       return "Two blocks overlap. Choose “Space them out”, or change a start or end time.";
     }
+    if (step === TIMELINE_STEP && problems.fixedOverlapBlockIds.length > 0) {
+      return "A block overlaps a calendar event. Choose “Space them out”, or move the block.";
+    }
     return null;
   }
 
@@ -793,6 +808,9 @@ export function TodayPlanner({
         }).format(new Date())
       );
       window.dispatchEvent(new CustomEvent("lifequest-data-updated"));
+      // The plan's blocks go to Google Calendar for an admin who connected it
+      // (docs/features/google-calendar-sync.md); never awaited.
+      requestCalendarSync();
       router.refresh();
     } catch (error) {
       console.error("Failed to save today plan", error);
@@ -867,6 +885,9 @@ export function TodayPlanner({
         console.error("Failed to count the planned day for the streak", streakError);
       }
       sessionStorage.removeItem(draftKey(userId, date));
+      // The plan's blocks go to Google Calendar for an admin who connected it
+      // (docs/features/google-calendar-sync.md); never awaited.
+      requestCalendarSync();
       window.dispatchEvent(new CustomEvent("lifequest-data-updated"));
       router.push(returnHref);
       router.refresh();
@@ -1214,20 +1235,23 @@ export function TodayPlanner({
                 </p>
               </div>
 
-              {problems.overlappingBlockIds.length > 0 && (
+              {(problems.overlappingBlockIds.length > 0 ||
+                problems.fixedOverlapBlockIds.length > 0) && (
                 <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/35 bg-destructive/8 p-3 text-sm">
                   <TriangleAlert
                     aria-hidden="true"
                     className="size-4 shrink-0 text-destructive"
                   />
                   <p className="min-w-0 flex-1">
-                    Two blocks want the same minutes.
+                    {problems.fixedOverlapBlockIds.length > 0
+                      ? "A block overlaps a calendar event."
+                      : "Two blocks want the same minutes."}
                   </p>
                   <Button
                     type="button"
                     variant="outline"
                     onClick={() => {
-                      setBlocks((current) => resolveOverlaps(current));
+                      setBlocks((current) => resolveOverlaps(current, fixedEvents));
                       setStepError(null);
                     }}
                   >
@@ -1236,13 +1260,36 @@ export function TodayPlanner({
                 </div>
               )}
 
+              {calendar.status === "failed" && (
+                <p className="text-sm text-muted-foreground">
+                  Calendar events couldn&apos;t be loaded. Your plan works without them.
+                </p>
+              )}
+              {calendar.status === "expired" && (
+                <p className="text-sm text-muted-foreground">
+                  Google Calendar access expired. Reconnect in{" "}
+                  <Link
+                    href="/settings"
+                    className="font-medium text-primary underline underline-offset-4"
+                  >
+                    Settings
+                  </Link>
+                  .
+                </p>
+              )}
+
               <div>
                 <PlanTimeline
                   blocks={blocks}
                   dayStart={FULL_DAY_START}
                   dayEnd={FULL_DAY_END}
                   invalidBlockIds={problems.invalidBlockIds}
-                  overlappingBlockIds={problems.overlappingBlockIds}
+                  overlappingBlockIds={[
+                    ...problems.overlappingBlockIds,
+                    ...problems.fixedOverlapBlockIds,
+                  ]}
+                  fixedEvents={fixedEvents}
+                  allDayEvents={calendar.allDay}
                   selectedId={selectedBlockId}
                   onSelect={setSelectedBlockId}
                   onChange={(next) => {
@@ -1251,7 +1298,7 @@ export function TodayPlanner({
                   }}
                   onCreateBlock={(startTime) => {
                     const start = timeToMinutes(startTime);
-                    const next = occupiedSpans(blocks).find(
+                    const next = occupiedSpans(blocks, fixedEvents).find(
                       (span) => span.startMinutes >= start
                     );
                     openAdd({
@@ -1364,6 +1411,7 @@ export function TodayPlanner({
         blocks={blocks}
         dayStart={FULL_DAY_START}
         dayEnd={FULL_DAY_END}
+        fixedEvents={fixedEvents}
         onOpenChange={(open) => {
           if (!open) setSelectedBlockId(null);
         }}
@@ -1381,6 +1429,7 @@ export function TodayPlanner({
         blocks={blocks}
         dayStart={FULL_DAY_START}
         dayEnd={FULL_DAY_END}
+        fixedEvents={fixedEvents}
         allowFlexible={false}
         today={date}
         tasks={taskList}

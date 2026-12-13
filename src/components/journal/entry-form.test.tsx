@@ -19,6 +19,10 @@ vi.mock('@/lib/metrics', async () => {
   const actual = await vi.importActual<typeof import('@/lib/metrics')>('@/lib/metrics')
   return { ...actual, logMetricValue: (...a: unknown[]) => logMetricValue(...a) }
 })
+const { requestNotionSync } = vi.hoisted(() => ({ requestNotionSync: vi.fn() }))
+vi.mock('@/lib/integrations/notion/request-sync', () => ({ requestNotionSync }))
+const { requestCalendarSync } = vi.hoisted(() => ({ requestCalendarSync: vi.fn() }))
+vi.mock('@/lib/integrations/google-calendar/request-sync', () => ({ requestCalendarSync }))
 
 const singleResults: Record<string, unknown> = {
   journal_entries: { id: 'entry-new' },
@@ -134,6 +138,8 @@ async function save() {
 
 beforeEach(() => {
   logMetricValue.mockReset().mockResolvedValue(undefined)
+  requestNotionSync.mockReset()
+  requestCalendarSync.mockReset()
   insertedTables.length = 0
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T22:30:00Z') })
 })
@@ -414,5 +420,75 @@ describe('EntryForm draft', () => {
       const stored = JSON.parse(window.sessionStorage.getItem(draftKey) ?? '{}')
       expect(stored.metricInputs).toEqual({ 'metric-weight': '78' })
     })
+  })
+})
+
+describe('EntryForm Notion sync', () => {
+  it('asks for a Notion sync once the entry is saved', async () => {
+    renderForm()
+    fireEvent.change(stepsInput(), { target: { value: '8200' } })
+    await save()
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(requestNotionSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a Notion sync when an existing entry is edited and saved', async () => {
+    renderForm({
+      existingEntryId: 'entry-old',
+      existingResponses: {
+        'field-steps': { field_id: 'field-steps', value_number: 8200 },
+      } as unknown as React.ComponentProps<typeof EntryForm>['existingResponses'],
+      entryDate: '2026-10-20',
+    })
+    fireEvent.change(stepsInput(), { target: { value: '9000' } })
+    await save()
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(requestNotionSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks for a Notion sync when the entry is saved but a metric write fails', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    logMetricValue.mockRejectedValueOnce(new Error('boom'))
+    renderForm({ linkedMetrics: [weight] })
+    fireEvent.change(weightInput(), { target: { value: '81,6' } })
+    await save()
+    await screen.findByRole('alert')
+    expect(requestNotionSync).toHaveBeenCalledTimes(1)
+    consoleError.mockRestore()
+  })
+})
+
+describe('EntryForm Google Calendar sync', () => {
+  const plannerField = {
+    ...numberField,
+    id: 'field-plan',
+    field_type: 'day_planner',
+    label: 'Plan',
+  } as TemplateField
+
+  it('asks for a calendar sync when a Day planner field with blocks is saved', async () => {
+    renderForm({
+      fields: [plannerField],
+      existingResponses: {
+        'field-plan': {
+          field_id: 'field-plan',
+          value_json: {
+            plan_date: '2026-11-01',
+            blocks: [{ id: 'b1', start_time: '09:00', end_time: '10:00', title: 'Write', category: 'deep_work' }],
+          },
+        },
+      } as unknown as React.ComponentProps<typeof EntryForm>['existingResponses'],
+    })
+    await save()
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(requestCalendarSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask without a Day planner field', async () => {
+    renderForm()
+    fireEvent.change(stepsInput(), { target: { value: '8200' } })
+    await save()
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(requestCalendarSync).not.toHaveBeenCalled()
   })
 })
