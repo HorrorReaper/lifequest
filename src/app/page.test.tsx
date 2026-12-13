@@ -229,20 +229,16 @@ describe('Marketing homepage', () => {
       'Level up',
     ])
     expect(how.getByRole('button', { name: 'Try a reflection' })).toBeTruthy()
-    expect(how.getByRole('link', { name: 'Next to Complete' }).getAttribute('href')).toBe(
-      '#how-complete',
-    )
-    expect(how.getByRole('link', { name: 'Next to Level up' }).getAttribute('href')).toBe(
-      '#how-level-up',
-    )
+    expect(how.queryByRole('link', { name: /^Next/ })).toBeNull()
     expect(how.getByText('160 XP to level 7')).toBeTruthy()
     click(/send the project update/i)
     progress(1245, 12)
     expect(how.getByText('155 XP to level 7')).toBeTruthy()
-    expect(how.getByRole('link', { name: 'View my hiker' }).getAttribute('href')).toBe('#start')
-    click(/^17:00$/)
-    expect(screen.getByText('17:00 – 17:20')).toBeTruthy()
-    expect(screen.getAllByText('17:00')).toHaveLength(2)
+    expect(how.queryByRole('link', { name: 'View my hiker' })).toBeNull()
+    const planner = within(document.getElementById('features')!)
+    expect(planner.getByText('Today')).toBeTruthy()
+    expect(planner.queryByRole('group', { name: 'Schedule a walk' })).toBeNull()
+    expect(planner.getByText('08:30')).toBeTruthy()
     click(/^write about it$/i)
     const daily = await screen.findByRole('dialog', { name: 'Daily reflection' })
     fireEvent.change(within(daily).getByRole('textbox'), { target: { value: 'My daily answer' } })

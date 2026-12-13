@@ -42,8 +42,7 @@
 .action,
 .label,
 .reward,
-.check,
-.slots {
+.check {
   display: flex;
   align-items: center;
 }
@@ -299,23 +298,9 @@
   line-height: 1.3;
   color: var(--foreground);
 }
-.slots,
 .dayText .check {
   gap: 9px;
   margin: 17px 0;
-}
-.slots button {
-  padding: 10px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  font-size: 15px;
-  font-weight: 550;
-  color: var(--foreground);
-}
-.slots button[aria-pressed='true'] {
-  border-color: var(--primary);
-  color: var(--primary);
-  background: var(--accent);
 }
 .action {
   font-weight: 600;
@@ -473,8 +458,7 @@
   }
   .reward,
   .check,
-  .check > span:first-child,
-  .slots button {
+  .check > span:first-child {
     transition:
       background-color 240ms,
       border-color 240ms;
@@ -563,9 +547,6 @@
   }
   .dayText {
     padding: 20px 16px;
-  }
-  .slots button {
-    padding: 10px 12px;
   }
   .title {
     font-size: 20px;

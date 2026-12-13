@@ -753,7 +753,7 @@ const PRIORITY_CLASS: Record<string, string> = {
   low: "bg-[color:var(--shot-soft,#f3efe6)] text-[color:var(--shot-muted,#6f6b63)]",
 };
 
-/** Tomorrow, blocked out, with the tasks still waiting for a slot. */
+/** Today, blocked out, with the tasks still waiting for a slot. */
 export function PlannerPanel({ walkTime = "14:00" }: { walkTime?: string } = {}) {
   const blocks = [...BLOCKS, { time: walkTime, title: "Move for 20 minutes" }]
     .sort((a, b) => a.time.localeCompare(b.time));
@@ -761,7 +761,7 @@ export function PlannerPanel({ walkTime = "14:00" }: { walkTime?: string } = {})
     <div className={CARD}>
       <div className="flex items-baseline justify-between gap-3">
         <p className="[font-family:var(--font-nightfall-display)] text-lg font-extrabold text-[color:var(--shot-ink,#1b1a17)]">
-          Tomorrow
+          Today
         </p>
         <span className="text-[0.82rem] tabular-nums text-[color:var(--shot-muted,#6f6b63)]">
           {DAY_START} – {DAY_END}

@@ -1,4 +1,4 @@
-import { ArrowRight, ListChecks, Mountain, NotebookPen } from 'lucide-react'
+import { ListChecks, Mountain, NotebookPen } from 'lucide-react'
 import { DashboardGreeting } from '@/components/dashboard/DashboardGreeting'
 import { Button } from '@/components/ui/button'
 import { getLevel, getXpProgress } from '@/lib/gamification'
@@ -110,13 +110,11 @@ export function TrailDay({
         </Reveal>
         <StepTrail
           variant="trail"
-          steps={steps.map((step, index) => {
-            const nextStep = steps[index + 1]
+          steps={steps.map((step) => {
             return {
               id: step.id,
               copy: (
                 <div className={styles.stepCopy}>
-                  <p className={styles.eyebrow}>Step {index + 1}</p>
                   <h3>{step.title}</h3>
                   <p className={styles.sub}>{step.body}</p>
                 </div>
@@ -134,14 +132,6 @@ export function TrailDay({
                     {step.content}
                     <div className="mt-auto flex items-center justify-between gap-2 text-sm">
                       <span>{totalXp} XP</span>
-                      <a
-                        className={styles.action}
-                        href={nextStep ? '#' + nextStep.id : '#start'}
-                        aria-label={nextStep ? 'Next to ' + nextStep.title : undefined}
-                      >
-                        {nextStep ? 'Next' : 'View my hiker'}
-                        <ArrowRight size={16} />
-                      </a>
                     </div>
                   </div>
                 </div>
