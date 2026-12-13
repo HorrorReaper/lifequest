@@ -1,4 +1,3 @@
-
 'use client'
 
 import { useState } from 'react'
@@ -27,6 +26,8 @@ export function StarRating({
       {Array.from({ length: max }, (_, i) => i + 1).map((star) => (
         <motion.button
           key={star}
+          aria-label={`${star} of ${max} stars`}
+          aria-pressed={star === value}
           type="button"
           disabled={disabled}
           whileHover={{ scale: 1.05 }}

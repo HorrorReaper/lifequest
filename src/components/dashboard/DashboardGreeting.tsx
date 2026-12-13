@@ -1,12 +1,11 @@
 'use client'
 
 import { Fraunces } from 'next/font/google'
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { Pause, Play } from 'lucide-react'
+import { useEffect, useId, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useTheme } from '@/components/providers/theme-provider'
 import { AvatarFigure } from '@/components/profile/AvatarFigure'
-import { Button } from '@/components/ui/button'
+import { ScenePauseButton, useSceneVisibility } from './SceneMotion'
 import { SpeechBubble } from '@/components/ui/speech-bubble'
 import { DashboardHeroScene } from '@/components/dashboard/DashboardHeroScene'
 import { DashboardOfficeScene, OfficeDesk } from '@/components/dashboard/DashboardOfficeScene'
@@ -42,6 +41,8 @@ interface DashboardGreetingProps {
    * bench (Break). Walking the trail when left out.
    */
   scene?: HeroScene
+  /** A short caption for an embedded scene instead of the dashboard page title. */
+  caption?: string
 }
 
 /**
@@ -136,12 +137,15 @@ export function DashboardGreeting({
   nowMinutes,
   progress,
   scene = TRAIL_SCENE,
+  caption,
 }: DashboardGreetingProps) {
   const { theme } = useTheme()
+  const captionId = useId()
   const office = scene.kind === 'office'
   const jogging = scene.kind === 'exercise'
   const resting = scene.kind === 'break'
-  const line = sceneLine(scene)
+  const embedded = caption !== undefined
+  const line = embedded ? null : sceneLine(scene)
   // Gear the hiker takes off for the scene: cap and pack indoors, the pack
   // for a jog or a sit on the bench.
   const worn = office
@@ -158,7 +162,7 @@ export function DashboardGreeting({
   const [reached, setReached] = useState<DayStage>(0)
 
   useEffect(() => {
-    if (reduceMotion) return
+    if (reduceMotion || embedded) return
     const timers: ReturnType<typeof setTimeout>[] = []
     for (let next = 1; next <= stage; next += 1) {
       timers.push(
@@ -169,15 +173,18 @@ export function DashboardGreeting({
       )
     }
     return () => timers.forEach(clearTimeout)
-  }, [stage, reduceMotion])
+  }, [stage, reduceMotion, embedded])
 
-  const shownStage = reduceMotion ? stage : (Math.min(reached, stage) as DayStage)
+  const shownStage = reduceMotion || embedded ? stage : (Math.min(reached, stage) as DayStage)
 
-  const pausedByViewer = useSyncExternalStore(
+  const savedPause = useSyncExternalStore(
     pausePreference.subscribe,
     pausePreference.get,
     () => false
   )
+  // Pausing an example shouldn't change the signed-in dashboard preference.
+  const [demoPaused, setDemoPaused] = useState(false)
+  const pausedByViewer = embedded ? demoPaused : savedPause
   // The walk starts once the page is live, together with the hero's fade-in:
   // in the server's HTML the CSS would start it before anyone can see it.
   const live = useSyncExternalStore(
@@ -185,23 +192,14 @@ export function DashboardGreeting({
     () => true,
     () => false
   )
-  // No point moving a landscape nobody can see.
-  const heroRef = useRef<HTMLElement | null>(null)
-  const [inView, setInView] = useState(true)
-  useEffect(() => {
-    const node = heroRef.current
-    if (!node || typeof IntersectionObserver === 'undefined') return
-    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting))
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
+  const { ref: heroRef, inView } = useSceneVisibility<HTMLElement>()
 
   return (
     <motion.section
       ref={heroRef}
       data-hero-paused={pausedByViewer || !inView ? 'true' : 'false'}
-      aria-labelledby="dashboard-greeting"
-      initial={{ opacity: 0, y: -8 }}
+      aria-labelledby={embedded ? captionId : 'dashboard-greeting'}
+      initial={embedded ? false : { opacity: 0, y: -8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
       className="relative h-40 overflow-hidden rounded-2xl border shadow-sm sm:h-44"
@@ -235,7 +233,11 @@ export function DashboardGreeting({
         {/* The hiker's speech bubble, its tail pointing right at it. The
             heading inside stays the page's h1. */}
         <SpeechBubble data-slot="hero-bubble">
-          {theme === 'trail' ? (
+          {embedded ? (
+            <p id={captionId} className={`${fraunces.className} text-base leading-tight sm:text-xl`}>
+              {caption}
+            </p>
+          ) : theme === 'trail' ? (
             <h1
               id="dashboard-greeting"
               className={`${fraunces.className} text-lg leading-snug sm:text-2xl`}
@@ -311,17 +313,10 @@ export function DashboardGreeting({
         </div>
       )}
 
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        aria-pressed={pausedByViewer}
-        aria-label={pausedByViewer ? 'Play the scene' : 'Pause the scene'}
-        onClick={() => pausePreference.set(!pausedByViewer)}
-        className="absolute top-1 right-1 z-20 text-foreground/60 hover:text-foreground motion-reduce:hidden"
-      >
-        {pausedByViewer ? <Play className="size-4" /> : <Pause className="size-4" />}
-      </Button>
+      <ScenePauseButton
+        paused={pausedByViewer}
+        onChange={embedded ? setDemoPaused : pausePreference.set}
+      />
     </motion.section>
   )
 }

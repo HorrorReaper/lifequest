@@ -1,4 +1,3 @@
-
 'use client'
 
 import { Input } from '@/components/ui/input'
@@ -111,6 +110,7 @@ export function FieldRenderer({
       {/* Text */}
       {field.field_type === 'text' && (
         <Input
+          aria-label={field.label}
           placeholder={field.placeholder ?? ''}
           value={value.value_text ?? ''}
           onChange={(e) => updateTextValue(e.target.value)}
@@ -122,6 +122,7 @@ export function FieldRenderer({
       {/* Textarea */}
       {field.field_type === 'textarea' && (
         <Textarea
+          aria-label={field.label}
           placeholder={field.placeholder ?? ''}
           value={value.value_text ?? ''}
           onChange={(e) => updateTextValue(e.target.value)}
@@ -161,6 +162,7 @@ export function FieldRenderer({
       {/* Slider */}
       {field.field_type === 'slider' && (
         <SliderInput
+          label={field.label}
           min={(config?.min as number) ?? 1}
           max={(config?.max as number) ?? 10}
           step={(config?.step as number) ?? 1}

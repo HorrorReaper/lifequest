@@ -6,6 +6,7 @@ interface SliderInputProps {
   min: number
   max: number
   step?: number
+  label?: string
   labels?: string[]
   value: number | null
   onChange: (value: number) => void
@@ -16,6 +17,7 @@ export function SliderInput({
   min = 1,
   max = 10,
   step = 1,
+  label,
   labels,
   value,
   onChange,
@@ -27,6 +29,7 @@ export function SliderInput({
     <div className="space-y-3">
       <div className="flex items-center gap-4 rounded-xl border bg-background/70 p-3">
         <Slider
+          thumbLabel={label}
           min={min}
           max={max}
           step={step}

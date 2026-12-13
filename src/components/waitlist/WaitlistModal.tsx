@@ -4,14 +4,18 @@ import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { X, ArrowRight, Check } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 type Props = {
   open: boolean;
   onClose: () => void;
   source?: string;
+  variant?: "default" | "trail";
 };
 
-export default function WaitlistModal({ open, onClose, source = "marketing" }: Props) {
+export default function WaitlistModal({ open, onClose, source = "marketing", variant = "default" }: Props) {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -24,23 +28,25 @@ export default function WaitlistModal({ open, onClose, source = "marketing" }: P
   // Left empty by people, filled in by bots. The route drops anything that
   // arrives with it set.
   const [hp, setHp] = useState("");
-  const supabase = createClient();
-
-  useEffect(() => {
-    if (!open) return;
+  // Keep the draft across closes, but never reopen on an old request result.
+  if (!open && (success || error !== null)) {
     setSuccess(false);
     setError(null);
-    supabase.rpc("waitlist_count").then(({ data }) => {
-      if (typeof data === "number") setCount(data);
-    });
-  }, [open]);
+  }
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || variant === "trail") return;
+    createClient().rpc("waitlist_count").then(({ data }) => {
+      if (typeof data === "number") setCount(data);
+    });
+  }, [open, variant]);
+
+  useEffect(() => {
+    if (!open || variant === "trail") return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, variant]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -91,6 +97,51 @@ export default function WaitlistModal({ open, onClose, source = "marketing" }: P
     setCount((c) => (c == null ? c : c + 1));
   }
 
+  const honeypot = (
+    <input
+      type="text"
+      name="company"
+      tabIndex={-1}
+      autoComplete="off"
+      aria-hidden="true"
+      value={hp}
+      onChange={(e) => setHp(e.target.value)}
+      className="pointer-events-none absolute h-0 w-0 opacity-0"
+    />
+  );
+
+  if (variant === "trail") {
+    return (
+      <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+        <DialogContent data-light-surface="" className="trail-mode max-h-[90dvh] overflow-y-auto rounded-3xl p-6 sm:max-w-md sm:p-8">
+          <DialogTitle className="pr-6 text-2xl font-semibold text-primary">
+            {success ? "You’re on the list!" : "Join the waitlist"}
+          </DialogTitle>
+          <DialogDescription>We’ll email you when LifeQuest is ready for you.</DialogDescription>
+          {success ? <Button onClick={onClose}>Done</Button> : (
+            <form onSubmit={submit} className="space-y-4">
+              {honeypot}
+              <label className="grid gap-2 font-medium">
+                Email address
+                <Input type="email" autoComplete="email" placeholder="you@example.com" value={email}
+                  onChange={(e) => setEmail(e.target.value)} required />
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" className="size-4 accent-primary" checked={earlyAccess}
+                  onChange={(e) => setEarlyAccess(e.target.checked)} />
+                I’d like to receive early access invites.
+              </label>
+              {error && <p role="alert" className="text-destructive">{error}</p>}
+              <Button type="submit" className="w-full" disabled={submitting}>
+                {submitting ? "Joining…" : "Join the waitlist"}
+              </Button>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <AnimatePresence>
       {open && (
@@ -125,10 +176,10 @@ export default function WaitlistModal({ open, onClose, source = "marketing" }: P
                     <Check className="h-7 w-7" />
                   </div>
                   <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-[#1b1a17] [font-family:var(--font-nightfall-display)]">
-                    You're on the list!
+                    You&apos;re on the list!
                   </h2>
                   <p className="text-[#6f6b63]">
-                    We'll email you the moment LifeQuest launches.
+                    We&apos;ll email you the moment LifeQuest launches.
                   </p>
                   <button
                     onClick={onClose}
@@ -159,16 +210,7 @@ export default function WaitlistModal({ open, onClose, source = "marketing" }: P
                     {/* Out of the layout, out of the tab order and hidden from
                         screen readers, so only something filling the form in
                         blind ever puts anything in it. */}
-                    <input
-                      type="text"
-                      name="company"
-                      tabIndex={-1}
-                      autoComplete="off"
-                      aria-hidden="true"
-                      value={hp}
-                      onChange={(e) => setHp(e.target.value)}
-                      className="pointer-events-none absolute h-0 w-0 opacity-0"
-                    />
+                    {honeypot}
                     <input
                       className="w-full rounded-lg border border-[#eae5da] bg-[#fdfcf9] px-4 py-3 text-sm text-[#1b1a17] placeholder:text-[#8d887f] focus:outline-none focus:ring-2 focus:ring-[#d1870b]/35 focus:border-[#d1870b] transition"
                       placeholder="Your name (optional)"
@@ -193,7 +235,7 @@ export default function WaitlistModal({ open, onClose, source = "marketing" }: P
                         onChange={(e) => setInterestedPro(e.target.checked)}
                       />
                       <label htmlFor="interested_pro" className="text-sm text-[#6f6b63]">
-                        I'm interested in the Pro version (advanced features).
+                        I&apos;m interested in the Pro version (advanced features).
                       </label>
                     </div>
                     <div className="flex items-center space-x-2">
@@ -205,7 +247,7 @@ export default function WaitlistModal({ open, onClose, source = "marketing" }: P
                         onChange={(e) => setEarlyAccess(e.target.checked)}
                       />
                       <label htmlFor="early_access" className="text-sm text-[#6f6b63]">
-                        I'd like to receive early access / beta invites.
+                        I&apos;d like to receive early access / beta invites.
                       </label>
                     </div>
                     <div className="flex items-center space-x-2">

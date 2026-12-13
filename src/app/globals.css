@@ -3,7 +3,8 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
-@custom-variant dark (&:is(.dark *));
+/* Public previews can show a light app theme without changing the saved theme. */
+@custom-variant dark (&:is(.dark *):where(:not([data-light-surface] *)));
 @custom-variant white-mode (&:is(.white-mode *));
 @custom-variant trail-mode (&:is(.trail-mode *));
 

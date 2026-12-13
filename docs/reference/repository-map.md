@@ -43,10 +43,9 @@ src/app/
 ├── auth/confirm/            Email-link landing (token hash, any device)
 ├── login/                   Authentication UI
 ├── onboarding/              First-run flow
-├── landing2/                Alternate landing
 ├── terms/                   Terms
 ├── privacy/                 Privacy
-├── page.tsx                 Main landing page
+├── page.tsx                 Interactive Trail marketing page
 ├── layout.tsx               Root HTML/providers/metadata
 └── globals.css              Theme tokens and global styles
 ```

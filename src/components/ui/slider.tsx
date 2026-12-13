@@ -4,12 +4,13 @@ import { cn } from "@/lib/utils"
 
 function Slider({
   className,
+  thumbLabel,
   defaultValue,
   value,
   min = 0,
   max = 100,
   ...props
-}: SliderPrimitive.Root.Props) {
+}: SliderPrimitive.Root.Props & { thumbLabel?: string }) {
   const _values = Array.isArray(value)
     ? value
     : Array.isArray(defaultValue)
@@ -44,6 +45,7 @@ function Slider({
           <SliderPrimitive.Thumb
             data-slot="slider-thumb"
             key={index}
+            aria-label={thumbLabel}
             className="relative block size-5 shrink-0 rounded-full border-2 border-background bg-primary shadow-[0_2px_8px_rgb(0_0_0_/_0.22)] ring-1 ring-foreground/15 ring-ring/40 transition-[color,box-shadow,transform] select-none after:absolute after:-inset-3 hover:scale-110 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:scale-105 active:ring-3 disabled:pointer-events-none disabled:opacity-50"
           />
         ))}
