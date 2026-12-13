@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { TodayPlanScreen } from './TodayPlanScreen'
 
-const mocks = vi.hoisted(() => ({ from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '' }))
+const mocks = vi.hoisted(() => ({ calendarSyncEnabled: vi.fn(async () => true), from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '' }))
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`) } }))
 vi.mock('@/lib/admin', () => ({ showAdminUi: async () => true }))
+vi.mock('@/lib/integrations/google-calendar/enabled', () => ({ calendarSyncEnabled: mocks.calendarSyncEnabled }))
 vi.mock('@/components/planning/TodayPlanner', () => ({ TodayPlanner: () => null }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({
   auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) }, from: mocks.from,
@@ -44,6 +45,13 @@ describe('shared Daily Planner screen', () => {
   it('opens an existing plan in the editor, and the ritual only on request', async () => {
     expect((await TodayPlanScreen({})).props.startAt).toBe('timeline')
     expect((await TodayPlanScreen({ requestedStep: 'ritual' })).props.startAt).toBeUndefined()
+  })
+
+  it('lets the planner load calendar events only with a connected Google Calendar', async () => {
+    mocks.calendarSyncEnabled.mockResolvedValueOnce(true)
+    expect((await TodayPlanScreen({})).props.calendarEventsEnabled).toBe(true)
+    mocks.calendarSyncEnabled.mockResolvedValueOnce(false)
+    expect((await TodayPlanScreen({})).props.calendarEventsEnabled).toBe(false)
   })
 
   it.each(['day_plans', 'tasks', 'profiles'])('refuses to offer an empty replacement when %s fails to load', async (table) => {

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { supabaseUpdateWhere } from '@/lib/supabase/helpers'
 import { DashboardSectionsCard } from '@/components/settings/DashboardSectionsCard'
+import { GoogleCalendarCard } from '@/components/settings/GoogleCalendarCard'
 import { NotionConnectionCard } from '@/components/settings/NotionConnectionCard'
 import { PushReminderCard } from '@/components/settings/PushReminderCard'
 import type { DashboardSectionVisibility } from '@/lib/dashboard-sections'
@@ -244,6 +245,8 @@ export function SettingsForm({
       <PushReminderCard />
 
       {isAdmin && <NotionConnectionCard />}
+
+      {isAdmin && <GoogleCalendarCard />}
 
       {isAdmin && (
         <Card className="border-primary/30 bg-primary/5">

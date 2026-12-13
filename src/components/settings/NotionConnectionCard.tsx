@@ -1,59 +1,29 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { BookOpen, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { MAPPING_FIELDS, MAPPING_LABELS, type NotionConnectionView } from '@/lib/integrations/notion/types'
 import { NotionConnectDialog, type NotionDialogStep } from './NotionConnectDialog'
-
-type Load =
-  | { state: 'loading' }
-  | { state: 'unavailable'; message: string }
-  | { state: 'ready'; view: NotionConnectionView }
-
-function formatTime(iso: string) {
-  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
-}
+import { formatTime, useDisconnect, useIntegrationStatus } from './integration-client'
 
 /** Admin-only Settings card: connect Notion and see how the sync is doing. */
 export function NotionConnectionCard() {
   const router = useRouter()
-  const [load, setLoad] = useState<Load>({ state: 'loading' })
+  const { load, refresh } = useIntegrationStatus<NotionConnectionView>('/api/integrations/notion', 'Notion is unavailable right now.')
   const [dialog, setDialog] = useState<NotionDialogStep | null>(null)
-  const [disconnecting, setDisconnecting] = useState(false)
-
-  const refresh = useCallback(async () => {
-    try {
-      const response = await fetch('/api/integrations/notion', { cache: 'no-store' })
-      const body = await response.json().catch(() => ({}))
-      if (!response.ok) {
-        setLoad({ state: 'unavailable', message: (body as { error?: string }).error ?? 'Notion is unavailable right now.' })
-        return
-      }
-      setLoad({ state: 'ready', view: body as NotionConnectionView })
-    } catch {
-      setLoad({ state: 'unavailable', message: 'Notion is unavailable right now.' })
-    }
-  }, [])
+  const { disconnect, disconnecting, error: disconnectError } = useDisconnect({
+    url: '/api/integrations/notion',
+    confirmMessage: 'Disconnect Notion? Pages already in Notion stay there.',
+    failureMessage: 'Could not disconnect Notion. Try again.',
+    refresh,
+  })
 
   useEffect(() => {
     void refresh()
   }, [refresh])
-
-  async function disconnect() {
-    if (!window.confirm('Disconnect Notion? Pages already in Notion stay there.')) return
-    setDisconnecting(true)
-    try {
-      await fetch('/api/integrations/notion', { method: 'DELETE' })
-    } finally {
-      setDisconnecting(false)
-      void refresh()
-      // Re-renders the (app) layout, which switches the after-save sync off.
-      router.refresh()
-    }
-  }
 
   const view = load.state === 'ready' ? load.view : null
   const mapped = view
@@ -94,6 +64,11 @@ export function NotionConnectionCard() {
         {view?.lastError && (
           <p role="alert" className="text-destructive">
             {view.lastError}
+          </p>
+        )}
+        {disconnectError && (
+          <p role="alert" className="text-destructive">
+            {disconnectError}
           </p>
         )}
 

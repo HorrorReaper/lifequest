@@ -140,6 +140,16 @@ INTEGRATIONS_ENCRYPTION_KEY=<the generated value: 32 bytes, base64>
 
 The key is server-only; never put it in a `NEXT_PUBLIC_` variable. Without a valid key the Notion routes answer `503` "Integrations are not configured on this server." and the Settings card says so. Changing the key makes every stored secret unreadable, so the admin has to connect again. The tables come from `supabase/migrations/20261210120000_integration_connections.sql` (next section).
 
+The [Google Calendar sync](./features/google-calendar-sync.md) also needs an OAuth client from Google Cloud (Calendar API enabled, consent screen in Testing with your account as a test user, a "Web application" client with the redirect URI `http://localhost:3000/api/integrations/google-calendar/callback`):
+
+```bash
+GOOGLE_CALENDAR_CLIENT_ID=<client id>
+GOOGLE_CALENDAR_CLIENT_SECRET=<client secret>
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+```
+
+The redirect URI is built from `NEXT_PUBLIC_APP_URL`, so locally it must be `http://localhost:3000`. Without the client id or secret, the app URL, the encryption key or the service-role key the Google Calendar routes answer `503` and the Settings card says so. Its table comes from `supabase/migrations/20261211120000_google_calendar_sync.sql`.
+
 ## Supabase migrations
 
 Migration files live in `supabase/migrations/`. Apply them in timestamp order using your normal Supabase workflow.

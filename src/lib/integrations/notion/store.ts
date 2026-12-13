@@ -1,38 +1,17 @@
 import 'server-only'
 
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { EMPTY_MAPPING, type ConnectionStatus, type NotionSettings, type SyncedRow } from './types'
+import { checkDbError, createConnectionStore, type ConnectionRow, type ConnectionStore } from '../connection-store'
+import { EMPTY_MAPPING, type NotionSettings, type SyncedRow } from './types'
 
-const PROVIDER = 'notion'
 /** Rows per read; PostgREST caps a response at its `max-rows` (1000 by default). */
 export const SYNCED_PAGE_SIZE = 1000
 
-export interface NotionConnectionRow {
-  id: string
-  userId: string
-  secretCiphertext: string
-  settings: NotionSettings
-  status: ConnectionStatus
-  lastSyncedAt: string | null
-  lastError: string | null
-}
+export type NotionConnectionRow = ConnectionRow<NotionSettings>
 
-export interface NotionStore {
-  getConnection(userId: string): Promise<NotionConnectionRow | null>
+export interface NotionStore extends Omit<ConnectionStore<NotionSettings>, 'saveSecret'> {
   /** A new or replaced secret: status 'setup', earlier settings kept. */
   saveSecret(userId: string, secretCiphertext: string, workspaceName: string | null): Promise<void>
-  saveSettings(userId: string, settings: NotionSettings, status: ConnectionStatus): Promise<void>
-  deleteConnection(userId: string): Promise<void>
-  /** Status 'error' with `message` as the last error; the sync rows stay, so Reconnect picks up where it was. */
-  markBroken(userId: string, message: string): Promise<void>
-  /** The lock token (the `sync_locked_until` value this run set), or null when another run holds the lock. */
-  acquireLock(connectionId: string, seconds: number): Promise<string | null>
-  /** Records the run's outcome and releases the lock, only while `lockToken` is still the stored lock. */
-  finishRun(
-    connectionId: string,
-    lockToken: string,
-    outcome: { error: string | null; status?: ConnectionStatus }
-  ): Promise<void>
   /** Every sync row, read in pages until a short page; throws when any page fails. */
   listSynced(userId: string): Promise<SyncedRow[]>
   countSynced(userId: string): Promise<number>
@@ -41,122 +20,32 @@ export interface NotionStore {
   deleteAllSynced(userId: string): Promise<void>
 }
 
-interface ConnectionRecord {
-  id: string
-  user_id: string
-  secret_ciphertext: string
-  settings: Partial<NotionSettings> | null
-  status: ConnectionStatus
-  last_synced_at: string | null
-  last_error: string | null
-}
-
-function settingsOf(raw: Partial<NotionSettings> | null): NotionSettings {
+function settingsOf(raw: unknown): NotionSettings {
+  const value = (raw ?? null) as Partial<NotionSettings> | null
   return {
-    dataSourceId: raw?.dataSourceId ?? null,
-    dataSourceTitle: raw?.dataSourceTitle ?? null,
-    workspaceName: raw?.workspaceName ?? null,
-    mapping: { ...EMPTY_MAPPING, ...(raw?.mapping ?? {}) },
+    dataSourceId: value?.dataSourceId ?? null,
+    dataSourceTitle: value?.dataSourceTitle ?? null,
+    workspaceName: value?.workspaceName ?? null,
+    mapping: { ...EMPTY_MAPPING, ...(value?.mapping ?? {}) },
   }
-}
-
-function check(error: { message: string } | null) {
-  if (error) throw new Error(error.message)
 }
 
 export function createNotionStore(db: SupabaseClient): NotionStore {
-  const connections = () => db.from('integration_connections')
+  const base = createConnectionStore(db, 'notion', settingsOf)
   const synced = () => db.from('notion_synced_insights')
 
-  async function getConnection(userId: string): Promise<NotionConnectionRow | null> {
-    const { data, error } = await connections()
-      .select('id, user_id, secret_ciphertext, settings, status, last_synced_at, last_error')
-      .eq('user_id', userId)
-      .eq('provider', PROVIDER)
-      .maybeSingle()
-    check(error)
-    if (!data) return null
-    const row = data as ConnectionRecord
-    return {
-      id: row.id,
-      userId: row.user_id,
-      secretCiphertext: row.secret_ciphertext,
-      settings: settingsOf(row.settings),
-      status: row.status,
-      lastSyncedAt: row.last_synced_at,
-      lastError: row.last_error,
-    }
-  }
-
   return {
-    getConnection,
+    ...base,
 
     async saveSecret(userId, secretCiphertext, workspaceName) {
-      const existing = await getConnection(userId)
-      const settings = { ...(existing?.settings ?? settingsOf(null)), workspaceName }
-      const { error } = await connections().upsert(
-        {
-          user_id: userId,
-          provider: PROVIDER,
-          secret_ciphertext: secretCiphertext,
-          settings,
-          status: 'setup',
-          last_error: null,
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'user_id,provider' }
-      )
-      check(error)
-    },
-
-    async saveSettings(userId, settings, status) {
-      const { error } = await connections()
-        .update({ settings, status, last_error: null, updated_at: new Date().toISOString() })
-        .eq('user_id', userId)
-        .eq('provider', PROVIDER)
-      check(error)
+      const existing = await base.getConnection(userId)
+      await base.saveSecret(userId, secretCiphertext, { ...(existing?.settings ?? settingsOf(null)), workspaceName })
     },
 
     async deleteConnection(userId) {
-      const { error: rowsError } = await synced().delete().eq('user_id', userId)
-      check(rowsError)
-      const { error } = await connections().delete().eq('user_id', userId).eq('provider', PROVIDER)
-      check(error)
-    },
-
-    async markBroken(userId, message) {
-      const { error } = await connections()
-        .update({ status: 'error', last_error: message, updated_at: new Date().toISOString() })
-        .eq('user_id', userId)
-        .eq('provider', PROVIDER)
-      check(error)
-    },
-
-    async acquireLock(connectionId, seconds) {
-      const now = new Date()
-      const until = new Date(now.getTime() + seconds * 1000).toISOString()
-      const { data, error } = await connections()
-        .update({ sync_locked_until: until })
-        .eq('id', connectionId)
-        .or(`sync_locked_until.is.null,sync_locked_until.lt.${now.toISOString()}`)
-        .select('id')
-      check(error)
-      return (data ?? []).length > 0 ? until : null
-    },
-
-    async finishRun(connectionId, lockToken, { error: runError, status }) {
-      const now = new Date().toISOString()
-      const { error } = await connections()
-        .update({
-          sync_locked_until: null,
-          last_error: runError,
-          ...(runError ? {} : { last_synced_at: now }),
-          ...(status ? { status } : {}),
-          updated_at: now,
-        })
-        .eq('id', connectionId)
-        .eq('sync_locked_until', lockToken)
-      check(error)
+      const { error } = await synced().delete().eq('user_id', userId)
+      checkDbError(error)
+      await base.deleteConnection(userId)
     },
 
     async listSynced(userId) {
@@ -170,7 +59,7 @@ export function createNotionStore(db: SupabaseClient): NotionStore {
           .order('entry_id', { ascending: true })
           .order('field_id', { ascending: true })
           .range(from, from + SYNCED_PAGE_SIZE - 1)
-        check(error)
+        checkDbError(error)
         const page = (data ?? []) as Row[]
         rows.push(
           ...page.map((row) => ({
@@ -187,7 +76,7 @@ export function createNotionStore(db: SupabaseClient): NotionStore {
 
     async countSynced(userId) {
       const { count, error } = await synced().select('entry_id', { count: 'exact', head: true }).eq('user_id', userId)
-      check(error)
+      checkDbError(error)
       return count ?? 0
     },
 
@@ -203,17 +92,17 @@ export function createNotionStore(db: SupabaseClient): NotionStore {
         },
         { onConflict: 'user_id,entry_id,field_id' }
       )
-      check(error)
+      checkDbError(error)
     },
 
     async deleteSynced(userId, entryId, fieldId) {
       const { error } = await synced().delete().eq('user_id', userId).eq('entry_id', entryId).eq('field_id', fieldId)
-      check(error)
+      checkDbError(error)
     },
 
     async deleteAllSynced(userId) {
       const { error } = await synced().delete().eq('user_id', userId)
-      check(error)
+      checkDbError(error)
     },
   }
 }

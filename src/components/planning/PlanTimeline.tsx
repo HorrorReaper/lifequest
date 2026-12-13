@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { ChevronDown, Plus } from "lucide-react";
+import { CalendarDays, ChevronDown, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PRIORITY_LABELS } from "@/components/planning/BlockEditorDialog";
@@ -9,10 +9,14 @@ import type { DayPlanBlock, DayPlanCategory, DayPlanMissionType } from "@/lib/ty
 import {
   applyBlockTimeChange,
   blockSpanForGap,
+  clampMoveToFixed,
+  clampResizeToFixed,
   COMPRESS_FREE_MINUTES,
   describeRipple,
   findTimelineGaps,
+  fixedSpanTime,
   formatPlanMinutes,
+  type FixedSpan,
   type TimelineGap,
   type TimelineSegment,
   MIN_BLOCK_MINUTES,
@@ -42,6 +46,13 @@ interface PlanTimelineProps {
   onChange: (blocks: DayPlanBlock[]) => void;
   /** Called with "HH:mm" bounds when free time is tapped. */
   onCreateBlock: (startTime: string, endTime: string) => void;
+  /**
+   * Time other calendars hold (the admin's Google events). Drawn in the
+   * column, never moved, and a drag stops at them.
+   */
+  fixedEvents?: FixedSpan[];
+  /** All-day calendar events, shown as chips above the day. */
+  allDayEvents?: { id: string; title: string }[];
 }
 
 /**
@@ -57,6 +68,13 @@ const TINY_BLOCK_MINUTES = 20;
 
 /** Free time this long or longer gets a visible "+ 30m free" label. */
 const LABELLED_GAP_MINUTES = 20;
+
+const NO_FIXED: FixedSpan[] = [];
+const NO_ALL_DAY: { id: string; title: string }[] = [];
+
+/** Diagonal stripes for time another calendar holds. */
+const FIXED_HATCH =
+  "repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 14%, transparent) 0 2px, transparent 2px 8px)";
 
 type DragMode = "move" | "resize";
 
@@ -118,6 +136,8 @@ function accentFor(block: DayPlanBlock) {
  * into one labelled row ("12:00–18:00 · 6h free") that opens on demand, so
  * the day does not begin with a screen of empty hours. Only free time folds:
  * every block keeps its real height and its real distance to its neighbours.
+ * Calendar events (`fixedEvents`) are drawn as fixed, striped items that a
+ * drag stops at; all-day events are chips above the day.
  */
 export function PlanTimeline({
   blocks,
@@ -130,6 +150,8 @@ export function PlanTimeline({
   onSelect,
   onChange,
   onCreateBlock,
+  fixedEvents = NO_FIXED,
+  allDayEvents = NO_ALL_DAY,
 }: PlanTimelineProps) {
   const keyboardHintId = useId();
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -145,8 +167,8 @@ export function PlanTimeline({
   const [showFullDay, setShowFullDay] = useState(true);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
 
-  const { startMinutes, endMinutes } = timelineWindow(blocks, dayStart, dayEnd);
-  const gaps = findTimelineGaps(blocks, startMinutes, endMinutes);
+  const { startMinutes, endMinutes } = timelineWindow(blocks, dayStart, dayEnd, fixedEvents);
+  const gaps = findTimelineGaps(blocks, startMinutes, endMinutes, fixedEvents);
   const foldable = gaps.some(
     (gap) => gap.endMinutes - gap.startMinutes >= COMPRESS_FREE_MINUTES
   );
@@ -158,7 +180,8 @@ export function PlanTimeline({
       blocks,
       startMinutes,
       endMinutes,
-      (gapStart) => showFullDay || expanded.has(gapStart)
+      (gapStart) => showFullDay || expanded.has(gapStart),
+      fixedEvents
     );
   const height = segmentsHeight(segments);
   const foldedStarts = new Set(
@@ -236,32 +259,38 @@ export function PlanTimeline({
 
     if (drag.mode === "move") {
       const duration = drag.originEnd - drag.originStart;
-      const nextStart = Math.min(
+      const wanted = Math.min(
         Math.max(draggedMinute(drag, drag.originStart, event.clientY), 0),
         24 * 60 - 1 - duration
       );
+      // A block stops at a calendar event instead of sliding over it.
+      const nextStart = clampMoveToFixed(drag.originStart, duration, wanted, fixedEvents);
       if (nextStart !== drag.originStart) movedRef.current = true;
       onChange(
-        applyBlockTimeChange(drag.blocks, drag.id, {
-          start_time: minutesToTime(nextStart),
-          end_time: minutesToTime(nextStart + duration),
-        })
+        applyBlockTimeChange(
+          drag.blocks,
+          drag.id,
+          {
+            start_time: minutesToTime(nextStart),
+            end_time: minutesToTime(nextStart + duration),
+          },
+          fixedEvents
+        )
       );
       return;
     }
 
-    const nextEnd = Math.min(
+    const wantedEnd = Math.min(
       Math.max(
         draggedMinute(drag, drag.originEnd, event.clientY),
         drag.originStart + MIN_BLOCK_MINUTES
       ),
       24 * 60 - 1
     );
+    const nextEnd = clampResizeToFixed(drag.originStart, drag.originEnd, wantedEnd, fixedEvents);
     if (nextEnd !== drag.originEnd) movedRef.current = true;
     onChange(
-      applyBlockTimeChange(drag.blocks, drag.id, {
-        end_time: minutesToTime(nextEnd),
-      })
+      applyBlockTimeChange(drag.blocks, drag.id, { end_time: minutesToTime(nextEnd) }, fixedEvents)
     );
   }
 
@@ -302,28 +331,37 @@ export function PlanTimeline({
       (event.key === "ArrowDown" ? 1 : -1) * TIMELINE_DRAG_GRID_MINUTES;
 
     if (event.shiftKey) {
-      const nextEnd = Math.min(
+      const wantedEnd = Math.min(
         Math.max(end + step, start + MIN_BLOCK_MINUTES),
         24 * 60 - 1
       );
       onChange(
-        applyBlockTimeChange(blocks, block.id, {
-          end_time: minutesToTime(nextEnd),
-        })
+        applyBlockTimeChange(
+          blocks,
+          block.id,
+          { end_time: minutesToTime(clampResizeToFixed(start, end, wantedEnd, fixedEvents)) },
+          fixedEvents
+        )
       );
       return;
     }
 
     const duration = end - start;
-    const nextStart = Math.min(
+    const wanted = Math.min(
       Math.max(start + step, 0),
       24 * 60 - 1 - duration
     );
+    const nextStart = clampMoveToFixed(start, duration, wanted, fixedEvents);
     onChange(
-      applyBlockTimeChange(blocks, block.id, {
-        start_time: minutesToTime(nextStart),
-        end_time: minutesToTime(nextStart + duration),
-      })
+      applyBlockTimeChange(
+        blocks,
+        block.id,
+        {
+          start_time: minutesToTime(nextStart),
+          end_time: minutesToTime(nextStart + duration),
+        },
+        fixedEvents
+      )
     );
   }
 
@@ -423,6 +461,20 @@ export function PlanTimeline({
           </Button>
         )}
       </div>
+
+      {allDayEvents.length > 0 && (
+        <ul aria-label="All-day calendar events" className="mb-2 flex flex-wrap gap-2">
+          {allDayEvents.map((event) => (
+            <li
+              key={event.id}
+              className="flex max-w-full items-center gap-1.5 rounded-full border border-dashed border-muted-foreground/40 bg-muted px-3 py-1 text-xs text-muted-foreground"
+            >
+              <CalendarDays aria-hidden="true" className="size-3.5 shrink-0" />
+              <span className="truncate">All day: {event.title}</span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <div className="grid grid-cols-[3.25rem_1fr]">
         <p id={keyboardHintId} className="sr-only">
@@ -584,6 +636,47 @@ export function PlanTimeline({
                 </span>
               </div>
             )}
+
+          {/* Calendar events: time the plan has to fit around. Not
+              focusable and not draggable; taps fall through to nothing,
+              since free time around them is drawn without them. Blocks
+              come after, so a block on an event stays visible and flagged. */}
+          {fixedEvents.length > 0 && (
+            <ul aria-label="Calendar events" className="pointer-events-none absolute inset-0">
+              {fixedEvents.map((event) => {
+                const from = Math.max(event.startMinutes, startMinutes);
+                const to = Math.min(event.endMinutes, endMinutes);
+                if (to <= from) return null;
+                const top = offsetOf(from);
+                const times = `${fixedSpanTime(event.startMinutes)}–${fixedSpanTime(event.endMinutes)}`;
+                const oneLine = event.endMinutes - event.startMinutes < ONE_LINE_MINUTES;
+                return (
+                  <li
+                    key={event.id}
+                    data-slot="calendar-event"
+                    aria-label={`Calendar event: ${event.title}, ${times}. Can't be changed here.`}
+                    className="absolute inset-x-0 left-2 flex flex-col justify-center overflow-hidden rounded-lg border border-dashed border-muted-foreground/40 bg-muted px-3 text-muted-foreground"
+                    style={{
+                      top,
+                      height: Math.max(offsetOf(to) - top, MIN_BLOCK_MINUTES * TIMELINE_PX_PER_MINUTE),
+                      backgroundImage: FIXED_HATCH,
+                    }}
+                  >
+                    <p aria-hidden="true" className="flex min-w-0 items-center gap-1.5 text-sm leading-tight">
+                      <CalendarDays className="size-3.5 shrink-0" />
+                      <span className="truncate font-medium text-foreground/80">{event.title}</span>
+                      <span className="shrink-0 tabular-nums">{times}</span>
+                    </p>
+                    {!oneLine && (
+                      <p aria-hidden="true" className="truncate text-xs">
+                        {event.calendarTitle || "Google Calendar"}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
 
           {ordered.map((block) => {
             const start = timeToMinutes(block.start_time);

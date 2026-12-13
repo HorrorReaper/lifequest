@@ -337,6 +337,50 @@ Request `{ "dataSourceId", "mapping": { "type", "date", "tags", "link" } }`, eac
 
 Runs one reconcile (`runNotionSync` in `src/lib/integrations/notion/sync.ts`) and returns `{ "created", "updated", "trashed", "remaining", "error" }`. `remaining` is the number of changes left for a further run, or `-1` when another run holds the sync lock. `204` with no body when there is no connection or it is not `connected`. The route exports `maxDuration = 60` (seconds). A Notion failure does not change the status code: the run stops at the first failing operation and the message is in `error` (for example after a `401` from Notion the connection becomes `error`).
 
+## Google Calendar integration (`/api/integrations/google-calendar`)
+
+Admin-only routes behind the Settings card that connects Google Calendar and keeps the daily plan as events there ([Google Calendar sync](../features/google-calendar-sync.md)). Implemented under `src/app/api/integrations/google-calendar/`; the shared admin, configuration, token and redirect helpers are in `src/lib/integrations/google-calendar/route-context.ts`.
+
+Shared behaviour:
+
+- `401` / `403` come from `authenticatedAdminApi`, except on `connect` and `callback`, which redirect to Settings instead (see below).
+- `503` `{ "error": "Google Calendar is not configured on this server." }` when `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET`, `NEXT_PUBLIC_APP_URL`, `INTEGRATIONS_ENCRYPTION_KEY` or the Supabase service key is missing.
+- Responses use `Cache-Control: private, no-store`. The refresh token is never returned; access tokens are never stored.
+- `409` `{ "error": "The saved Google access can't be read. Reconnect to continue." }` when the stored token cannot be decrypted, and `409` `{ "error": "Google Calendar access expired. Reconnect to continue." }` when Google answers `invalid_grant` or `401` (the refresh token expires after 7 days while the consent screen is in Testing). Either way the connection is set to status `error` with that message first.
+- Any other Google failure answers `502` with `{ "error": "Google Calendar: <Google's message>" }`, except on `POST /sync`, which reports failures in the body. Each Google request times out after 15 s; a `429` or a rate-limit `403` is retried once, and so is a `5xx` except on the insert (`POST`) that creates an event, which Google may already have applied.
+
+### `GET /api/integrations/google-calendar`
+
+Returns a `CalendarConnectionView`: `status` (`none`, `setup`, `connected` or `error`), `calendarId`, `calendarTitle`, `lastSyncedAt`, `lastError` and `syncedCount` (blocks with an event). Without a connection: `status: "none"`, the rest `null` and `syncedCount: 0`.
+
+### `DELETE /api/integrations/google-calendar`
+
+Revokes the refresh token at Google (best effort), then deletes the connection and its sync rows. The events already in Google stay. Returns `{ "ok": true }`.
+
+### `GET /api/integrations/google-calendar/connect`
+
+Opened as a page, not with `fetch`. Sets the `lq_gcal_oauth` cookie (`httpOnly`, `SameSite=Lax`, path `/api/integrations/google-calendar`, 10 minutes, `Secure` outside development) holding a random `state` and the PKCE verifier, then answers `303` to Google's consent screen (offline access, consent always shown, both scopes). A signed-out or non-admin request redirects to `/settings?google-calendar=error&reason=forbidden`; missing configuration to `…&reason=config`.
+
+### `GET /api/integrations/google-calendar/callback`
+
+Google's redirect target. Always clears the cookie and answers `303` to `/settings?google-calendar=connected`, or to `/settings?google-calendar=error&reason=<code>`: `forbidden`, `config`, `state` (cookie missing or expired, or a different `state`), `denied` (cancelled at Google), `exchange` (Google refused the code), `scopes` (a scope was not granted; the token is revoked) or `failed` (storing it failed). On success the refresh token is stored encrypted with status `setup`; a reconnect keeps the chosen calendar and the sync rows.
+
+### `GET /api/integrations/google-calendar/calendars`
+
+`{ "calendars": [{ "id", "title", "primary" }] }`: the calendars the admin can write to (`minAccessRole=writer`), primary first. `409` `Connect Google Calendar first.` without a connection.
+
+### `PUT /api/integrations/google-calendar/calendar`
+
+Request `{ "calendarId" }`. The id must be one of the writable calendars, else `400` `Choose one of your calendars.` Saves `calendarId` and `calendarTitle`, sets the status to `connected`, and returns `{ "ok": true, "calendarId", "calendarTitle" }`. `409` without a connection.
+
+### `GET /api/integrations/google-calendar/events?date=YYYY-MM-DD`
+
+The plan day's events for `/plan`, which shows them as fixed blocks ([Calendar events on the timeline](../features/google-calendar-sync.md#calendar-events-on-the-timeline)). Returns `{ "events": [{ "id", "title", "calendarTitle", "startMinutes", "endMinutes" }], "allDay": [{ "id", "title" }] }`. Minutes count from 00:00 of the date in the profile timezone (`profiles.timezone`, `UTC` when empty), from `0` to `1440`; an event crossing midnight is cut at it. Built by `loadBusyEvents` in `src/lib/integrations/google-calendar/busy.ts` from every calendar ticked as visible in Google (`selected: true`). Calendars answering `404`, or `403` other than a rate limit or quota, are skipped; a rate-limited calendar, or one over its quota (`403` with reason `dailyLimitExceeded` or `quotaExceeded`, not retried), fails the request with `502` instead of leaving a gap. Left out: LifeQuest's own synced events, cancelled events, timed events marked free and events the admin declined. `allDay` also holds all-day events marked free, timed events that cover the whole plan day and Out-of-office events (they do not block time). An untitled event is "Busy". Nothing is stored. `204` with no body when the connection is missing or not `connected`; `400` `Give the date as YYYY-MM-DD.`; `409` when access expired or the token can't be read (the connection is set to `error`); `502` for another Google failure.
+
+### `POST /api/integrations/google-calendar/sync`
+
+Runs one reconcile (`runCalendarSync` in `src/lib/integrations/google-calendar/sync.ts`) and returns `{ "created", "updated", "deleted", "remaining", "error" }`. `remaining` is the number of writes left for a further run, or `-1` when another run holds the lock; the after-save trigger asks again after 3 s (at most 3 times) while it is not 0. `204` with no body when there is no connection or it is not `connected`. The route exports `maxDuration = 60`. A Google failure does not change the status code: the run stops at the first failing write and the message is in `error`.
+
 ## External service configuration
 
 | Variable | Used by | Notes |

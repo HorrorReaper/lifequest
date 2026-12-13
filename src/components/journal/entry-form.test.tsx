@@ -21,6 +21,8 @@ vi.mock('@/lib/metrics', async () => {
 })
 const { requestNotionSync } = vi.hoisted(() => ({ requestNotionSync: vi.fn() }))
 vi.mock('@/lib/integrations/notion/request-sync', () => ({ requestNotionSync }))
+const { requestCalendarSync } = vi.hoisted(() => ({ requestCalendarSync: vi.fn() }))
+vi.mock('@/lib/integrations/google-calendar/request-sync', () => ({ requestCalendarSync }))
 
 const singleResults: Record<string, unknown> = {
   journal_entries: { id: 'entry-new' },
@@ -137,6 +139,7 @@ async function save() {
 beforeEach(() => {
   logMetricValue.mockReset().mockResolvedValue(undefined)
   requestNotionSync.mockReset()
+  requestCalendarSync.mockReset()
   insertedTables.length = 0
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T22:30:00Z') })
 })
@@ -452,5 +455,40 @@ describe('EntryForm Notion sync', () => {
     await screen.findByRole('alert')
     expect(requestNotionSync).toHaveBeenCalledTimes(1)
     consoleError.mockRestore()
+  })
+})
+
+describe('EntryForm Google Calendar sync', () => {
+  const plannerField = {
+    ...numberField,
+    id: 'field-plan',
+    field_type: 'day_planner',
+    label: 'Plan',
+  } as TemplateField
+
+  it('asks for a calendar sync when a Day planner field with blocks is saved', async () => {
+    renderForm({
+      fields: [plannerField],
+      existingResponses: {
+        'field-plan': {
+          field_id: 'field-plan',
+          value_json: {
+            plan_date: '2026-11-01',
+            blocks: [{ id: 'b1', start_time: '09:00', end_time: '10:00', title: 'Write', category: 'deep_work' }],
+          },
+        },
+      } as unknown as React.ComponentProps<typeof EntryForm>['existingResponses'],
+    })
+    await save()
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(requestCalendarSync).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask without a Day planner field', async () => {
+    renderForm()
+    fireEvent.change(stepsInput(), { target: { value: '8200' } })
+    await save()
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(requestCalendarSync).not.toHaveBeenCalled()
   })
 })

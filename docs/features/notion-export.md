@@ -6,9 +6,9 @@ An admin-only experiment. A trusted admin can connect their own Notion workspace
 
 - Only answers labelled `win`, `idea` or `learning` (`journal_responses.insight_type`) are sent. One answer is one Notion page. Unlabelled answers, `problem` and `decision` labels, whole entries and `journal_learnings` rows are not sent.
 - One way: LifeQuest to Notion. Nothing is read back from Notion, and edits made there are overwritten when the answer changes in LifeQuest ([Known constraints](../reference/known-limitations.md#notion-export)).
-- Admins only, in two layers ([Authentication, authorization, and privacy](../backend/auth-security.md#integrations-notion-export)). The Settings card is shown when `showAdminUi` is true: `isAdminUser`, which also accepts the `ADMIN_EMAILS` / `ADMIN_USER_IDS` allowlists, and not while previewing the app as a normal user. Every API route (`authenticatedAdminApi`) and the after-save trigger (`notionSyncEnabled`) additionally require the trusted `app_metadata.role = admin`. An allowlisted admin without the trusted role therefore sees the card, but each call answers 403 "Trusted admin access required.", which the card shows; a trusted admin previewing as a normal user does not see the card.
+- Admins only, in two layers ([Authentication, authorization, and privacy](../backend/auth-security.md#integrations-notion-export-google-calendar-sync)). The Settings card is shown when `showAdminUi` is true: `isAdminUser`, which also accepts the `ADMIN_EMAILS` / `ADMIN_USER_IDS` allowlists, and not while previewing the app as a normal user. Every API route (`authenticatedAdminApi`) and the after-save trigger (`notionSyncEnabled`) additionally require the trusted `app_metadata.role = admin`. An allowlisted admin without the trusted role therefore sees the card, but each call answers 403 "Trusted admin access required.", which the card shows; a trusted admin previewing as a normal user does not see the card.
 - There is no OAuth: the admin pastes the secret of a Notion internal integration. The secret is stored encrypted and never sent back to the browser.
-- Not included: reading anything back, scheduled background syncs, non-admin users, Google Calendar (a second integration that would reuse `integration_connections`).
+- Not included: reading anything back, scheduled background syncs, non-admin users. A second integration, [Google Calendar sync](./google-calendar-sync.md), reuses `integration_connections`.
 
 The design is in `docs/superpowers/specs/2026-12-10-notion-export-design.md`; where it and this page differ, this page describes the code.
 
@@ -24,7 +24,7 @@ The card "Notion (experiment)" is rendered in Settings (`/settings`) only when `
 | `connected` | Workspace and database name, a line with the mapped columns, the number of pages and "Last synced ..." (browser locale), the last error if any, **Edit mapping** (dialog at step 3) and **Disconnect** |
 | `error` | The last error and **Reconnect** (dialog at step 1) |
 
-**Disconnect** asks "Disconnect Notion? Pages already in Notion stay there." and calls `DELETE /api/integrations/notion`.
+**Disconnect** asks "Disconnect Notion? Pages already in Notion stay there." and calls `DELETE /api/integrations/notion`. If the request is refused or cannot be sent, the card shows "Could not disconnect Notion. Try again." and reloads its status. The status loading, the JSON helper `call`, the time format and this disconnect flow are shared with the Google Calendar card in `src/components/settings/integration-client.ts`.
 
 `NotionConnectDialog` (`src/components/settings/NotionConnectDialog.tsx`, built on `src/components/ui/dialog.tsx`) has three steps:
 
@@ -137,7 +137,8 @@ See [Testing and quality checks](../operations/testing.md#notion-export). The No
 ## Source locations
 
 - `src/lib/integrations/crypto.ts`: secret encryption and the configured check.
+- `src/lib/integrations/`: `connection-store.ts` (the connection row, lock and run outcome, shared with Google Calendar), `secret.ts` (decrypt or mark broken), `http.ts` (the JSON helper), `enabled.ts` (the "connected" check behind `notionSyncEnabled`), `types.ts`.
 - `src/lib/integrations/notion/`: `client.ts` (API client), `insights.ts` (answers to insights), `properties.ts` (page properties and body), `plan.ts` (reconcile plan), `sync.ts` (the run), `store.ts` (tables), `route-context.ts` (admin and configuration check for the routes), `enabled.ts` and `request-sync.ts` (after-save trigger), `types.ts`.
 - `src/app/api/integrations/notion/`: the routes, documented in [HTTP API](../backend/api.md#notion-integration-apiintegrationsnotion).
-- `src/components/settings/NotionConnectionCard.tsx`, `src/components/settings/NotionConnectDialog.tsx`, `src/components/integrations/NotionSyncFlag.tsx`.
+- `src/components/settings/NotionConnectionCard.tsx`, `src/components/settings/NotionConnectDialog.tsx`, `src/components/settings/integration-client.ts`, `src/components/integrations/NotionSyncFlag.tsx`.
 - `supabase/migrations/20261210120000_integration_connections.sql`.
