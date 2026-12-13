@@ -122,6 +122,17 @@ The morning reminder adds `20261118120000_daily_plan_reminders.sql`. Apply it be
 The Notion export adds `supabase/migrations/20261210120000_integration_connections.sql` (`integration_connections` and `notion_synced_insights`). It is additive. Apply it and set `INTEGRATIONS_ENCRYPTION_KEY` before deploying, and make sure `NEXT_PUBLIC_APP_URL` is the public URL, since the "Link back" column in Notion is built from it (otherwise from the origin of the sync request). Without the key the Settings card for admins says the integration is not configured; without the migration the routes fail with a `500` and the card says "Notion is unavailable right now." In both cases `notionSyncEnabled` returns false and nothing else is affected.
 
 The Google Calendar sync adds `supabase/migrations/20261211120000_google_calendar_sync.sql`: it widens the `integration_connections` provider check to `google_calendar` and adds `calendar_synced_blocks`. It is additive and needs the Notion migration first. Without it, connecting fails at the callback (`reason=failed`) and `calendarSyncEnabled` returns false; nothing else is affected.
+## Supabase Auth email setup
+
+Sign-up confirmation and password reset depend on settings in the Supabase dashboard that are not in the repository. Do them in this order, so no email ever points at a route that is not deployed yet:
+
+1. Deploy the code with `/auth/confirm` (`src/app/auth/confirm/route.ts`). Links from the default templates keep working through `/auth/callback` in the meantime.
+2. Authentication → URL Configuration: Site URL `https://uselifequest.com`; Redirect URLs include `https://uselifequest.com/**` (and `http://localhost:3000/**` for local development). The templates build their links from the Site URL, and `redirectTo` values outside the list are ignored.
+3. Authentication → Emails → SMTP Settings: turn on custom SMTP with a verified sender domain (for example Resend: host `smtp.resend.com`, port `465`, user `resend`, password a Resend API key, sender `no-reply@uselifequest.com`). Supabase's built-in mailer only delivers to the project's team members and sends very few emails per hour. Then raise the email rate limit under Authentication → Rate Limits.
+4. Authentication → Email Templates: paste "Confirm signup" and "Reset password" (and "Magic link") from [Authentication](../backend/auth-security.md#email-links).
+5. Check: request a password reset for your own account on one device and open the email on another. It must land on `/reset-password`.
+6. Authentication → Sign In / Providers → Email: turn on "Confirm email". Accounts created while it was off were confirmed automatically and are not affected.
+7. Check: sign up with a new address, open the confirmation email on a second device, and land on `/onboarding`. Delete that account afterwards in Authentication → Users.
 
 ## Production smoke test
 

@@ -1,65 +1,34 @@
 // src/app/auth/callback/route.ts
+//
+// Google sign-in and links built from Supabase's default `{{ .ConfirmationURL }}`
+// land here with a PKCE `code`. Exchanging it needs the code verifier cookie of
+// the browser that started the flow, so an email link opened on another device
+// fails here; our email templates therefore point to /auth/confirm instead
+// (docs/backend/auth-security.md).
 
-import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
-import { supabaseInsert } from '@/lib/supabase/helpers'
 import { safeNextPath } from '@/lib/auth-redirect'
-
-interface AuthProfileState {
-  id: string
-  onboarding_complete: boolean
-}
+import { landingPathAfterAuth, redirectToPath } from '@/lib/auth-landing'
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
+  const { searchParams } = new URL(request.url)
   const code = searchParams.get('code')
   const explicitNext = safeNextPath(searchParams.get('next'))
 
+  // Supabase sends an expired or already used email link here with the
+  // reason in the query instead of a code.
+  if (searchParams.get('error_code') === 'otp_expired') {
+    return redirectToPath(request, '/login?error=link_expired')
+  }
+
   if (code) {
-    // Exchange the authorization code for a session
     const supabase = await createClient()
     const { error } = await supabase.auth.exchangeCodeForSession(code)
 
     if (!error) {
-      // Check if profile exists, if not create one
-      const {
-        data: { user },
-      } = await supabase.auth.getUser()
-
-      let profileComplete = false
-
-      if (user) {
-        const { data: profileData } = await supabase
-          .from('profiles')
-          .select('id, onboarding_complete')
-          .eq('id', user.id)
-          .single()
-        const profile = profileData as AuthProfileState | null
-
-        if (!profile) {
-          await supabaseInsert(supabase, 'profiles', {
-            id: user.id,
-            username: user.user_metadata?.full_name ?? null,
-            avatar_url: user.user_metadata?.avatar_url ?? null,
-          })
-        } else {
-          profileComplete = Boolean(profile.onboarding_complete)
-        }
-      }
-
-      const next = explicitNext ?? (profileComplete ? '/dashboard' : '/onboarding')
-      const forwardedHost = request.headers.get('x-forwarded-host')
-      const isLocalEnv = process.env.NODE_ENV === 'development'
-
-      if (isLocalEnv) {
-        return NextResponse.redirect(`${origin}${next}`)
-      } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${next}`)
-      } else {
-        return NextResponse.redirect(`${origin}${next}`)
-      }
+      return redirectToPath(request, await landingPathAfterAuth(supabase, explicitNext))
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=auth_callback_failed`)
+  return redirectToPath(request, '/login?error=auth_callback_failed')
 }

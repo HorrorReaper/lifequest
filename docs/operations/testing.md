@@ -64,6 +64,8 @@ The repository currently contains 32 test files.
 
 - Timezone option list always includes the active/stored zone, including one absent from the runtime-supported set (`src/lib/timezones.test.ts`).
 - Auth callback redirect-target validation rejects protocol-relative and backslash-normalized open-redirect payloads (`src/lib/auth-redirect.test.ts`).
+- `/auth/confirm` verifies the token hash without a browser cookie, lands on onboarding or the dashboard, always ends a recovery link on `/reset-password`, follows only a safe `next`, creates a missing profile, explains an expired link, rejects a missing token or unknown type without calling Supabase, and uses the forwarded host in production (`src/app/auth/confirm/route.test.ts`). `/auth/callback` sends `error_code=otp_expired` to the expired-link message (`src/app/auth/callback/route.test.ts`).
+- Supabase auth errors in our own words, never the raw message: wrong password, unconfirmed email, neutral wording for an existing address, rate limits, weak and breached passwords, same password, expired reset session, network failure (`src/lib/auth-errors.test.ts`). The login form shows them, offers "Resend confirmation email" for an unconfirmed address, opens the reset form for an expired reset link and explains an expired confirmation link (`src/components/auth/login-form.test.tsx`).
 
 ### Planning, tasks, and habits
 

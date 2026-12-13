@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Eye, EyeOff, Loader2 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
+import { describeAuthError, MIN_PASSWORD_LENGTH } from '@/lib/auth-errors'
 import { AuthLoadingOverlay } from '@/components/auth/auth-loading-overlay'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,8 +21,6 @@ import {
   FieldLabel,
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-
-const MIN_PASSWORD_LENGTH = 8
 
 export function ResetPasswordForm({ email }: { email: string }) {
   const router = useRouter()
@@ -52,7 +51,7 @@ export function ResetPasswordForm({ email }: { email: string }) {
     const { error: updateError } = await supabase.auth.updateUser({ password })
 
     if (updateError) {
-      setError(updateError.message)
+      setError(describeAuthError(updateError, 'new-password').message)
       setLoading(false)
       return
     }
