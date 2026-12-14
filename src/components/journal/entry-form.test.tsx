@@ -8,12 +8,13 @@ import { journalDraftKey, serializeJournalDraft } from '@/components/journal/jou
 // Only the metric writes of the submit are under test here; everything else
 // the form saves goes through a fake client that accepts any call.
 const logMetricValue = vi.fn()
-const routerBack = vi.fn()
+const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
+const scrollTo = vi.fn()
 const insertedTables: string[] = []
 
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => fakeClient() }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: routerBack, refresh: vi.fn() }),
+  useRouter: () => ({ push: routerPush, back: vi.fn(), refresh: vi.fn() }),
 }))
 vi.mock('@/lib/metrics', async () => {
   const actual = await vi.importActual<typeof import('@/lib/metrics')>('@/lib/metrics')
@@ -141,6 +142,9 @@ beforeEach(() => {
   requestNotionSync.mockReset()
   requestCalendarSync.mockReset()
   insertedTables.length = 0
+  routerPush.mockClear()
+  scrollTo.mockClear()
+  window.scrollTo = scrollTo as unknown as typeof window.scrollTo
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T22:30:00Z') })
 })
 
@@ -584,9 +588,65 @@ describe('EntryForm step layout', () => {
   })
 
   it('leaves straight away from Journal when nothing was typed', () => {
-    routerBack.mockClear()
     renderSteps()
     fireEvent.click(screen.getByRole('button', { name: 'Journal' }))
-    expect(routerBack).toHaveBeenCalledTimes(1)
+    expect(routerPush).toHaveBeenCalledWith('/journal')
+  })
+
+  it('leaves for the page it was opened from when there is one', () => {
+    renderForm({
+      fields: [firstField, secondField],
+      linkedMetrics: [],
+      returnTo: { href: '/plan', label: 'Back to plan' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Close reflection' }))
+    expect(routerPush).toHaveBeenCalledWith('/plan')
+  })
+
+  it('goes to the journal after discarding a draft', () => {
+    renderSteps()
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close reflection' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    expect(routerPush).toHaveBeenCalledWith('/journal')
+  })
+
+  it('goes back to the first step, clears the field error and scrolls to the top', () => {
+    renderSteps()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Shipped it' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Journal' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+  })
+
+  it('announces the step as a status message', () => {
+    renderSteps()
+    expect(screen.getByRole('status').textContent).toBe('Step 1 of 2')
+  })
+
+  it('shows the XP in the header of a new entry but not of an edit', () => {
+    renderSteps()
+    expect(screen.getByText('Reflection · +10 XP · Sunday, November 1')).toBeTruthy()
+    cleanup()
+
+    renderForm({
+      fields: [firstField, secondField],
+      linkedMetrics: [],
+      existingEntryId: 'entry-old',
+      existingResponses: {},
+      entryDate: '2026-10-20',
+    })
+    expect(screen.getByText('Reflection · Tuesday, October 20')).toBeTruthy()
   })
 })

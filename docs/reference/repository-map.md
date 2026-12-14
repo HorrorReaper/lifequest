@@ -65,7 +65,7 @@ src/app/
 | `habits/` | Habit manager, editor, analytics |
 | `integrations/` | Client-side switches for the after-save syncs (`NotionSyncFlag.tsx`, `CalendarSyncFlag.tsx`); the connection cards and dialogs are in `settings/`, with the helpers they share (`integration-client.ts`: JSON `call`, status loading, disconnect) |
 | `jarvis/` | JARVIS kiosk UI: shell, navigation rail, clock, "Jetzt im Plan", Tag tabs, plan timeline, agenda, task check-off, focus timer, auto-refresh (`jarvis.css` theme tokens live in `src/app/jarvis/`) |
-| `journal/` | Field rendering, entry form, mobile wizard, archive, insights |
+| `journal/` | Field rendering, entry form (one question per step), archive, insights |
 | `metrics/` | Standalone metrics: create, log, history, settings dialogs and the list (`lib/metrics.ts` is the data layer) |
 | `layout/` | Standard app shell, navigation, quick actions |
 | `learn/` | Lesson list/cards/reader |
@@ -128,7 +128,7 @@ src/app/
 | Change | Start here |
 | --- | --- |
 | Dashboard integration | `src/app/(app)/dashboard/page.tsx`, `components/dashboard/` |
-| Mobile journal UX | `components/journal/mobile-journal-*`, `entry-form.tsx` |
+| Journal step layout | `components/ui/step-flow-shell.tsx`, `components/journal/entry-form.tsx` |
 | New journal field | `lib/field-registry.ts`, field renderer, template builder |
 | Tasks/habits | `components/tasks/`, `components/habits/`, corresponding `lib` modules |
 | Today Plan | `components/planning/TodayPlanner.tsx`, `lib/today-plan.ts`, step order in `components/planning/planner-steps.ts`; gratitude step in `components/planning/PlanGratitude.tsx`; priorities step in `components/planning/TodayPriorities.tsx` and `PriorityPickerDialog.tsx`; the saved plan's streak day through `lib/streak-day.ts`; timeline step (the last step, where the plan is saved) in `PlanTimeline.tsx`, `AddToDayDialog.tsx`, `BlockEditorDialog.tsx` and `PlanTimeField.tsx` |

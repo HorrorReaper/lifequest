@@ -368,19 +368,29 @@ export function EntryForm({
     return fields.find((field) => journalFieldProblem(field, values[field.id]) !== null) ?? null
   }
 
+  // Not router.back(): a reflection opened straight from a push notification
+  // has no history to go back to.
+  function leave() {
+    router.push(returnTo?.href ?? '/journal')
+  }
+
   function requestClose() {
     if (dirty) {
       setCloseDialogOpen(true)
       return
     }
 
-    router.back()
+    leave()
   }
 
   function discardDraft() {
     clearDraft()
     setCloseDialogOpen(false)
-    router.back()
+    leave()
+  }
+
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function handleNextStep() {
@@ -396,7 +406,10 @@ export function EntryForm({
     }
 
     setFieldErrorId(null)
-    setActiveStep(advance.nextStep)
+    if (advance.nextStep !== activeStep) {
+      setActiveStep(advance.nextStep)
+      scrollToTop()
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -406,7 +419,10 @@ export function EntryForm({
       const problemStep = steps.findIndex((step) => step.answerField?.id === problemField.id)
 
       setFieldErrorId(problemField.id)
-      if (problemStep >= 0) setActiveStep(problemStep)
+      if (problemStep >= 0 && problemStep !== activeStep) {
+        setActiveStep(problemStep)
+        scrollToTop()
+      }
       setError(
         isJournalFieldComplete(problemField, values[problemField.id]) || !problemField.is_required
           ? 'Please fix the highlighted answer.'
@@ -813,7 +829,10 @@ export function EntryForm({
 
   function goBack() {
     setFieldErrorId(null)
-    setActiveStep((current) => Math.max(current - 1, 0))
+    if (activeStep > 0) {
+      setActiveStep(activeStep - 1)
+      scrollToTop()
+    }
   }
 
   // Success screen
@@ -829,106 +848,106 @@ export function EntryForm({
         activeStep={stepCount - 1}
         hideProgress
       >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="mx-auto flex max-w-xl flex-col items-center gap-6 rounded-[2rem] border bg-card p-8 text-center shadow-sm sm:p-10"
-      >
         <motion.div
-          initial={{ scale: 0.92, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', delay: 0.15 }}
-          className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="mx-auto flex max-w-xl flex-col items-center gap-6 rounded-[2rem] border bg-card p-8 text-center shadow-sm sm:p-10"
         >
-          <CheckCircle2 className="size-8" />
-        </motion.div>
-        <div>
-          <h2 className="font-heading text-2xl font-semibold tracking-tight">
-            {firstEntry
-              ? 'Your first reflection is saved'
-              : existingEntryId
-                ? 'Changes saved'
-                : 'Reflection saved'}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {firstEntry
-              ? "That's the loop: reflect, act, grow. Here's where the rest of it lives."
-              : existingEntryId
-                ? 'Your journal entry is updated. The XP it earned stays as it was.'
-                : "Your journal entry is stored. Take the next useful action when you're ready."}
-          </p>
-        </div>
-        {!existingEntryId && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="rounded-full border bg-background px-4 py-2"
+            initial={{ scale: 0.92, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', delay: 0.15 }}
+            className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary"
           >
-            <span className="text-sm font-semibold text-primary">
-              +{xpEarned} XP
-            </span>
+            <CheckCircle2 className="size-8" />
           </motion.div>
-        )}
-
-        {firstEntry && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="grid w-full gap-2 text-left sm:grid-cols-3"
-          >
-            {[
-              {
-                icon: ListChecks,
-                title: 'Tasks & habits',
-                description: 'Add what you want to keep showing up for.',
-              },
-              {
-                icon: Flame,
-                title: 'Come back tomorrow',
-                description: 'Journaling daily is what builds your streak.',
-              },
-              {
-                icon: Building2,
-                title: 'Your city',
-                description: 'XP and coins from today are already waiting there.',
-              },
-            ].map(({ icon: Icon, title, description }) => (
-              <div key={title} className="rounded-xl border bg-muted/30 p-3">
-                <Icon className="size-4 text-primary" />
-                <p className="mt-2 text-xs font-semibold">{title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  {description}
-                </p>
-              </div>
-            ))}
-          </motion.div>
-        )}
-
-        <div className="flex w-full flex-col gap-3 pt-2 sm:flex-row">
-          {firstEntry ? (
-            <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
-              See your dashboard
-            </Button>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => router.push('/journal')}>
-                Back to Journal
-              </Button>
-              {returnTo ? (
-                <Button onClick={() => router.push(returnTo.href)}>
-                  {returnTo.label}
-                </Button>
-              ) : (
-                <Button onClick={() => router.push('/dashboard')}>
-                  Dashboard
-                </Button>
-              )}
-            </>
+          <div>
+            <h2 className="font-heading text-2xl font-semibold tracking-tight">
+              {firstEntry
+                ? 'Your first reflection is saved'
+                : existingEntryId
+                  ? 'Changes saved'
+                  : 'Reflection saved'}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {firstEntry
+                ? "That's the loop: reflect, act, grow. Here's where the rest of it lives."
+                : existingEntryId
+                  ? 'Your journal entry is updated. The XP it earned stays as it was.'
+                  : "Your journal entry is stored. Take the next useful action when you're ready."}
+            </p>
+          </div>
+          {!existingEntryId && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="rounded-full border bg-background px-4 py-2"
+            >
+              <span className="text-sm font-semibold text-primary">
+                +{xpEarned} XP
+              </span>
+            </motion.div>
           )}
-        </div>
-      </motion.div>
+
+          {firstEntry && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              className="grid w-full gap-2 text-left sm:grid-cols-3"
+            >
+              {[
+                {
+                  icon: ListChecks,
+                  title: 'Tasks & habits',
+                  description: 'Add what you want to keep showing up for.',
+                },
+                {
+                  icon: Flame,
+                  title: 'Come back tomorrow',
+                  description: 'Journaling daily is what builds your streak.',
+                },
+                {
+                  icon: Building2,
+                  title: 'Your city',
+                  description: 'XP and coins from today are already waiting there.',
+                },
+              ].map(({ icon: Icon, title, description }) => (
+                <div key={title} className="rounded-xl border bg-muted/30 p-3">
+                  <Icon className="size-4 text-primary" />
+                  <p className="mt-2 text-xs font-semibold">{title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    {description}
+                  </p>
+                </div>
+              ))}
+            </motion.div>
+          )}
+
+          <div className="flex w-full flex-col gap-3 pt-2 sm:flex-row">
+            {firstEntry ? (
+              <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
+                See your dashboard
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => router.push('/journal')}>
+                  Back to Journal
+                </Button>
+                {returnTo ? (
+                  <Button onClick={() => router.push(returnTo.href)}>
+                    {returnTo.label}
+                  </Button>
+                ) : (
+                  <Button onClick={() => router.push('/dashboard')}>
+                    Dashboard
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </motion.div>
       </StepFlowShell>
     )
   }
@@ -939,9 +958,14 @@ export function EntryForm({
         <StepFlowShell
           icon={template.icon}
           title={template.name}
-          subtitle={`Reflection · +${template.xp_reward} XP · ${dateLabel}`}
+          // An edit earns no XP, so its header leaves the reward out.
+          subtitle={
+            existingEntryId
+              ? `Reflection · ${dateLabel}`
+              : `Reflection · +${template.xp_reward} XP · ${dateLabel}`
+          }
           status={
-            <span className="text-right text-sm font-medium text-muted-foreground">
+            <span role="status" className="text-right text-sm font-medium text-muted-foreground">
               Step {stepNumber} of {stepCount}
             </span>
           }
@@ -1060,37 +1084,37 @@ export function EntryForm({
             )
           })}
 
-          <div className="mx-auto max-w-2xl space-y-4">
-          {/* The Metrics block belongs to the final step, below its fields. */}
-          {blockMetrics.length > 0 && (
-            <JournalStepPanel active={activeStep >= steps.length - 1}>
-              <JournalMetricsBlock
-                metrics={blockMetrics}
-                values={metricInputs}
-                onChange={updateMetricInput}
-                entryDate={entryDate ?? serverToday}
-                today={serverToday}
-              />
-            </JournalStepPanel>
-          )}
+          <div className="mx-auto mt-6 max-w-2xl space-y-4">
+            {/* The Metrics block belongs to the final step, below its fields. */}
+            {blockMetrics.length > 0 && (
+              <JournalStepPanel active={activeStep >= steps.length - 1}>
+                <JournalMetricsBlock
+                  metrics={blockMetrics}
+                  values={metricInputs}
+                  onChange={updateMetricInput}
+                  entryDate={entryDate ?? serverToday}
+                  today={serverToday}
+                />
+              </JournalStepPanel>
+            )}
 
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 rounded-2xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive md:mt-0"
-            >
-              {error}
-            </p>
-          )}
+            {error && (
+              <p
+                role="alert"
+                className="rounded-2xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
 
-          {previewBonusXp > 0 && (
-            <div className="hidden items-center gap-2 rounded-2xl border bg-primary/5 p-3 text-sm md:flex">
-              <Sparkles className="size-4 text-primary" />
-              <span className="font-medium text-primary">
-                +{previewBonusXp} bonus XP is ready when you save this reflection.
-              </span>
-            </div>
-          )}
+            {previewBonusXp > 0 && (
+              <div className="flex items-center gap-2 rounded-2xl border bg-primary/5 p-3 text-sm">
+                <Sparkles className="size-4 text-primary" />
+                <span className="font-medium text-primary">
+                  +{previewBonusXp} bonus XP is ready when you save this reflection.
+                </span>
+              </div>
+            )}
           </div>
         </StepFlowShell>
       </form>

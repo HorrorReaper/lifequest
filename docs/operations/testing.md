@@ -90,9 +90,11 @@ The repository currently contains 32 test files.
 ### Journal
 
 - Journaling streak: the transition on a new entry, milestone bonuses and the celebration (`src/lib/streak.test.ts`); counting a day outside the entry form, once per day, with a bonus pointing at its source (`src/lib/streak-day.test.ts`); the displayed streak, shown as stored while the next entry would continue it and as 0 once a missed day has broken it, with "today" in the profile timezone (`displayedStreak`, `streakFromProfile` in the same file); the top bar's streak (`src/lib/shell-stats.test.ts`) and `fetchProfileStreak` (`src/lib/profile-streak.test.ts`). That an edited entry earns no XP and leaves the streak alone is in the submit handler of `entry-form.tsx` and is not covered by an automated test.
-- Mobile step construction/navigation.
-- Mobile wizard validation and state preservation.
-- Dirty close/discard behavior.
+- Step construction/navigation, step validation and state preservation (`src/components/journal/journal-wizard.test.tsx`, and the step layout tests in `src/components/journal/entry-form.test.tsx` below).
+- Dirty close/discard behavior (`src/components/journal/journal-discard-dialog.test.tsx` and the close and discard tests in `entry-form.test.tsx`).
+- `src/components/ui/step-flow-shell.test.tsx`: the shared step frame (`StepFlowShell`): title, subtitle, icon, status, body and footer, the close button and its label, the progress segments, `hideProgress`, omitted parts and the `main` or `div` root.
+- `src/components/journal/field-renderer.test.tsx`: `labelPlacement`, with label, required star and description inline by default and left to the caller when `external`, the input keeping its accessible name.
+- `src/components/journal/entry-form.test.tsx` (step layout): header with ritual, XP, date and step count, the question as the step heading, `Required.` under a required answer, Journal on the first step and Back and Save Reflection on the last, Next and Save being two different buttons (the Next/Save guard), Back returning to the first step and clearing the field error, scroll to the top on Next and Back, the status role of the step count, the edit page header without XP, closing with and without unsaved changes, and leaving with `router.push` to `/journal` or `returnTo`, also after discarding a draft.
 
 ### Workout
 
@@ -187,7 +189,7 @@ Minimum viewport matrix:
 | --- | --- |
 | 390×844 | Small mobile, keyboard, bottom safe area |
 | 430×932 | Larger mobile |
-| 768px | Tablet breakpoint and journal desktop transition |
+| 768px | Tablet breakpoint (the journal and planning step layout is the same at every width) |
 | 1440px | Desktop density and admin sidebar |
 
 Test in white, system, and dark themes.

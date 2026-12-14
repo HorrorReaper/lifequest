@@ -99,7 +99,7 @@ export function FieldRenderer({
     )
   }
 
-  // Interactive fields — wrap in label container
+  // Interactive fields: a card with an optional label block above the input
   return (
     <div className="space-y-3 rounded-[1.5rem] border bg-card/85 p-4 shadow-sm sm:p-5">
       {labelPlacement === 'inline' && (
