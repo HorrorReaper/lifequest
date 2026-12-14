@@ -557,6 +557,25 @@ describe('EntryForm step layout', () => {
     expect(screen.getByRole('button', { name: 'Save Reflection' }).getAttribute('type')).toBe('submit')
   })
 
+  it('does not reuse the Next button as the Save button', () => {
+    // The bug: Next and Save were one <button> whose type flipped from
+    // "button" to "submit". Tapping Next on the second-to-last step
+    // re-rendered it as a submit button before the browser ran the click's
+    // default action, so that same tap saved the entry instead of showing
+    // the last step (reproduced in Chrome; jsdom does not run the default
+    // action late enough to show it). Two separate elements cannot do that.
+    renderSteps()
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Shipped it' } })
+    const next = screen.getByRole('button', { name: 'Next' })
+    fireEvent.click(next)
+
+    const save = screen.getByRole('button', { name: 'Save Reflection' })
+    expect(save).not.toBe(next)
+    expect(next.isConnected).toBe(false)
+    expect(insertedTables).not.toContain('journal_entries')
+    expect(screen.queryByText('Reflection saved')).toBeNull()
+  })
+
   it('asks before closing with unsaved changes', () => {
     renderSteps()
     fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Draft' } })
