@@ -36,6 +36,13 @@ interface FieldRendererProps {
   onChange: (value: FieldValue) => void
   disabled?: boolean
   suggestedInsightTags?: string[]
+  /**
+   * 'inline' (default): the card shows the label, required star and
+   * description above the input. 'external': the caller shows the question
+   * itself (the journal's step heading), so the card holds only the input.
+   * Inputs keep their aria-label either way.
+   */
+  labelPlacement?: 'inline' | 'external'
 }
 
 export function FieldRenderer({
@@ -44,6 +51,7 @@ export function FieldRenderer({
   onChange,
   disabled = false,
   suggestedInsightTags = [],
+  labelPlacement = 'inline',
 }: FieldRendererProps) {
   const config = field.config as Record<string, unknown>
 
@@ -94,18 +102,20 @@ export function FieldRenderer({
   // Interactive fields — wrap in label container
   return (
     <div className="space-y-3 rounded-[1.5rem] border bg-card/85 p-4 shadow-sm sm:p-5">
-      <div className="space-y-1.5">
-        <label className="text-sm font-semibold leading-none">
-          {field.label}
-          {field.is_required && (
-            <span className="ml-1 text-destructive">*</span>
-          )}
-        </label>
+      {labelPlacement === 'inline' && (
+        <div className="space-y-1.5">
+          <label className="text-sm font-semibold leading-none">
+            {field.label}
+            {field.is_required && (
+              <span className="ml-1 text-destructive">*</span>
+            )}
+          </label>
 
-        {field.description && (
-          <p className="max-w-2xl text-xs leading-5 text-muted-foreground">{field.description}</p>
-        )}
-      </div>
+          {field.description && (
+            <p className="max-w-2xl text-xs leading-5 text-muted-foreground">{field.description}</p>
+          )}
+        </div>
+      )}
 
       {/* Text */}
       {field.field_type === 'text' && (
