@@ -10,7 +10,6 @@ import {
   Plus,
   Sparkles,
   TriangleAlert,
-  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { StepFlowShell } from "@/components/ui/step-flow-shell";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
 import { upsertDayPlan } from "@/lib/day-plans";
@@ -956,452 +956,425 @@ export function TodayPlanner({
     return !Number.isFinite(start) || !Number.isFinite(end) || end <= start;
   });
 
-  const Container = embedded ? "div" : "main";
+  const headerStatus = editMode ? (
+    <span
+      role="status"
+      className={cn(
+        "flex items-center gap-1.5 text-sm font-medium",
+        saveError && isDirty
+          ? "text-destructive"
+          : isDirty
+            ? "text-amber-800 dark:text-amber-200"
+            : "text-muted-foreground"
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn(
+          "size-2 rounded-full",
+          saveError && isDirty
+            ? "bg-destructive"
+            : isDirty
+              ? "bg-amber-500"
+              : "bg-primary"
+        )}
+      />
+      {saving
+        ? "Saving…"
+        : saveError && isDirty
+          ? "Not saved"
+          : isDirty
+          ? "Unsaved changes"
+
+          : savedAt
+            ? `Saved at ${savedAt}`
+            : "All changes saved"}
+    </span>
+  ) : (
+    <span className="text-right text-sm font-medium text-muted-foreground">
+      <span className="hidden sm:inline">{STEPS[step].label} · </span>
+      Step {step + 1} of {STEPS.length}
+    </span>
+  );
+
+  const footerActions = (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="lg"
+        onClick={step === MOOD_STEP || editMode ? requestClose : goBack}
+      >
+        <ArrowLeft className="mr-1.5 size-4" />
+        {step === MOOD_STEP || editMode ? "Dashboard" : "Back"}
+      </Button>
+
+      {editMode ? (
+        <Button
+          type="button"
+          size="lg"
+          onClick={() => void savePlanEdits()}
+          disabled={saving || !isDirty}
+          className="h-12"
+        >
+          <Check className="mr-1.5 size-4" />
+          {saving ? "Saving…" : isDirty ? "Save plan" : "Saved"}
+        </Button>
+      ) : step < STEPS.length - 1 ? (
+        <Button type="button" size="lg" onClick={goNext} className="h-12">
+          Next
+          <ArrowRight className="ml-1.5 size-4" />
+        </Button>
+      ) : (
+        <Button
+          type="button"
+          size="lg"
+          onClick={() => void commitPlan()}
+          disabled={saving}
+          className="h-12"
+        >
+          <Check className="mr-1.5 size-4" />
+          {saving ? "Saving…" : saveError ? "Retry save" : "Save plan"}
+        </Button>
+      )}
+    </>
+  );
 
   return (
-    <Container className={cn("bg-[radial-gradient(circle_at_top_left,hsl(var(--primary)/0.12),transparent_38%),hsl(var(--background))]", embedded ? "rounded-3xl border pb-28 sm:pb-6" : "min-h-svh pb-28 sm:pb-10")}>
-      <header className={cn("border-b bg-background/92 backdrop-blur-xl", embedded ? "rounded-t-3xl" : "sticky top-0 z-30")}>
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:px-8">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Close daily planning"
-            onClick={requestClose}
-          >
-            <X className="size-5" />
-          </Button>
+    <StepFlowShell
+      embedded={embedded}
+      closeLabel="Close daily planning"
+      onClose={requestClose}
+      title={editMode ? "Edit today's plan" : "Today's Plan"}
+      subtitle={dateLabel}
+      status={headerStatus}
+      stepCount={STEPS.length}
+      activeStep={step}
+      hideProgress={editMode}
+      footer={footerActions}
+    >
+      {restoredDraft && (
+        <div className="mb-5 flex items-start gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/8 p-3 text-sm">
+          <Sparkles className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-300" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">
-              {editMode ? "Edit today's plan" : "Today's Plan"}
+            <p className="font-medium">Your unfinished plan was restored.</p>
+            <p className="text-xs text-muted-foreground">
+              Nothing was written to the database while you were planning.
             </p>
-            <p className="truncate text-sm text-muted-foreground">{dateLabel}</p>
           </div>
-          {editMode ? (
-            <span
-              role="status"
-              className={cn(
-                "flex items-center gap-1.5 text-sm font-medium",
-                saveError && isDirty
-                  ? "text-destructive"
-                  : isDirty
-                    ? "text-amber-800 dark:text-amber-200"
-                    : "text-muted-foreground"
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  "size-2 rounded-full",
-                  saveError && isDirty
-                    ? "bg-destructive"
-                    : isDirty
-                      ? "bg-amber-500"
-                      : "bg-primary"
-                )}
-              />
-              {saving
-                ? "Saving…"
-                : saveError && isDirty
-                  ? "Not saved"
-                  : isDirty
-                  ? "Unsaved changes"
+          <button
+            type="button"
+            className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground"
+            onClick={() => setRestoredDraft(false)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
-                  : savedAt
-                    ? `Saved at ${savedAt}`
-                    : "All changes saved"}
-            </span>
-          ) : (
-            <span className="text-right text-sm font-medium text-muted-foreground">
-              <span className="hidden sm:inline">{STEPS[step].label} · </span>
-              Step {step + 1} of {STEPS.length}
-            </span>
+      <section aria-labelledby={`planner-step-${step}`}>
+        <div className="mb-7 max-w-2xl">
+          <h1
+            id={`planner-step-${step}`}
+            className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]"
+          >
+            {editMode ? "Your plan for today" : STEPS[step].title}
+          </h1>
+          {(editMode || STEPS[step].description) && (
+            <p className="mt-2 text-base leading-relaxed text-muted-foreground">
+              {editMode
+                ? "Move, lengthen or add blocks, then save. Tap a block for exact times."
+                : STEPS[step].description}
+            </p>
+          )}
+          {editMode && (
+            <p className="mt-2 text-sm">
+              <Link
+                href="?step=ritual"
+                className="font-medium text-primary underline underline-offset-4"
+              >
+                Start the full daily ritual instead
+              </Link>
+              <span className="text-muted-foreground">
+                {" "}
+                (mood, intention, priorities)
+              </span>
+            </p>
           )}
         </div>
-        <div
-          className={cn("grid h-1 gap-1 px-4 sm:px-8", editMode && "hidden")}
-          style={{ gridTemplateColumns: `repeat(${STEPS.length}, 1fr)` }}
-          aria-hidden
-        >
-          {STEPS.map((item, index) => (
-            <span
-              key={item.label}
-              className={cn(
-                "rounded-full transition-colors",
-                index <= step ? "bg-primary" : "bg-muted"
-              )}
-            />
-          ))}
-        </div>
-      </header>
 
-      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-8 sm:py-10">
-        {restoredDraft && (
-          <div className="mb-5 flex items-start gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/8 p-3 text-sm">
-            <Sparkles className="mt-0.5 size-4 shrink-0 text-blue-600 dark:text-blue-300" />
-            <div className="min-w-0 flex-1">
-              <p className="font-medium">Your unfinished plan was restored.</p>
-              <p className="text-xs text-muted-foreground">
-                Nothing was written to the database while you were planning.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground"
-              onClick={() => setRestoredDraft(false)}
-            >
-              Dismiss
-            </button>
+        {step === MOOD_STEP && (
+          <div className="mx-auto grid w-full max-w-2xl gap-5">
+            <Card className="rounded-3xl">
+              <CardContent className="space-y-4 p-5 sm:p-6">
+                <MoodSelector
+                  options={DEFAULT_MOOD_OPTIONS}
+                  value={metadata.mood}
+                  onChange={(mood) => updateMetadata({ mood })}
+                />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  Required. How a day starts changes what is reasonable to
+                  plan into it.
+                </p>
+
+                {/* Only after there is a feeling to explain -- asking why
+                    before asking whether puts the answer first. */}
+                {metadata.mood && (
+                  <div className="space-y-3 border-t pt-4">
+                    <p className="text-sm font-semibold">Why is that?</p>
+
+                    <div className="flex flex-wrap gap-2">
+                      {MOOD_REASONS.map((reason) => {
+                        const chosen = metadata.mood_reasons.includes(
+                          reason.id
+                        );
+                        return (
+                          <button
+                            key={reason.id}
+                            type="button"
+                            aria-pressed={chosen}
+                            onClick={() => toggleMoodReason(reason.id)}
+                            className={cn(
+                              "flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors",
+                              chosen
+                                ? "border-primary/35 bg-primary/10 text-primary"
+                                : "border-border/60 bg-background/70 hover:border-primary/25"
+                            )}
+                          >
+                            <span aria-hidden="true" className="text-base">
+                              {reason.emoji}
+                            </span>
+                            {reason.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="plan-mood-reason-note"
+                        className="text-xs font-medium text-muted-foreground"
+                      >
+                        Something else
+                      </label>
+                      <Input
+                        id="plan-mood-reason-note"
+                        value={metadata.mood_reason_note}
+                        onChange={(event) =>
+                          updateMetadata({
+                            mood_reason_note: event.target.value,
+                          })
+                        }
+                        maxLength={MOOD_REASON_NOTE_MAX}
+                        placeholder="In your own words"
+                        className="h-11 rounded-xl"
+                      />
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           </div>
         )}
 
-        <section aria-labelledby={`planner-step-${step}`}>
-          <div className="mb-7 max-w-2xl">
-            <h1
-              id={`planner-step-${step}`}
-              className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]"
-            >
-              {editMode ? "Your plan for today" : STEPS[step].title}
-            </h1>
-            {(editMode || STEPS[step].description) && (
-              <p className="mt-2 text-base leading-relaxed text-muted-foreground">
-                {editMode
-                  ? "Move, lengthen or add blocks, then save. Tap a block for exact times."
-                  : STEPS[step].description}
-              </p>
-            )}
-            {editMode && (
-              <p className="mt-2 text-sm">
-                <Link
-                  href="?step=ritual"
-                  className="font-medium text-primary underline underline-offset-4"
-                >
-                  Start the full daily ritual instead
-                </Link>
-                <span className="text-muted-foreground">
-                  {" "}
-                  (mood, intention, priorities)
-                </span>
-              </p>
-            )}
+        {step === GRATITUDE_STEP && (
+          <PlanGratitude
+            lines={metadata.gratitude}
+            onChange={(gratitude) => updateMetadata({ gratitude })}
+            missing={
+              Boolean(stepError) && gratitudeToSave(metadata.gratitude).length === 0
+            }
+          />
+        )}
+
+        {step === INTENTION_STEP && (
+          <div className="mx-auto grid w-full max-w-2xl gap-5">
+            <Card className="rounded-3xl">
+              <CardContent className="space-y-3 p-5 sm:p-6">
+                {/* The step heading already asks the question, so repeating
+                    it on screen would be noise -- but the field still needs
+                    a name for anyone not reading the heading. */}
+                <label htmlFor="plan-intention" className="sr-only">
+                  What should guide today?
+                </label>
+                <Textarea
+                  id="plan-intention"
+                  value={metadata.intention}
+                  onChange={(event) =>
+                    updateMetadata({ intention: event.target.value })
+                  }
+                  maxLength={500}
+                  placeholder="Example: Focus on the important stuff."
+                  className="min-h-32 rounded-2xl bg-background/80 text-base"
+                />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>{metadata.intention.length}/500</span>
+                </div>
+              </CardContent>
+            </Card>
           </div>
+        )}
 
-          {step === MOOD_STEP && (
-            <div className="mx-auto grid w-full max-w-2xl gap-5">
-              <Card className="rounded-3xl">
-                <CardContent className="space-y-4 p-5 sm:p-6">
-                  <MoodSelector
-                    options={DEFAULT_MOOD_OPTIONS}
-                    value={metadata.mood}
-                    onChange={(mood) => updateMetadata({ mood })}
-                  />
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    Required. How a day starts changes what is reasonable to
-                    plan into it.
-                  </p>
+        {step === OUTCOMES_STEP && (
+          <TodayPriorities
+            outcomes={metadata.outcomes}
+            tasks={taskList}
+            today={date}
+            mainMissing={Boolean(stepError) && !mainOutcome?.title.trim()}
+            creatingRole={creatingRole}
+            createError={createTaskError}
+            onSelectTask={assignTaskToRole}
+            onCreateTask={createAndAssignTask}
+            onUseText={(role, title) =>
+              updateOutcome(role, { title, task_id: null })
+            }
+            onDurationChange={(role, minutes) =>
+              updateOutcome(role, { duration_minutes: minutes })
+            }
+            onRemove={removeOutcome}
+          />
+        )}
 
-                  {/* Only after there is a feeling to explain -- asking why
-                      before asking whether puts the answer first. */}
-                  {metadata.mood && (
-                    <div className="space-y-3 border-t pt-4">
-                      <p className="text-sm font-semibold">Why is that?</p>
-
-                      <div className="flex flex-wrap gap-2">
-                        {MOOD_REASONS.map((reason) => {
-                          const chosen = metadata.mood_reasons.includes(
-                            reason.id
-                          );
-                          return (
-                            <button
-                              key={reason.id}
-                              type="button"
-                              aria-pressed={chosen}
-                              onClick={() => toggleMoodReason(reason.id)}
-                              className={cn(
-                                "flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-sm transition-colors",
-                                chosen
-                                  ? "border-primary/35 bg-primary/10 text-primary"
-                                  : "border-border/60 bg-background/70 hover:border-primary/25"
-                              )}
-                            >
-                              <span aria-hidden="true" className="text-base">
-                                {reason.emoji}
-                              </span>
-                              {reason.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor="plan-mood-reason-note"
-                          className="text-xs font-medium text-muted-foreground"
-                        >
-                          Something else
-                        </label>
-                        <Input
-                          id="plan-mood-reason-note"
-                          value={metadata.mood_reason_note}
-                          onChange={(event) =>
-                            updateMetadata({
-                              mood_reason_note: event.target.value,
-                            })
-                          }
-                          maxLength={MOOD_REASON_NOTE_MAX}
-                          placeholder="In your own words"
-                          className="h-11 rounded-xl"
-                        />
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
+        {step === TIMELINE_STEP && (
+          <div className="w-full max-w-3xl space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <Button
+                type="button"
+                size="lg"
+                onClick={() => openAdd()}
+                className="h-12 rounded-xl px-5 text-base sm:h-11"
+              >
+                <Plus aria-hidden="true" className="size-5" />
+                Add to your day
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                Tasks, habits, reflections, breaks or anything else.
+              </p>
             </div>
-          )}
 
-          {step === GRATITUDE_STEP && (
-            <PlanGratitude
-              lines={metadata.gratitude}
-              onChange={(gratitude) => updateMetadata({ gratitude })}
-              missing={
-                Boolean(stepError) && gratitudeToSave(metadata.gratitude).length === 0
-              }
-            />
-          )}
-
-          {step === INTENTION_STEP && (
-            <div className="mx-auto grid w-full max-w-2xl gap-5">
-              <Card className="rounded-3xl">
-                <CardContent className="space-y-3 p-5 sm:p-6">
-                  {/* The step heading already asks the question, so repeating
-                      it on screen would be noise -- but the field still needs
-                      a name for anyone not reading the heading. */}
-                  <label htmlFor="plan-intention" className="sr-only">
-                    What should guide today?
-                  </label>
-                  <Textarea
-                    id="plan-intention"
-                    value={metadata.intention}
-                    onChange={(event) =>
-                      updateMetadata({ intention: event.target.value })
-                    }
-                    maxLength={500}
-                    placeholder="Example: Focus on the important stuff."
-                    className="min-h-32 rounded-2xl bg-background/80 text-base"
-                  />
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{metadata.intention.length}/500</span>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          )}
-
-          {step === OUTCOMES_STEP && (
-            <TodayPriorities
-              outcomes={metadata.outcomes}
-              tasks={taskList}
-              today={date}
-              mainMissing={Boolean(stepError) && !mainOutcome?.title.trim()}
-              creatingRole={creatingRole}
-              createError={createTaskError}
-              onSelectTask={assignTaskToRole}
-              onCreateTask={createAndAssignTask}
-              onUseText={(role, title) =>
-                updateOutcome(role, { title, task_id: null })
-              }
-              onDurationChange={(role, minutes) =>
-                updateOutcome(role, { duration_minutes: minutes })
-              }
-              onRemove={removeOutcome}
-            />
-          )}
-
-          {step === TIMELINE_STEP && (
-            <div className="w-full max-w-3xl space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            {(problems.overlappingBlockIds.length > 0 ||
+              problems.fixedOverlapBlockIds.length > 0) && (
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/35 bg-destructive/8 p-3 text-sm">
+                <TriangleAlert
+                  aria-hidden="true"
+                  className="size-4 shrink-0 text-destructive"
+                />
+                <p className="min-w-0 flex-1">
+                  {problems.fixedOverlapBlockIds.length > 0
+                    ? "A block overlaps a calendar event."
+                    : "Two blocks want the same minutes."}
+                </p>
                 <Button
                   type="button"
-                  size="lg"
-                  onClick={() => openAdd()}
-                  className="h-12 rounded-xl px-5 text-base sm:h-11"
-                >
-                  <Plus aria-hidden="true" className="size-5" />
-                  Add to your day
-                </Button>
-                <p className="text-sm text-muted-foreground">
-                  Tasks, habits, reflections, breaks or anything else.
-                </p>
-              </div>
-
-              {(problems.overlappingBlockIds.length > 0 ||
-                problems.fixedOverlapBlockIds.length > 0) && (
-                <div className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/35 bg-destructive/8 p-3 text-sm">
-                  <TriangleAlert
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-destructive"
-                  />
-                  <p className="min-w-0 flex-1">
-                    {problems.fixedOverlapBlockIds.length > 0
-                      ? "A block overlaps a calendar event."
-                      : "Two blocks want the same minutes."}
-                  </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => {
-                      setBlocks((current) => resolveOverlaps(current, fixedEvents));
-                      setStepError(null);
-                    }}
-                  >
-                    Space them out
-                  </Button>
-                </div>
-              )}
-
-              {calendar.status === "failed" && (
-                <p className="text-sm text-muted-foreground">
-                  Calendar events couldn&apos;t be loaded. Your plan works without them.
-                </p>
-              )}
-              {calendar.status === "expired" && (
-                <p className="text-sm text-muted-foreground">
-                  Google Calendar access expired. Reconnect in{" "}
-                  <Link
-                    href="/settings"
-                    className="font-medium text-primary underline underline-offset-4"
-                  >
-                    Settings
-                  </Link>
-                  .
-                </p>
-              )}
-
-              <div>
-                <PlanTimeline
-                  blocks={blocks}
-                  dayStart={FULL_DAY_START}
-                  dayEnd={FULL_DAY_END}
-                  invalidBlockIds={problems.invalidBlockIds}
-                  overlappingBlockIds={[
-                    ...problems.overlappingBlockIds,
-                    ...problems.fixedOverlapBlockIds,
-                  ]}
-                  fixedEvents={fixedEvents}
-                  allDayEvents={calendar.allDay}
-                  selectedId={selectedBlockId}
-                  onSelect={setSelectedBlockId}
-                  onChange={(next) => {
-                    setBlocks(next);
+                  variant="outline"
+                  onClick={() => {
+                    setBlocks((current) => resolveOverlaps(current, fixedEvents));
                     setStepError(null);
                   }}
-                  onCreateBlock={(startTime) => {
-                    const start = timeToMinutes(startTime);
-                    const next = occupiedSpans(blocks, fixedEvents).find(
-                      (span) => span.startMinutes >= start
-                    );
-                    openAdd({
-                      startMinutes: start,
-                      roomMinutes: (next?.startMinutes ?? 24 * 60 - 1) - start,
-                    });
-                  }}
-                />
-
-                {/* A block with an unreadable time cannot be drawn on a
-                    time axis, so it would vanish exactly when it needs
-                    fixing. Listed here until it is valid again. */}
-                {unplaceableBlocks.length > 0 && (
-                  <ul className="mt-3 space-y-2">
-                    {unplaceableBlocks.map((block) => (
-                      <li key={block.id}>
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBlockId(block.id)}
-                          className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border border-destructive/55 bg-destructive/8 px-3 py-2 text-left text-sm"
-                        >
-                          <TriangleAlert className="size-4 shrink-0 text-destructive" />
-                          <span className="min-w-0 flex-1 truncate">
-                            {block.title || "Untitled block"}
-                          </span>
-                          <span className="text-sm text-muted-foreground">
-                            needs a valid time
-                          </span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                >
+                  Space them out
+                </Button>
               </div>
+            )}
 
+            {calendar.status === "failed" && (
+              <p className="text-sm text-muted-foreground">
+                Calendar events couldn&apos;t be loaded. Your plan works without them.
+              </p>
+            )}
+            {calendar.status === "expired" && (
+              <p className="text-sm text-muted-foreground">
+                Google Calendar access expired. Reconnect in{" "}
+                <Link
+                  href="/settings"
+                  className="font-medium text-primary underline underline-offset-4"
+                >
+                  Settings
+                </Link>
+                .
+              </p>
+            )}
+
+            <div>
+              <PlanTimeline
+                blocks={blocks}
+                dayStart={FULL_DAY_START}
+                dayEnd={FULL_DAY_END}
+                invalidBlockIds={problems.invalidBlockIds}
+                overlappingBlockIds={[
+                  ...problems.overlappingBlockIds,
+                  ...problems.fixedOverlapBlockIds,
+                ]}
+                fixedEvents={fixedEvents}
+                allDayEvents={calendar.allDay}
+                selectedId={selectedBlockId}
+                onSelect={setSelectedBlockId}
+                onChange={(next) => {
+                  setBlocks(next);
+                  setStepError(null);
+                }}
+                onCreateBlock={(startTime) => {
+                  const start = timeToMinutes(startTime);
+                  const next = occupiedSpans(blocks, fixedEvents).find(
+                    (span) => span.startMinutes >= start
+                  );
+                  openAdd({
+                    startMinutes: start,
+                    roomMinutes: (next?.startMinutes ?? 24 * 60 - 1) - start,
+                  });
+                }}
+              />
+
+              {/* A block with an unreadable time cannot be drawn on a
+                  time axis, so it would vanish exactly when it needs
+                  fixing. Listed here until it is valid again. */}
+              {unplaceableBlocks.length > 0 && (
+                <ul className="mt-3 space-y-2">
+                  {unplaceableBlocks.map((block) => (
+                    <li key={block.id}>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBlockId(block.id)}
+                        className="flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-xl border border-destructive/55 bg-destructive/8 px-3 py-2 text-left text-sm"
+                      >
+                        <TriangleAlert className="size-4 shrink-0 text-destructive" />
+                        <span className="min-w-0 flex-1 truncate">
+                          {block.title || "Untitled block"}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          needs a valid time
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          )}
 
-        </section>
-
-        {stepError && (
-          <div
-            role="alert"
-            className="mt-6 flex items-start gap-2 rounded-2xl border border-destructive/35 bg-destructive/8 p-4 text-sm text-destructive"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            {stepError}
           </div>
         )}
-        {saveError && (
-          <div
-            id="plan-save-error"
-            role="alert"
-            className="mt-6 flex items-start gap-2 rounded-2xl border border-destructive/35 bg-destructive/8 p-4 text-sm text-destructive"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            {saveError}
-          </div>
-        )}
-      </div>
 
-      <footer className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/94 px-4 pb-[calc(0.75rem+var(--safe-area-bottom))] pt-3 backdrop-blur-xl sm:static sm:border-0 sm:bg-transparent sm:px-8 sm:pb-8 sm:backdrop-blur-none">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-          <Button
-            type="button"
-            variant="ghost"
-            size="lg"
-            onClick={step === MOOD_STEP || editMode ? requestClose : goBack}
-          >
-            <ArrowLeft className="mr-1.5 size-4" />
-            {step === MOOD_STEP || editMode ? "Dashboard" : "Back"}
-          </Button>
+      </section>
 
-          {editMode ? (
-            <Button
-              type="button"
-              size="lg"
-              onClick={() => void savePlanEdits()}
-              disabled={saving || !isDirty}
-              className="h-12"
-            >
-              <Check className="mr-1.5 size-4" />
-              {saving ? "Saving…" : isDirty ? "Save plan" : "Saved"}
-            </Button>
-          ) : step < STEPS.length - 1 ? (
-            <Button type="button" size="lg" onClick={goNext} className="h-12">
-              Next
-              <ArrowRight className="ml-1.5 size-4" />
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              size="lg"
-              onClick={() => void commitPlan()}
-              disabled={saving}
-              className="h-12"
-            >
-              <Check className="mr-1.5 size-4" />
-              {saving ? "Saving…" : saveError ? "Retry save" : "Save plan"}
-            </Button>
-          )}
+      {stepError && (
+        <div
+          role="alert"
+          className="mt-6 flex items-start gap-2 rounded-2xl border border-destructive/35 bg-destructive/8 p-4 text-sm text-destructive"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          {stepError}
         </div>
-      </footer>
+      )}
+      {saveError && (
+        <div
+          id="plan-save-error"
+          role="alert"
+          className="mt-6 flex items-start gap-2 rounded-2xl border border-destructive/35 bg-destructive/8 p-4 text-sm text-destructive"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          {saveError}
+        </div>
+      )}
 
       {/* The block's properties belong on top of the day, not underneath it:
           on a phone an editor below the axis is off-screen exactly when it
@@ -1492,6 +1465,6 @@ export function TodayPlanner({
           </div>
         </DialogContent>
       </Dialog>
-    </Container>
+    </StepFlowShell>
   );
 }

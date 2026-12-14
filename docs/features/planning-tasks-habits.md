@@ -10,7 +10,7 @@
 
 ### Steps
 
-The step order lives in `src/components/planning/planner-steps.ts` (`PLANNER_STEP_IDS`). The header reads "Step N of 5", from 640px up with the step name in front ("Shape your day · Step 5 of 5"), over a five-part progress bar. Each step shows only its title as the heading, without a line of explanation under it.
+The step order lives in `src/components/planning/planner-steps.ts` (`PLANNER_STEP_IDS`). The header reads "Step N of 5", from 640px up with the step name in front ("Shape your day · Step 5 of 5"), over a five-part progress bar. Each step shows only its title as the heading, without a line of explanation under it. The header (close button, title, date, step status, progress bar) and the footer frame come from `StepFlowShell` (`src/components/ui/step-flow-shell.tsx`), which the journal uses too; the planner passes its own status and footer buttons.
 
 1. **Mood** — "How are you feeling right now?"; once a mood is picked, "Why is that?" offers optional reasons. Required to go on.
 2. **Gratitude** — "What are you grateful for?", the three lines Morning Reflection asks: "I'm grateful for…", "I'm also grateful for…" and "And grateful for…" (the last two marked "Optional"), up to 200 characters each (`PlanGratitude.tsx`). One filled line is required; "Next" without one shows "Write down one thing you are grateful for before moving on." and marks the first line. Spaces alone do not count.

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EntryForm } from '@/components/journal/entry-form'
 import type { Metric } from '@/lib/metrics'
@@ -8,12 +8,13 @@ import { journalDraftKey, serializeJournalDraft } from '@/components/journal/jou
 // Only the metric writes of the submit are under test here; everything else
 // the form saves goes through a fake client that accepts any call.
 const logMetricValue = vi.fn()
-const routerBack = vi.fn()
+const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
+const scrollTo = vi.fn()
 const insertedTables: string[] = []
 
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => fakeClient() }))
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), back: routerBack, refresh: vi.fn() }),
+  useRouter: () => ({ push: routerPush, back: vi.fn(), refresh: vi.fn() }),
 }))
 vi.mock('@/lib/metrics', async () => {
   const actual = await vi.importActual<typeof import('@/lib/metrics')>('@/lib/metrics')
@@ -130,7 +131,7 @@ function stepsInput() {
 }
 
 async function save() {
-  // The navigation is rendered twice (phone and desktop footers).
+  // One footer carries the Save button.
   await act(async () => {
     fireEvent.click(screen.getAllByRole('button', { name: /save reflection/i })[0])
   })
@@ -141,6 +142,9 @@ beforeEach(() => {
   requestNotionSync.mockReset()
   requestCalendarSync.mockReset()
   insertedTables.length = 0
+  routerPush.mockClear()
+  scrollTo.mockClear()
+  window.scrollTo = scrollTo as unknown as typeof window.scrollTo
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-01T22:30:00Z') })
 })
 
@@ -490,5 +494,159 @@ describe('EntryForm Google Calendar sync', () => {
     await save()
     expect(await screen.findByText('Reflection saved')).toBeTruthy()
     expect(requestCalendarSync).not.toHaveBeenCalled()
+  })
+})
+
+describe('EntryForm step layout', () => {
+  const firstField = {
+    ...numberField,
+    id: 'field-win',
+    field_type: 'textarea',
+    label: 'What was your biggest win today?',
+    is_required: true,
+    description: null,
+    sort_order: 0,
+  } as TemplateField
+  const secondField = {
+    ...numberField,
+    id: 'field-learn',
+    field_type: 'textarea',
+    label: 'What did you learn?',
+    is_required: false,
+    description: 'Optional, but it helps later.',
+    sort_order: 1,
+  } as TemplateField
+
+  function activePanel() {
+    return document.querySelector('section[data-active="true"]') as HTMLElement
+  }
+
+  function renderSteps() {
+    return renderForm({ fields: [firstField, secondField], linkedMetrics: [] })
+  }
+
+  it('shows the ritual, XP, date and step count in the header', () => {
+    renderSteps()
+    expect(screen.getByText('Morning')).toBeTruthy()
+    expect(screen.getByText('Reflection · +10 XP · Sunday, November 1')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    expect(screen.getByTestId('step-flow-icon').textContent).toBe('☀️')
+  })
+
+  it('uses the question as the heading of the step', () => {
+    renderSteps()
+    expect(within(activePanel()).getByRole('heading', { level: 1 }).textContent).toBe(
+      'What was your biggest win today?'
+    )
+  })
+
+  it('says Required. under a required answer without a description', () => {
+    renderSteps()
+    expect(within(activePanel()).getByText('Required.')).toBeTruthy()
+  })
+
+  it('offers Journal on the first step, then Back and Save Reflection on the last', () => {
+    renderSteps()
+    expect(screen.getByRole('button', { name: 'Journal' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Next' }).getAttribute('type')).toBe('button')
+
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Shipped it' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    expect(within(activePanel()).getByText('Optional, but it helps later.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save Reflection' }).getAttribute('type')).toBe('submit')
+  })
+
+  it('does not reuse the Next button as the Save button', () => {
+    // The bug: Next and Save were one <button> whose type flipped from
+    // "button" to "submit". Tapping Next on the second-to-last step
+    // re-rendered it as a submit button before the browser ran the click's
+    // default action, so that same tap saved the entry instead of showing
+    // the last step (reproduced in Chrome; jsdom does not run the default
+    // action late enough to show it). Two separate elements cannot do that.
+    renderSteps()
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Shipped it' } })
+    const next = screen.getByRole('button', { name: 'Next' })
+    fireEvent.click(next)
+
+    const save = screen.getByRole('button', { name: 'Save Reflection' })
+    expect(save).not.toBe(next)
+    expect(next.isConnected).toBe(false)
+    expect(insertedTables).not.toContain('journal_entries')
+    expect(screen.queryByText('Reflection saved')).toBeNull()
+  })
+
+  it('asks before closing with unsaved changes', () => {
+    renderSteps()
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close reflection' }))
+    expect(screen.getByText('Keep this reflection?')).toBeTruthy()
+  })
+
+  it('leaves straight away from Journal when nothing was typed', () => {
+    renderSteps()
+    fireEvent.click(screen.getByRole('button', { name: 'Journal' }))
+    expect(routerPush).toHaveBeenCalledWith('/journal')
+  })
+
+  it('leaves for the page it was opened from when there is one', () => {
+    renderForm({
+      fields: [firstField, secondField],
+      linkedMetrics: [],
+      returnTo: { href: '/plan', label: 'Back to plan' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Close reflection' }))
+    expect(routerPush).toHaveBeenCalledWith('/plan')
+  })
+
+  it('goes to the journal after discarding a draft', () => {
+    renderSteps()
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close reflection' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Discard draft' }))
+    expect(routerPush).toHaveBeenCalledWith('/journal')
+  })
+
+  it('goes back to the first step, clears the field error and scrolls to the top', () => {
+    renderSteps()
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('alert')).toBeTruthy()
+    expect(scrollTo).not.toHaveBeenCalled()
+
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Shipped it' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    expect(scrollTo).toHaveBeenCalledTimes(1)
+    expect(scrollTo).toHaveBeenLastCalledWith({ top: 0, behavior: 'smooth' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Journal' })).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(scrollTo).toHaveBeenCalledTimes(2)
+  })
+
+  it('announces the step as a status message', () => {
+    renderSteps()
+    expect(screen.getByRole('status').textContent).toBe('Step 1 of 2')
+  })
+
+  it('shows the XP in the header of a new entry but not of an edit', () => {
+    renderSteps()
+    expect(screen.getByText('Reflection · +10 XP · Sunday, November 1')).toBeTruthy()
+    cleanup()
+
+    renderForm({
+      fields: [firstField, secondField],
+      linkedMetrics: [],
+      existingEntryId: 'entry-old',
+      existingResponses: {},
+      entryDate: '2026-10-20',
+    })
+    expect(screen.getByText('Reflection · Tuesday, October 20')).toBeTruthy()
   })
 })
