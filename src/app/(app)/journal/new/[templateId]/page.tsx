@@ -86,27 +86,23 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
   })
 
   return (
-    <div className="min-h-svh bg-background px-4 pb-24 pt-5 max-md:p-0 sm:px-8 sm:pt-8">
-      <div className="mx-auto max-w-3xl">
-        <EntryForm
-          userId={user.id}
-          template={template as JournalTemplate}
-          fields={templateFields}
-          suggestedInsightTags={suggestedInsightTags}
-          timezone={timezone}
-          today={today}
-          linkedMetrics={linkedMetrics}
-          firstEntry={firstEntry === '1'}
-          prompt={challengePrompt ?? findReflectionPrompt(prompt)?.text ?? null}
-          returnTo={
-            challenge
-              ? { href: `/challenges/${challenge.templateId}`, label: 'Back to the challenge' }
-              : isDiary
-                ? { href: DIARY_PATH, label: 'Open your diary' }
-                : null
-          }
-        />
-      </div>
-    </div>
+    <EntryForm
+      userId={user.id}
+      template={template as JournalTemplate}
+      fields={templateFields}
+      suggestedInsightTags={suggestedInsightTags}
+      timezone={timezone}
+      today={today}
+      linkedMetrics={linkedMetrics}
+      firstEntry={firstEntry === '1'}
+      prompt={challengePrompt ?? findReflectionPrompt(prompt)?.text ?? null}
+      returnTo={
+        challenge
+          ? { href: `/challenges/${challenge.templateId}`, label: 'Back to the challenge' }
+          : isDiary
+            ? { href: DIARY_PATH, label: 'Open your diary' }
+            : null
+      }
+    />
   )
 }

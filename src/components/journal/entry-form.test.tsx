@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EntryForm } from '@/components/journal/entry-form'
 import type { Metric } from '@/lib/metrics'
@@ -130,7 +130,7 @@ function stepsInput() {
 }
 
 async function save() {
-  // The navigation is rendered twice (phone and desktop footers).
+  // One footer carries the Save button.
   await act(async () => {
     fireEvent.click(screen.getAllByRole('button', { name: /save reflection/i })[0])
   })
@@ -490,5 +490,84 @@ describe('EntryForm Google Calendar sync', () => {
     await save()
     expect(await screen.findByText('Reflection saved')).toBeTruthy()
     expect(requestCalendarSync).not.toHaveBeenCalled()
+  })
+})
+
+describe('EntryForm step layout', () => {
+  const firstField = {
+    ...numberField,
+    id: 'field-win',
+    field_type: 'textarea',
+    label: 'What was your biggest win today?',
+    is_required: true,
+    description: null,
+    sort_order: 0,
+  } as TemplateField
+  const secondField = {
+    ...numberField,
+    id: 'field-learn',
+    field_type: 'textarea',
+    label: 'What did you learn?',
+    is_required: false,
+    description: 'Optional, but it helps later.',
+    sort_order: 1,
+  } as TemplateField
+
+  function activePanel() {
+    return document.querySelector('section[data-active="true"]') as HTMLElement
+  }
+
+  function renderSteps() {
+    return renderForm({ fields: [firstField, secondField], linkedMetrics: [] })
+  }
+
+  it('shows the ritual, XP, date and step count in the header', () => {
+    renderSteps()
+    expect(screen.getByText('Morning')).toBeTruthy()
+    expect(screen.getByText('Reflection · +10 XP · Sunday, November 1')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    expect(screen.getByTestId('step-flow-icon').textContent).toBe('☀️')
+  })
+
+  it('uses the question as the heading of the step', () => {
+    renderSteps()
+    expect(within(activePanel()).getByRole('heading', { level: 1 }).textContent).toBe(
+      'What was your biggest win today?'
+    )
+  })
+
+  it('says Required. under a required answer without a description', () => {
+    renderSteps()
+    expect(within(activePanel()).getByText('Required.')).toBeTruthy()
+  })
+
+  it('offers Journal on the first step, then Back and Save Reflection on the last', () => {
+    renderSteps()
+    expect(screen.getByRole('button', { name: 'Journal' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Next' }).getAttribute('type')).toBe('button')
+
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Shipped it' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByText('Step 2 of 2')).toBeTruthy()
+    expect(within(activePanel()).getByText('Optional, but it helps later.')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Save Reflection' }).getAttribute('type')).toBe('submit')
+  })
+
+  it('asks before closing with unsaved changes', () => {
+    renderSteps()
+    fireEvent.change(within(activePanel()).getByRole('textbox'), { target: { value: 'Draft' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Close reflection' }))
+    expect(screen.getByText('Keep this reflection?')).toBeTruthy()
+  })
+
+  it('leaves straight away from Journal when nothing was typed', () => {
+    routerBack.mockClear()
+    renderSteps()
+    fireEvent.click(screen.getByRole('button', { name: 'Journal' }))
+    expect(routerBack).toHaveBeenCalledTimes(1)
   })
 })

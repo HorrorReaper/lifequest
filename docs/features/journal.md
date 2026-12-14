@@ -56,10 +56,6 @@ Template fields carry position, labels, descriptions, required state, and type-s
 
 ## Entry experience
 
-### Desktop
-
-At widths of 768px and above, the existing full-form layout remains visible. All fields can be reviewed as one reflection.
-
 ### Number fields
 
 A number field takes decimals with a comma or a point, so a weight like 72,5 can be tracked. It is a text field with the decimal keyboard (`DecimalInput` in `src/components/ui/decimal-input.tsx`, parsing in `src/lib/decimal.ts`) rather than `type="number"`: some mobile browsers drop a typed comma, and the browser's own step/min/max check blocked saving silently, since the invalid field was usually on a wizard step that was not shown. Any `step` stored in a template's config is ignored for number fields.
@@ -68,23 +64,24 @@ Min and max are optional (empty in the template editor means no limit), and new 
 
 The values are stored in `journal_responses.value_number`. This repository's migrations do not define that column, so whether the hosted database keeps decimals is not visible here; check with `select data_type from information_schema.columns where table_name = 'journal_responses' and column_name = 'value_number'` (`numeric`, `real` or `double precision` keep them; `integer` would not).
 
-### Mobile wizard
+### Step layout
 
-Below 768px, the entry becomes a one-answerable-field-per-screen flow:
+Journals are filled in one question per step, at every width, inside `StepFlowShell` (`src/components/ui/step-flow-shell.tsx`), the same frame the Daily Planning wizard on `/plan` uses, so both read as the same kind of screen. `EntryForm` (`src/components/journal/entry-form.tsx`) composes it:
 
-- Display-only headings, dividers, and prompts are grouped with the next answerable field.
-- A close control, segmented progress, and accessible “Step X of Y” status are shown.
-- Back and Next actions remain sticky.
-- Required fields block forward navigation and show an inline error.
-- Optional fields may be skipped.
-- The final action is “Save Reflection”.
-- "Next" and "Save Reflection" are two separate buttons (`key`s in `src/components/journal/journal-navigation.tsx`), never one whose `type` flips. When they were one, tapping Next on the second-to-last step re-rendered it as a submit button before the browser ran the tap's default action, so the entry was saved without the last step ever being shown.
+- Header: a close button (`Close reflection`; it opens the discard dialog when there are unsaved changes, otherwise leaves), the template icon in a tile, the template name, `Reflection · +{xp} XP · {date}` and `Step N of M`, over a segmented progress bar.
+- Display-only headings, dividers, and prompts are grouped with the next answerable field. Each step shows the answer field's label as the page heading; `FieldRenderer` is given `labelPlacement="external"` for that field so the label, required star and description are not repeated inside the card. The Daily Reflection's rotating question sits above the heading as a "Today's question" line. Under the card the field's description appears, or `Required.` when it is required and has none.
+- Required fields block forward navigation and show an inline error. Optional fields may be skipped.
+- Footer: `Journal` (first step, same as close) or `Back`, and `Next` or, on the final step, `Save Reflection`. These are two separate buttons (`key`s in the footer in `src/components/journal/entry-form.tsx`), never one whose `type` flips. When they were one, tapping Next on the second-to-last step re-rendered it as a submit button before the browser ran the tap's default action, so the entry was saved without the last step ever being shown.
+- The Metrics block, an error message and the bonus-XP note sit below the steps, in the same column.
+- The saved screen sits in the same shell without a progress bar; its close button goes to `returnTo` or `/journal`.
+
+The earlier desktop header card (with its required-field meter) and the desktop Cancel button were removed, and the edit page (`src/app/(app)/journal/[entryId]/page.tsx`) no longer has its own "← Back" and date header; the shell's header carries the name and the entry's date. `JournalStepProgress` (`src/components/journal/journal-wizard.tsx`) remains for the landing-page reflection dialog.
 
 All field components remain mounted and inactive steps are hidden with CSS. This preserves random prompt selection and local child state while moving between steps.
 
 ## Draft recovery
 
-Mobile drafts use `sessionStorage` and are scoped by:
+Drafts use `sessionStorage` and are scoped by:
 
 - User ID.
 - Template ID for a new entry, or entry ID for editing.
@@ -140,7 +137,7 @@ Responses can be marked as:
 - Decision.
 - Win.
 
-The insight type vocabulary is defined once, in `INSIGHT_TYPES` (`src/lib/insights.ts`), and consumed by both the marker dialog and the insights list. The one exception is `src/components/journal/mobile-journal-wizard.tsx`, which validates a restored sessionStorage draft against its own hardcoded copy of the valid values — not type-checked against `InsightType`, so a new type added there without updating that Set fails validation silently and the whole draft is discarded on restore.
+The insight type vocabulary is defined once, in `INSIGHT_TYPES` (`src/lib/insights.ts`), and consumed by both the marker dialog and the insights list. The one exception is `src/components/journal/journal-wizard.tsx`, which validates a restored sessionStorage draft against its own hardcoded copy of the valid values — not type-checked against `InsightType`, so a new type added there without updating that Set fails validation silently and the whole draft is discarded on restore.
 
 Marked responses appear in `/journal/insights`. Users can add up to five normalized tags and favorite important items.
 
@@ -260,6 +257,6 @@ When modifying journal behavior, re-test:
 - Today Plan journal anchors.
 - Task, habit, learning, and day-plan side effects.
 - XP/streak updates.
-- Mobile draft keys and final single submission.
-- Desktop behavior at 768px and above.
+- Draft keys and final single submission.
+- The step layout at phone width and at desktop width.
 
