@@ -51,7 +51,7 @@ Body per step:
 - Display-only fields of the step above the answer field, then the answer field in its card (see `FieldRenderer` below).
 - Under the card: the field description, or "Required." for a required field without one. Field errors stay where `FieldRenderer` shows them.
 
-`FieldRenderer` (`src/components/journal/field-renderer.tsx`) today draws its own card with the label, the required star and the description above the input. It gets a prop `labelPlacement?: 'inline' | 'external'` (default `'inline'`, today's look). With `'external'` it keeps the card and the input but leaves out the label, star and description. The input is then named by `aria-labelledby` pointing at the heading's id, which `EntryForm` passes in (`labelledBy` prop). `EntryForm` uses `'external'` for the step's answer field; display-only fields (heading, prompt) render as today. Other users of `FieldRenderer` keep the default.
+`FieldRenderer` (`src/components/journal/field-renderer.tsx`) today draws its own card with the label, the required star and the description above the input. It gets a prop `labelPlacement?: 'inline' | 'external'` (default `'inline'`, today's look). With `'external'` it keeps the card and the input but leaves out the label, star and description. Inputs keep the accessible name they have today (`aria-label={field.label}` on text and textarea, `label` on the slider), and `EntryForm` names each step's section with `aria-labelledby` pointing at the heading, as the planner does. `EntryForm` uses `'external'` for the step's answer field; display-only fields (heading, prompt) render as today. Other users of `FieldRenderer` keep the default.
 
 Footer:
 
