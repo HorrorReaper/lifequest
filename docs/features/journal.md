@@ -73,11 +73,25 @@ Journals are filled in one question per step, at every width, inside `StepFlowSh
 - Required fields block forward navigation and show an inline error. Optional fields may be skipped.
 - Footer: `Journal` (first step, same as close) or `Back`, and `Next` or, on the final step, `Save Reflection`. These are two separate buttons (`key`s in the footer in `src/components/journal/entry-form.tsx`), never one whose `type` flips. Closing, `Journal` on the first step and discarding a draft all navigate with `router.push` to `returnTo` or `/journal` rather than `router.back()`, because a reflection opened straight from a push notification has no history to go back to. Moving to another step (Next, Back, or Save jumping back to a step with a problem) scrolls the page to the top, as the planner does. When the footer buttons were one, tapping Next on the second-to-last step re-rendered it as a submit button before the browser ran the tap's default action, so the entry was saved without the last step ever being shown.
 - The Metrics block, an error message and the bonus-XP note sit below the steps, in the same column and at every width (the note is no longer desktop-only).
-- The saved screen sits in the same shell without a progress bar; its close button goes to `returnTo` or `/journal`.
+- The saved screen sits in the same shell without a progress bar; its close button goes to `returnTo` or `/journal`. What it shows is described under [Completion page](#completion-page).
 
 The earlier desktop header card (with its required-field meter) and the desktop Cancel button were removed, and the edit page (`src/app/(app)/journal/[entryId]/page.tsx`) no longer has its own "← Back" and date header; the shell's header carries the name and the entry's date. `JournalStepProgress` (`src/components/journal/journal-wizard.tsx`) remains for the landing-page reflection dialog.
 
 All field components remain mounted and inactive steps are hidden with CSS. This preserves random prompt selection and local child state while moving between steps.
+
+### Completion page
+
+After saving, `EntryForm` shows `JournalComplete` (`src/components/journal/journal-complete.tsx`) in the step shell. It uses the same glow, particle burst and ring as the level-up and streak celebrations (`CelebrationGlow`, `CelebrationParticles`, `CelebrationRing` from `src/components/ui/celebration-overlay.tsx`): the template's icon springs into a ring that pulses (twice outside white mode, once in white mode), then the eyebrow, title and text fade up, the XP pill counts up from 0 (`CountUp`, `src/components/ui/count-up.tsx`), and the buttons fade in last.
+
+| Case | Eyebrow | Title | Extra |
+| --- | --- | --- | --- |
+| New entry | Reflection saved | {template} complete | `+N XP`; "Back to Journal" and `returnTo` or "Dashboard" |
+| First entry (onboarding) | Reflection saved | Your first reflection is saved | `+N XP`; the three cards (Tasks & habits, Come back tomorrow, Your city) and "See your dashboard" (`/dashboard?welcome=1`) |
+| Edit | Changes saved | {template} updated | no XP, no glow, burst or pulse |
+
+The XP pill is left out when the save earned no XP. In white mode and under reduced motion there is no glow and no burst; under reduced motion the ring does not pulse, the XP shows its final value at once and the text appears with a plain fade. A screen reader hears "Reflection saved. +N XP" (or "Changes saved.") once.
+
+A streak, challenge-day or level-up celebration raised by the same save opens on top of the page. While any of them is pending in the user store the page stays invisible and hidden from screen readers; when the last one closes it plays once, and it stays shown from then on.
 
 ## Draft recovery
 

@@ -37,14 +37,11 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
-  Building2,
-  CheckCircle2,
-  Flame,
-  ListChecks,
   Sparkles,
 } from 'lucide-react'
 import { DraftTask } from './TasksInput'
 import { JournalDiscardDialog } from './journal-discard-dialog'
+import { JournalComplete } from './journal-complete'
 import {
   advanceJournalStep,
   buildJournalSteps,
@@ -848,106 +845,13 @@ export function EntryForm({
         activeStep={stepCount - 1}
         hideProgress
       >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="mx-auto flex max-w-xl flex-col items-center gap-6 rounded-[2rem] border bg-card p-8 text-center shadow-sm sm:p-10"
-        >
-          <motion.div
-            initial={{ scale: 0.92, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', delay: 0.15 }}
-            className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary"
-          >
-            <CheckCircle2 className="size-8" />
-          </motion.div>
-          <div>
-            <h2 className="font-heading text-2xl font-semibold tracking-tight">
-              {firstEntry
-                ? 'Your first reflection is saved'
-                : existingEntryId
-                  ? 'Changes saved'
-                  : 'Reflection saved'}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {firstEntry
-                ? "That's the loop: reflect, act, grow. Here's where the rest of it lives."
-                : existingEntryId
-                  ? 'Your journal entry is updated. The XP it earned stays as it was.'
-                  : "Your journal entry is stored. Take the next useful action when you're ready."}
-            </p>
-          </div>
-          {!existingEntryId && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="rounded-full border bg-background px-4 py-2"
-            >
-              <span className="text-sm font-semibold text-primary">
-                +{xpEarned} XP
-              </span>
-            </motion.div>
-          )}
-
-          {firstEntry && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5 }}
-              className="grid w-full gap-2 text-left sm:grid-cols-3"
-            >
-              {[
-                {
-                  icon: ListChecks,
-                  title: 'Tasks & habits',
-                  description: 'Add what you want to keep showing up for.',
-                },
-                {
-                  icon: Flame,
-                  title: 'Come back tomorrow',
-                  description: 'Journaling daily is what builds your streak.',
-                },
-                {
-                  icon: Building2,
-                  title: 'Your city',
-                  description: 'XP and coins from today are already waiting there.',
-                },
-              ].map(({ icon: Icon, title, description }) => (
-                <div key={title} className="rounded-xl border bg-muted/30 p-3">
-                  <Icon className="size-4 text-primary" />
-                  <p className="mt-2 text-xs font-semibold">{title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    {description}
-                  </p>
-                </div>
-              ))}
-            </motion.div>
-          )}
-
-          <div className="flex w-full flex-col gap-3 pt-2 sm:flex-row">
-            {firstEntry ? (
-              <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
-                See your dashboard
-              </Button>
-            ) : (
-              <>
-                <Button variant="outline" onClick={() => router.push('/journal')}>
-                  Back to Journal
-                </Button>
-                {returnTo ? (
-                  <Button onClick={() => router.push(returnTo.href)}>
-                    {returnTo.label}
-                  </Button>
-                ) : (
-                  <Button onClick={() => router.push('/dashboard')}>
-                    Dashboard
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </motion.div>
+        <JournalComplete
+          icon={template.icon}
+          templateName={template.name}
+          xpEarned={xpEarned}
+          mode={firstEntry ? 'first' : existingEntryId ? 'edit' : 'new'}
+          returnTo={returnTo}
+        />
       </StepFlowShell>
     )
   }

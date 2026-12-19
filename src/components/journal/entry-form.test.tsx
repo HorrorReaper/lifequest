@@ -4,6 +4,7 @@ import { EntryForm } from '@/components/journal/entry-form'
 import type { Metric } from '@/lib/metrics'
 import type { JournalTemplate, TemplateField } from '@/lib/types'
 import { journalDraftKey, serializeJournalDraft } from '@/components/journal/journal-wizard'
+import { useUserStore } from '@/lib/stores/user-store'
 
 // Only the metric writes of the submit are under test here; everything else
 // the form saves goes through a fake client that accepts any call.
@@ -139,6 +140,9 @@ async function save() {
 
 beforeEach(() => {
   logMetricValue.mockReset().mockResolvedValue(undefined)
+  // The user store is shared across tests: a celebration one save left open
+  // must not hold the next test's completion page back.
+  useUserStore.setState({ pendingStreak: null, pendingChallengeDay: null, pendingLevelUp: null })
   requestNotionSync.mockReset()
   requestCalendarSync.mockReset()
   insertedTables.length = 0
@@ -648,5 +652,16 @@ describe('EntryForm step layout', () => {
       entryDate: '2026-10-20',
     })
     expect(screen.getByText('Reflection · Tuesday, October 20')).toBeTruthy()
+  })
+
+  it('ends on the completion page with the template, the XP and the ways on', async () => {
+    renderForm({ linkedMetrics: [] })
+    await save()
+
+    expect(await screen.findByText('Morning complete')).toBeTruthy()
+    expect(screen.getByText('Reflection saved')).toBeTruthy()
+    // CountUp: the visible number is still counting; the screen-reader copy is final.
+    expect(screen.getAllByText('+10 XP').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Back to Journal' })).toBeTruthy()
   })
 })
