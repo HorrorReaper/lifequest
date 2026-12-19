@@ -17,9 +17,9 @@ Saving a journal ends in a reward moment that moves like the app's other celebra
 
 `CelebrationOverlay` keeps its look and API. Its moving parts are split out into named exports of the same file so the journal page can use exactly the same motion:
 
-- `CelebrationGlow({ tone, opacity? })`: the radial glow that scales from 0 to 2.5 over 0.8 s. `opacity` defaults to the overlay's `0.15`; the journal page passes `0.08`, since it sits on the page background instead of a dark backdrop.
+- `CelebrationGlow({ tone, opacity?, scale? })`: the radial glow that scales from 0 over 0.8 s. `opacity` defaults to the overlay's `0.15` and `scale` to its `2.5`; the journal page passes `opacity={0.08}` and `scale={1.6}`, since it sits on the page background instead of a dark backdrop and a 2.5× disk would show clipped edges.
 - `CelebrationParticles({ tone })`: today's 16-particle burst (`Particles`), deterministic via `seededUnit`.
-- `CelebrationRing({ tone, badge, pulseRepeat? })`: the ring with its badge and the pulse. `pulseRepeat` defaults to `Infinity` (the overlay's looping pulse); the journal page passes `1`, so its ring pulses twice. White mode keeps its current single soft pulse, and reduced motion leaves the pulse out, as today.
+- `CelebrationRing({ tone, badge, pulse?, pulseRepeat? })`: the ring with its badge and the pulse. `pulse` (default `true`) leaves the pulse out when false (edit mode). `pulseRepeat` defaults to `Infinity` (the overlay's looping pulse); the journal page passes `1`, so its ring pulses twice. White mode keeps its current single soft pulse, and reduced motion leaves the pulse out, as today.
 
 The overlay renders these three, so the level-up, streak and challenge-day celebrations look and time exactly as before. Each piece reads the theme (`useTheme`, white mode) and `useReducedMotion` itself, with the overlay's rule: glow and burst only when the theme is not white and motion is not reduced.
 
@@ -40,7 +40,7 @@ New `src/components/journal/journal-complete.tsx`, `JournalComplete`. `EntryForm
 
 ### Layout
 
-Centered column, `mx-auto max-w-xl`, no card around it. The column has `relative overflow-x-clip` so the glow can never cause horizontal scrolling. From top to bottom:
+Centered column, `mx-auto max-w-xl`, no card around it. The page root spans the shell body edge to edge (`relative -mx-4 overflow-x-clip px-4 sm:-mx-8 sm:px-8`), so the glow can never cause horizontal scrolling and is only cut at the body's edges. From top to bottom:
 
 1. A `relative flex items-center justify-center` wrapper holding `CelebrationGlow`, `CelebrationParticles` and `CelebrationRing` with the template emoji as the badge.
 2. Eyebrow (small caps, `text-primary`), title (`font-heading text-2xl font-semibold`), text (`text-sm text-muted-foreground`).
@@ -73,7 +73,7 @@ Buttons are rendered and clickable from the start; only their fade is delayed.
 
 **Edit mode** is quieter: no glow, no burst, no pulse, no XP pill. The ring pops in and the text fades in on the same schedule.
 
-**Reduced motion and white mode** follow the overlay's rule: no glow and no burst. Under reduced motion the ring does not pulse, the XP pill shows its final value, and the parts appear with a plain fade and no stagger.
+**Reduced motion and white mode** follow the overlay's rule: no glow and no burst. Under reduced motion the ring does not pulse, the XP pill shows its final value, and the parts appear with a plain fade and no stagger. The ring keeps the overlay's spring pop, as it does in the overlay under reduced motion.
 
 ### Waiting for the overlays
 
@@ -89,7 +89,7 @@ A `role="status"` element inside `JournalComplete`, kept mounted, receives "{eye
 
 1. **Empty gap.** The wrapper after the step panels in `EntryForm` (`mx-auto mt-6 max-w-2xl space-y-4`, holding the Metrics block, the error and the bonus-XP note) adds 24 px of empty space on steps where none of those is visible. It gets its top margin only when at least one of them is shown: the Metrics block on the final step, an error, or the bonus note.
 2. **Required with a description.** The hint under the answer field shows the description alone today, so a required field with a description never says it is required. When the field is required and has a description, the hint shows both: the description followed by "Required." in the same paragraph. Without a description it stays "Required."; an optional field with a description shows only the description.
-3. **Heading fields above the question.** Display-only fields (`heading`, `divider`) that lead a step currently render in the field column below the question heading. They render in the heading block instead, above the prompt kicker and the question. Display-only fields that trail the answer (only possible on the last step, see `buildJournalSteps` in `src/components/journal/journal-wizard.tsx`) stay below the answer. A step with no answer field (a template of only display-only fields) is unchanged.
+3. **Heading fields above the question.** `heading` and `divider` fields that lead a step currently render in the field column below the question heading. They render in the heading block instead, above the prompt kicker and the question. Display-only fields that trail the answer (only possible on the last step, see `buildJournalSteps` in `src/components/journal/journal-wizard.tsx`) stay below the answer. A step with no answer field (a template of only display-only fields) is unchanged. Leading `prompt` fields (a card with a random prompt) stay in the field column.
 
 ## Testing
 
