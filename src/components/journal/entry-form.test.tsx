@@ -696,6 +696,13 @@ describe('EntryForm step layout', () => {
     expect(screen.getByTestId('journal-step-extras').className).not.toContain('mt-6')
   })
 
+  it('adds no space on a non-final step even when the form has metrics', () => {
+    // Metrics exist, but the Metrics block only belongs to the final step.
+    renderForm({ fields: [firstField, secondField], linkedMetrics: [weight] })
+    expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    expect(screen.getByTestId('journal-step-extras').className).not.toContain('mt-6')
+  })
+
   it('keeps the space on the final step when the Metrics block shows under it', () => {
     // One field, so the only step is the final one, and the weight metric is
     // not fed by a field, so the Metrics block shows.

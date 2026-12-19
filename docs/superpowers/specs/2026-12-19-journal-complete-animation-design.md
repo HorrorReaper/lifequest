@@ -60,7 +60,7 @@ Centered column, `mx-auto max-w-xl`, no card around it. The page root spans the 
 
 | Part | Start | Motion |
 | --- | --- | --- |
-| Glow | 0 s | scale 0 → 2.5, 0.8 s |
+| Glow | 0 s | scale 0 → 1.6, 0.8 s |
 | Ring | 0.25 s | spring pop from 0.5, the overlay ring's own timing |
 | Burst | 0.1–0.4 s | as the overlay |
 | Ring pulse | 0.3 s | twice (the ring's own delay, `pulseRepeat` 1) |
@@ -83,7 +83,7 @@ Buttons are rendered and clickable from the start; only their fade is delayed.
 
 ### Screen readers
 
-A `role="status"` element inside `JournalComplete`, kept mounted, receives "{eyebrow}. +{xpEarned} XP" (edit: "Changes saved.") once the page plays, so it is announced once and not while an overlay is open.
+A `role="status"` element inside `JournalComplete`, kept mounted, starts empty and receives "{eyebrow}. +{xpEarned} XP" (edit: "Changes saved.") about 100 ms after the page starts playing, so it is announced once and not while an overlay is open (text already present when a live region is inserted is generally not announced). Once the page plays, focus moves to the title (`tabIndex={-1}`), since the Save button that had focus is gone.
 
 ## Step-shell polish from PR #90
 

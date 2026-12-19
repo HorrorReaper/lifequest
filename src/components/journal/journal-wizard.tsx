@@ -51,7 +51,7 @@ export function journalAnswerHint(field: TemplateField): string | null {
   const description = field.description?.trim() ?? ''
   if (!field.is_required) return description || null
   if (!description) return 'Required.'
-  const sentence = /[.!?…]$/.test(description) ? description : `${description}.`
+  const sentence = /[.!?…:)"'”]$/.test(description) ? description : `${description}.`
   return `${sentence} Required.`
 }
 

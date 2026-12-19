@@ -388,6 +388,16 @@ describe('journalAnswerHint', () => {
     ).toBe('What stood out? Required.')
   })
 
+  it('adds no full stop after a description ending in a colon, bracket or quote', () => {
+    for (const [description, expected] of [
+      ['Pick one:', 'Pick one: Required.'],
+      ['Short (a line)', 'Short (a line) Required.'],
+      ['Say "enough"', 'Say "enough" Required.'],
+    ]) {
+      expect(journalAnswerHint(field('a', 'textarea', { is_required: true, description }))).toBe(expected)
+    }
+  })
+
   it('has nothing to say for an optional field without a description', () => {
     expect(journalAnswerHint(field('a', 'textarea', { description: '  ' }))).toBeNull()
   })

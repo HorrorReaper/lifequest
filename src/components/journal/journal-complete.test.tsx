@@ -12,12 +12,29 @@ import { useUserStore } from '@/lib/stores/user-store'
 import { JournalComplete } from './journal-complete'
 
 const streak = { from: 1, to: 2, usedFreeze: false, bonusXp: 0 }
+const challengeDay = {
+  enrollmentId: 'enrollment-1',
+  challengeTitle: '30 days of calm',
+  dayNumber: 3,
+  totalDays: 30,
+  challengeCompleted: false,
+}
 
 beforeEach(() => {
   useUserStore.setState({ pendingStreak: null, pendingChallengeDay: null, pendingLevelUp: null })
 })
 
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  vi.useRealTimers()
+})
+
+/** Lets the delayed live-region text (and the focus move) happen. */
+function settle() {
+  act(() => {
+    vi.advanceTimersByTime(150)
+  })
+}
 
 function renderPage(props: Partial<React.ComponentProps<typeof JournalComplete>> = {}) {
   return render(
@@ -30,6 +47,10 @@ function column() {
 }
 
 describe('JournalComplete', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
   it('celebrates a new entry with its name, text, XP and burst', () => {
     renderPage()
     expect(screen.getByText('Reflection saved')).toBeTruthy()
@@ -76,18 +97,50 @@ describe('JournalComplete', () => {
     expect(screen.queryByTestId('celebration-particle')).toBeNull()
     expect(screen.queryByTestId('celebration-glow')).toBeNull()
     expect(screen.queryByTestId('celebration-ring-pulse')).toBeNull()
+    settle()
     expect(screen.getByRole('status').textContent).toBe('Changes saved.')
   })
 
   it('leaves the XP out when none was earned', () => {
     renderPage({ xpEarned: 0 })
     expect(screen.queryByText(/^\+\d+ XP$/)).toBeNull()
+    settle()
     expect(screen.getByRole('status').textContent).toBe('Reflection saved.')
   })
 
-  it('announces the save once', () => {
+  it('fills the live region a moment after the page starts, not on mount', () => {
     renderPage()
+    expect(screen.getByRole('status').textContent).toBe('')
+    settle()
     expect(screen.getByRole('status').textContent).toBe('Reflection saved. +25 XP')
+  })
+
+  it('moves focus to the title once the page plays', () => {
+    renderPage()
+    settle()
+    const title = screen.getByRole('heading', { name: 'Evening Review complete' })
+    expect(title.tabIndex).toBe(-1)
+    expect(document.activeElement).toBe(title)
+  })
+
+  it('does not move focus while a celebration is open', () => {
+    useUserStore.setState({ pendingStreak: streak })
+    renderPage()
+    settle()
+    expect(document.activeElement).toBe(document.body)
+    act(() => useUserStore.setState({ pendingStreak: null }))
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Evening Review complete' }))
+  })
+
+  it('mounts the ring cluster and the XP count only once it plays', () => {
+    useUserStore.setState({ pendingStreak: streak })
+    renderPage()
+    expect(screen.queryByTestId('celebration-particle')).toBeNull()
+    expect(screen.queryByTestId('celebration-glow')).toBeNull()
+    expect(screen.queryByText('+25 XP')).toBeNull()
+    act(() => useUserStore.setState({ pendingStreak: null }))
+    expect(screen.getAllByTestId('celebration-particle')).toHaveLength(16)
+    expect(screen.getByTestId('celebration-glow')).toBeTruthy()
   })
 
   it('waits while the streak celebration is open, then plays', () => {
@@ -101,6 +154,8 @@ describe('JournalComplete', () => {
 
     expect(column().getAttribute('aria-hidden')).toBeNull()
     expect(column().className).not.toContain('invisible')
+    expect(screen.getByRole('status').textContent).toBe('')
+    settle()
     expect(screen.getByRole('status').textContent).toBe('Reflection saved. +25 XP')
   })
 
@@ -114,10 +169,34 @@ describe('JournalComplete', () => {
     expect(column().getAttribute('aria-hidden')).toBeNull()
   })
 
+  it('stays hidden until every chained celebration is cleared', () => {
+    useUserStore.setState({ pendingStreak: streak, pendingLevelUp: 3 })
+    renderPage()
+    expect(column().getAttribute('aria-hidden')).toBe('true')
+
+    act(() => useUserStore.setState({ pendingStreak: null }))
+    expect(column().getAttribute('aria-hidden')).toBe('true')
+    expect(column().className).toContain('invisible')
+
+    act(() => useUserStore.setState({ pendingLevelUp: null }))
+    expect(column().getAttribute('aria-hidden')).toBeNull()
+  })
+
+  it('waits while a challenge day celebration is open', () => {
+    useUserStore.setState({ pendingChallengeDay: challengeDay })
+    renderPage()
+    expect(column().getAttribute('aria-hidden')).toBe('true')
+    expect(column().className).toContain('invisible')
+
+    act(() => useUserStore.setState({ pendingChallengeDay: null }))
+    expect(column().getAttribute('aria-hidden')).toBeNull()
+  })
+
   it('stays shown once it has played', () => {
     renderPage()
     act(() => useUserStore.setState({ pendingLevelUp: 3 }))
     expect(column().getAttribute('aria-hidden')).toBeNull()
+    settle()
     expect(screen.getByRole('status').textContent).toBe('Reflection saved. +25 XP')
   })
 })
