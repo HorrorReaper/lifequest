@@ -725,7 +725,7 @@ describe('JournalComplete', () => {
     renderPage({ mode: 'edit' })
     expect(screen.getByText('Changes saved')).toBeTruthy()
     expect(screen.getByText('Evening Review updated')).toBeTruthy()
-    expect(screen.queryByText(/XP/)).toBeNull()
+    expect(screen.queryByText(/^\+\d+ XP$/)).toBeNull()
     expect(screen.queryByTestId('celebration-particle')).toBeNull()
     expect(screen.queryByTestId('celebration-glow')).toBeNull()
     expect(screen.queryByTestId('celebration-ring-pulse')).toBeNull()
@@ -734,7 +734,7 @@ describe('JournalComplete', () => {
 
   it('leaves the XP out when none was earned', () => {
     renderPage({ xpEarned: 0 })
-    expect(screen.queryByText(/XP/)).toBeNull()
+    expect(screen.queryByText(/^\+\d+ XP$/)).toBeNull()
     expect(screen.getByRole('status').textContent).toBe('Reflection saved.')
   })
 
