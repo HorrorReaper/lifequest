@@ -664,4 +664,42 @@ describe('EntryForm step layout', () => {
     expect(screen.getAllByText('+10 XP').length).toBeGreaterThan(0)
     expect(screen.getByRole('button', { name: 'Back to Journal' })).toBeTruthy()
   })
+
+  it('says the description and Required. under a required answer with a description', () => {
+    renderForm({
+      fields: [{ ...firstField, description: 'One line is enough.' }, secondField],
+      linkedMetrics: [],
+    })
+    expect(within(activePanel()).getByText('One line is enough. Required.')).toBeTruthy()
+  })
+
+  it('puts a leading heading field above the question', () => {
+    const heading = {
+      ...numberField,
+      id: 'field-heading',
+      field_type: 'heading',
+      label: 'Looking back',
+      is_required: false,
+      description: null,
+      sort_order: -1,
+    } as TemplateField
+    renderForm({ fields: [heading, firstField, secondField], linkedMetrics: [] })
+
+    const panel = activePanel()
+    const sectionHeading = within(panel).getByText('Looking back')
+    const question = within(panel).getByRole('heading', { level: 1 })
+    expect(sectionHeading.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('adds no space below a step that shows nothing under it', () => {
+    renderSteps()
+    expect(screen.getByTestId('journal-step-extras').className).not.toContain('mt-6')
+  })
+
+  it('keeps the space on the final step when the Metrics block shows under it', () => {
+    // One field, so the only step is the final one, and the weight metric is
+    // not fed by a field, so the Metrics block shows.
+    renderForm({ linkedMetrics: [weight] })
+    expect(screen.getByTestId('journal-step-extras').className).toContain('mt-6')
+  })
 })

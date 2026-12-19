@@ -12,6 +12,7 @@ import { supabaseInsert, supabaseFrom, supabaseUpdateWhere } from '@/lib/supabas
 import type { Database, Json } from '@/lib/supabase/database.types'
 import { useUserStore } from '@/lib/stores/user-store'
 import { FieldRenderer } from '@/components/journal/field-renderer'
+import { cn } from '@/lib/utils'
 import { JournalMetricsBlock } from '@/components/journal/JournalMetricsBlock'
 import { entryMetricWrites, logMetricValue, type Metric } from '@/lib/metrics'
 import { parseDecimal } from '@/lib/decimal'
@@ -47,6 +48,7 @@ import {
   buildJournalSteps,
   isDisplayOnlyJournalField,
   isJournalFieldComplete,
+  journalAnswerHint,
   journalDraftKey,
   journalFieldProblem,
   JournalStepPanel,
@@ -54,6 +56,9 @@ import {
   restoreJournalDraft,
   serializeJournalDraft,
 } from './journal-wizard'
+
+/** Display-only fields that read as a section title, shown above a step's question. */
+const LIFTED_FIELD_TYPES = new Set<TemplateField['field_type']>(['heading', 'divider'])
 
 interface EntryFormProps {
   userId: string
@@ -818,6 +823,11 @@ export function EntryForm({
   const stepCount = Math.max(steps.length, 1)
   const stepNumber = Math.min(activeStep + 1, stepCount)
   const isFinalStep = activeStep >= stepCount - 1
+  // The Metrics block belongs to the final step; the error and the bonus note
+  // show on every step. The area below the steps only takes space when one of
+  // them is there.
+  const showMetricsBlock = blockMetrics.length > 0 && activeStep >= steps.length - 1
+  const showStepExtras = showMetricsBlock || Boolean(error) || previewBonusXp > 0
   const dateLabel = formatDateOnly(entryDate ?? serverToday, {
     weekday: 'long',
     month: 'long',
@@ -918,13 +928,41 @@ export function EntryForm({
           {steps.map((step, stepIndex) => {
             const headingId = `journal-step-${step.id}`
             const answer = step.answerField
-            const hint = answer ? answer.description || (answer.is_required ? 'Required.' : null) : null
+            const hint = answer ? journalAnswerHint(answer) : null
+            const answerIndex = answer ? step.fields.findIndex((field) => field.id === answer.id) : -1
+            const liftedFields =
+              answerIndex > 0
+                ? step.fields.slice(0, answerIndex).filter((field) => LIFTED_FIELD_TYPES.has(field.field_type))
+                : []
+            const columnFields = step.fields.filter((field) => !liftedFields.includes(field))
+            const fieldValue = (fieldId: string): FieldValue =>
+              values[fieldId] ?? {
+                field_id: fieldId,
+                value_text: null,
+                value_number: null,
+                value_boolean: null,
+                value_json: null,
+              }
 
             return (
               <JournalStepPanel key={step.id} active={stepIndex === activeStep}>
                 <div aria-labelledby={answer ? headingId : undefined} role="group" className="space-y-4">
-                  {(prompt || answer) && (
+                  {(liftedFields.length > 0 || prompt || answer) && (
                     <div className="mb-7 max-w-2xl">
+                      {liftedFields.length > 0 && (
+                        <div className="mb-4 space-y-3">
+                          {liftedFields.map((field) => (
+                            <FieldRenderer
+                              key={field.id}
+                              field={field}
+                              value={fieldValue(field.id)}
+                              onChange={(val) => updateValue(field.id, val)}
+                              disabled={false}
+                              suggestedInsightTags={suggestedInsightTags}
+                            />
+                          ))}
+                        </div>
+                      )}
                       {prompt && (
                         <p className="mb-2 text-sm leading-6 text-muted-foreground">
                           <span className="mr-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
@@ -945,7 +983,7 @@ export function EntryForm({
                   )}
 
                   <div className="mx-auto max-w-2xl space-y-4">
-                    {step.fields.map((field, fieldIndex) => (
+                    {columnFields.map((field, fieldIndex) => (
                       <motion.div
                         key={field.id}
                         initial={{ opacity: 0, y: 10 }}
@@ -954,15 +992,7 @@ export function EntryForm({
                       >
                         <FieldRenderer
                           field={field}
-                          value={
-                            values[field.id] ?? {
-                              field_id: field.id,
-                              value_text: null,
-                              value_number: null,
-                              value_boolean: null,
-                              value_json: null,
-                            }
-                          }
+                          value={fieldValue(field.id)}
                           onChange={(val) => updateValue(field.id, val)}
                           disabled={false}
                           suggestedInsightTags={suggestedInsightTags}
@@ -988,10 +1018,13 @@ export function EntryForm({
             )
           })}
 
-          <div className="mx-auto mt-6 max-w-2xl space-y-4">
+          <div
+            data-testid="journal-step-extras"
+            className={cn('mx-auto max-w-2xl space-y-4', showStepExtras && 'mt-6')}
+          >
             {/* The Metrics block belongs to the final step, below its fields. */}
             {blockMetrics.length > 0 && (
-              <JournalStepPanel active={activeStep >= steps.length - 1}>
+              <JournalStepPanel active={showMetricsBlock}>
                 <JournalMetricsBlock
                   metrics={blockMetrics}
                   values={metricInputs}

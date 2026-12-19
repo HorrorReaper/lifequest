@@ -42,6 +42,19 @@ export function isDisplayOnlyJournalField(field: TemplateField) {
   return (DISPLAY_ONLY_JOURNAL_FIELD_TYPES as readonly string[]).includes(field.field_type)
 }
 
+/**
+ * The line under a step's answer field: its description, then "Required."
+ * when it is required. A description without closing punctuation gets a full
+ * stop so the two read as two sentences.
+ */
+export function journalAnswerHint(field: TemplateField): string | null {
+  const description = field.description?.trim() ?? ''
+  if (!field.is_required) return description || null
+  if (!description) return 'Required.'
+  const sentence = /[.!?…]$/.test(description) ? description : `${description}.`
+  return `${sentence} Required.`
+}
+
 export function buildJournalSteps(fields: TemplateField[]): JournalStep[] {
   const steps: JournalStep[] = []
   let leadingDisplayFields: TemplateField[] = []
