@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion } from 'framer-motion'
 import { createClient } from '@/lib/supabase/client'
-import { dateInTimezone } from '@/lib/dates'
+import { dateInTimezone, formatDateOnly } from '@/lib/dates'
 import { DIARY_TEMPLATE_ID } from '@/lib/diary'
 import { resolveStreak, streakCelebration, streakMilestoneBonus } from '@/lib/streak'
 import { supabaseInsert, supabaseFrom, supabaseUpdateWhere } from '@/lib/supabase/helpers'
@@ -19,6 +19,7 @@ import { upsertDayPlan } from '@/lib/day-plans'
 import { requestNotionSync } from '@/lib/integrations/notion/request-sync'
 import { requestCalendarSync } from '@/lib/integrations/google-calendar/request-sync'
 import { Button } from '@/components/ui/button'
+import { StepFlowShell } from '@/components/ui/step-flow-shell'
 import { logHabits } from "@/lib/habits";
 import { format } from "date-fns";
 import {
@@ -33,20 +34,20 @@ import { cleanLearningDraft, type LearningFieldValue } from '@/lib/learnings'
 import { normalizeInsightTags } from '@/lib/insights'
 import { calculateEntryBonusXp } from '@/lib/gamification'
 import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpenCheck,
   Building2,
   CheckCircle2,
   Flame,
   ListChecks,
   Sparkles,
-  X,
 } from 'lucide-react'
 import { DraftTask } from './TasksInput'
 import { JournalDiscardDialog } from './journal-discard-dialog'
-import { JournalNavigation } from './journal-navigation'
 import {
   advanceJournalStep,
   buildJournalSteps,
-  JournalStepProgress,
   isDisplayOnlyJournalField,
   isJournalFieldComplete,
   journalDraftKey,
@@ -283,13 +284,6 @@ export function EntryForm({
     }
   }, [fields, values])
 
-  const requiredFields = useMemo(
-    () => fields.filter((field) => field.is_required && !isDisplayOnlyJournalField(field)),
-    [fields]
-  )
-  const completedRequiredFields = requiredFields.filter((field) =>
-    isJournalFieldComplete(field, values[field.id])
-  ).length
   const visibleFields = fields.filter(
     (field) => !isDuplicateTemplateHeading(field, template)
   )
@@ -374,19 +368,29 @@ export function EntryForm({
     return fields.find((field) => journalFieldProblem(field, values[field.id]) !== null) ?? null
   }
 
+  // Not router.back(): a reflection opened straight from a push notification
+  // has no history to go back to.
+  function leave() {
+    router.push(returnTo?.href ?? '/journal')
+  }
+
   function requestClose() {
     if (dirty) {
       setCloseDialogOpen(true)
       return
     }
 
-    router.back()
+    leave()
   }
 
   function discardDraft() {
     clearDraft()
     setCloseDialogOpen(false)
-    router.back()
+    leave()
+  }
+
+  function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   function handleNextStep() {
@@ -402,7 +406,10 @@ export function EntryForm({
     }
 
     setFieldErrorId(null)
-    setActiveStep(advance.nextStep)
+    if (advance.nextStep !== activeStep) {
+      setActiveStep(advance.nextStep)
+      scrollToTop()
+    }
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -412,7 +419,10 @@ export function EntryForm({
       const problemStep = steps.findIndex((step) => step.answerField?.id === problemField.id)
 
       setFieldErrorId(problemField.id)
-      if (problemStep >= 0) setActiveStep(problemStep)
+      if (problemStep >= 0 && problemStep !== activeStep) {
+        setActiveStep(problemStep)
+        scrollToTop()
+      }
       setError(
         isJournalFieldComplete(problemField, values[problemField.id]) || !problemField.is_required
           ? 'Please fix the highlighted answer.'
@@ -808,315 +818,305 @@ export function EntryForm({
     }
   }
 
+  const stepCount = Math.max(steps.length, 1)
+  const stepNumber = Math.min(activeStep + 1, stepCount)
+  const isFinalStep = activeStep >= stepCount - 1
+  const dateLabel = formatDateOnly(entryDate ?? serverToday, {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  })
+
+  function goBack() {
+    setFieldErrorId(null)
+    if (activeStep > 0) {
+      setActiveStep(activeStep - 1)
+      scrollToTop()
+    }
+  }
+
   // Success screen
   if (submitted) {
     return (
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        className="mx-auto flex max-w-xl flex-col items-center gap-6 rounded-[2rem] border bg-card p-8 text-center shadow-sm max-md:min-h-svh max-md:justify-center max-md:rounded-none max-md:border-0 sm:p-10"
+      <StepFlowShell
+        icon={template.icon}
+        title={template.name}
+        subtitle={dateLabel}
+        closeLabel="Close reflection"
+        onClose={() => router.push(returnTo?.href ?? '/journal')}
+        stepCount={stepCount}
+        activeStep={stepCount - 1}
+        hideProgress
       >
         <motion.div
-          initial={{ scale: 0.92, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', delay: 0.15 }}
-          className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary"
+          initial={{ opacity: 0, scale: 0.95 }}
+          animate={{ opacity: 1, scale: 1 }}
+          className="mx-auto flex max-w-xl flex-col items-center gap-6 rounded-[2rem] border bg-card p-8 text-center shadow-sm sm:p-10"
         >
-          <CheckCircle2 className="size-8" />
-        </motion.div>
-        <div>
-          <h2 className="font-heading text-2xl font-semibold tracking-tight">
-            {firstEntry
-              ? 'Your first reflection is saved'
-              : existingEntryId
-                ? 'Changes saved'
-                : 'Reflection saved'}
-          </h2>
-          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            {firstEntry
-              ? "That's the loop: reflect, act, grow. Here's where the rest of it lives."
-              : existingEntryId
-                ? 'Your journal entry is updated. The XP it earned stays as it was.'
-                : "Your journal entry is stored. Take the next useful action when you're ready."}
-          </p>
-        </div>
-        {!existingEntryId && (
           <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="rounded-full border bg-background px-4 py-2"
+            initial={{ scale: 0.92, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ type: 'spring', delay: 0.15 }}
+            className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary"
           >
-            <span className="text-sm font-semibold text-primary">
-              +{xpEarned} XP
-            </span>
+            <CheckCircle2 className="size-8" />
           </motion.div>
-        )}
-
-        {firstEntry && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5 }}
-            className="grid w-full gap-2 text-left sm:grid-cols-3"
-          >
-            {[
-              {
-                icon: ListChecks,
-                title: 'Tasks & habits',
-                description: 'Add what you want to keep showing up for.',
-              },
-              {
-                icon: Flame,
-                title: 'Come back tomorrow',
-                description: 'Journaling daily is what builds your streak.',
-              },
-              {
-                icon: Building2,
-                title: 'Your city',
-                description: 'XP and coins from today are already waiting there.',
-              },
-            ].map(({ icon: Icon, title, description }) => (
-              <div key={title} className="rounded-xl border bg-muted/30 p-3">
-                <Icon className="size-4 text-primary" />
-                <p className="mt-2 text-xs font-semibold">{title}</p>
-                <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                  {description}
-                </p>
-              </div>
-            ))}
-          </motion.div>
-        )}
-
-        <div className="flex w-full flex-col gap-3 pt-2 sm:flex-row">
-          {firstEntry ? (
-            <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
-              See your dashboard
-            </Button>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => router.push('/journal')}>
-                Back to Journal
-              </Button>
-              {returnTo ? (
-                <Button onClick={() => router.push(returnTo.href)}>
-                  {returnTo.label}
-                </Button>
-              ) : (
-                <Button onClick={() => router.push('/dashboard')}>
-                  Dashboard
-                </Button>
-              )}
-            </>
+          <div>
+            <h2 className="font-heading text-2xl font-semibold tracking-tight">
+              {firstEntry
+                ? 'Your first reflection is saved'
+                : existingEntryId
+                  ? 'Changes saved'
+                  : 'Reflection saved'}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">
+              {firstEntry
+                ? "That's the loop: reflect, act, grow. Here's where the rest of it lives."
+                : existingEntryId
+                  ? 'Your journal entry is updated. The XP it earned stays as it was.'
+                  : "Your journal entry is stored. Take the next useful action when you're ready."}
+            </p>
+          </div>
+          {!existingEntryId && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 }}
+              className="rounded-full border bg-background px-4 py-2"
+            >
+              <span className="text-sm font-semibold text-primary">
+                +{xpEarned} XP
+              </span>
+            </motion.div>
           )}
-        </div>
-      </motion.div>
+
+          {firstEntry && (
+            <motion.div
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
+              className="grid w-full gap-2 text-left sm:grid-cols-3"
+            >
+              {[
+                {
+                  icon: ListChecks,
+                  title: 'Tasks & habits',
+                  description: 'Add what you want to keep showing up for.',
+                },
+                {
+                  icon: Flame,
+                  title: 'Come back tomorrow',
+                  description: 'Journaling daily is what builds your streak.',
+                },
+                {
+                  icon: Building2,
+                  title: 'Your city',
+                  description: 'XP and coins from today are already waiting there.',
+                },
+              ].map(({ icon: Icon, title, description }) => (
+                <div key={title} className="rounded-xl border bg-muted/30 p-3">
+                  <Icon className="size-4 text-primary" />
+                  <p className="mt-2 text-xs font-semibold">{title}</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                    {description}
+                  </p>
+                </div>
+              ))}
+            </motion.div>
+          )}
+
+          <div className="flex w-full flex-col gap-3 pt-2 sm:flex-row">
+            {firstEntry ? (
+              <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
+                See your dashboard
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => router.push('/journal')}>
+                  Back to Journal
+                </Button>
+                {returnTo ? (
+                  <Button onClick={() => router.push(returnTo.href)}>
+                    {returnTo.label}
+                  </Button>
+                ) : (
+                  <Button onClick={() => router.push('/dashboard')}>
+                    Dashboard
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
+        </motion.div>
+      </StepFlowShell>
     )
   }
 
   return (
     <>
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-5 max-md:flex max-md:min-h-svh max-md:flex-col max-md:space-y-0"
-      >
-        <header className="sticky top-0 z-40 border-b bg-background/95 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur md:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              onClick={requestClose}
-              aria-label="Close reflection"
-              className="-ml-2 rounded-full"
-            >
-              <X className="size-5" />
-            </Button>
-            <div className="min-w-0 text-center">
-              <p className="truncate text-sm font-semibold">{template.name}</p>
-              <p className="text-xs text-muted-foreground">
-                Step {Math.min(activeStep + 1, Math.max(steps.length, 1))} of{' '}
-                {Math.max(steps.length, 1)}
-              </p>
-            </div>
-            <span className="min-w-11 text-right text-xs font-semibold text-primary">
-              +{template.xp_reward} XP
+      <form onSubmit={handleSubmit}>
+        <StepFlowShell
+          icon={template.icon}
+          title={template.name}
+          // An edit earns no XP, so its header leaves the reward out.
+          subtitle={
+            existingEntryId
+              ? `Reflection · ${dateLabel}`
+              : `Reflection · +${template.xp_reward} XP · ${dateLabel}`
+          }
+          status={
+            <span role="status" className="text-right text-sm font-medium text-muted-foreground">
+              Step {stepNumber} of {stepCount}
             </span>
-          </div>
-          <JournalStepProgress activeStep={activeStep} stepCount={steps.length} />
-        </header>
-
-        <section className="hidden overflow-hidden rounded-[2rem] border bg-card shadow-sm md:block">
-          <div className="relative p-5 sm:p-7">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-primary/8 to-transparent" />
-            <div className="relative space-y-5">
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-3xl">
-                  {template.icon}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                    Reflection ritual
-                  </p>
-                  <h1 className="mt-1 font-heading text-2xl font-semibold tracking-tight">
-                    {template.name}
-                  </h1>
-                  {template.description && (
-                    <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
-                      {template.description}
-                    </p>
-                  )}
-                </div>
-                <span className="w-fit rounded-full border bg-background/80 px-3 py-1 text-xs font-medium text-muted-foreground">
-                  +{template.xp_reward} XP
-                </span>
-              </div>
-
-              {/* The step counter the phone header carries, in the shape of
-                  this card. The required-field meter it replaces counted
-                  fields that are no longer all on screen at once. */}
-              <div className="rounded-2xl border bg-background/70 p-3">
-                <div className="flex items-center justify-between gap-3 text-xs">
-                  <span className="font-medium text-muted-foreground">
-                    Step {Math.min(activeStep + 1, Math.max(steps.length, 1))} of{' '}
-                    {Math.max(steps.length, 1)}
-                  </span>
-                  <span className="font-semibold text-primary">
-                    {requiredFields.length > 0
-                      ? `${completedRequiredFields}/${requiredFields.length} required`
-                      : 'Optional reflection'}
-                  </span>
-                </div>
-                <JournalStepProgress activeStep={activeStep} stepCount={steps.length} />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <main className="flex-1 overflow-y-auto px-5 pb-8 pt-6 md:space-y-4 md:overflow-visible md:p-0">
-          {prompt && (
-            <div className="mb-4 rounded-[1.5rem] border border-primary/20 bg-primary/5 p-4 sm:p-5 md:mb-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
-                Today&apos;s question
-              </p>
-              <p className="mt-2 text-balance text-base leading-7 sm:text-[0.95rem] sm:leading-6">
-                {prompt}
-              </p>
-            </div>
-          )}
-
-          {steps.map((step, stepIndex) => (
-            <JournalStepPanel
-              key={step.id}
-              active={stepIndex === activeStep}
-            >
-              {step.fields.map((field, fieldIndex) => (
-                <motion.div
-                  key={field.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: fieldIndex * 0.04 }}
+          }
+          closeLabel="Close reflection"
+          onClose={requestClose}
+          stepCount={stepCount}
+          activeStep={activeStep}
+          footer={
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                onClick={activeStep === 0 ? requestClose : goBack}
+                disabled={submitting}
+              >
+                <ArrowLeft className="mr-1.5 size-4" />
+                {activeStep === 0 ? 'Journal' : 'Back'}
+              </Button>
+              {/* Separate keys, so these are two elements, never one <button> whose
+                  type flips. With one, tapping Next on the second-to-last step
+                  re-rendered it as type="submit" before the browser ran the tap's
+                  default action, and that same tap saved the entry instead of
+                  showing the last step. */}
+              {isFinalStep ? (
+                <Button key="save" type="submit" size="lg" className="h-12" disabled={submitting}>
+                  <BookOpenCheck className="mr-1.5 size-4" />
+                  {submitting ? 'Saving…' : 'Save Reflection'}
+                </Button>
+              ) : (
+                <Button
+                  key="next"
+                  type="button"
+                  size="lg"
+                  className="h-12"
+                  onClick={handleNextStep}
+                  disabled={submitting}
                 >
-                  <FieldRenderer
-                    field={field}
-                    value={
-                      values[field.id] ?? {
-                        field_id: field.id,
-                        value_text: null,
-                        value_number: null,
-                        value_boolean: null,
-                        value_json: null,
-                      }
-                    }
-                    onChange={(val) => updateValue(field.id, val)}
-                    disabled={false}
-                    suggestedInsightTags={suggestedInsightTags}
-                  />
-                  {fieldErrorId === field.id && (
-                    <p
-                      role="alert"
-                      className="mt-3 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
-                    >
-                      {journalFieldProblem(field, values[field.id]) ??
-                        'This prompt is required before you continue.'}
-                    </p>
+                  Next
+                  <ArrowRight className="ml-1.5 size-4" />
+                </Button>
+              )}
+            </>
+          }
+        >
+          {steps.map((step, stepIndex) => {
+            const headingId = `journal-step-${step.id}`
+            const answer = step.answerField
+            const hint = answer ? answer.description || (answer.is_required ? 'Required.' : null) : null
+
+            return (
+              <JournalStepPanel key={step.id} active={stepIndex === activeStep}>
+                <div aria-labelledby={answer ? headingId : undefined} role="group" className="space-y-4">
+                  {(prompt || answer) && (
+                    <div className="mb-7 max-w-2xl">
+                      {prompt && (
+                        <p className="mb-2 text-sm leading-6 text-muted-foreground">
+                          <span className="mr-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                            Today&apos;s question
+                          </span>
+                          {prompt}
+                        </p>
+                      )}
+                      {answer && (
+                        <h1
+                          id={headingId}
+                          className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]"
+                        >
+                          {answer.label}
+                        </h1>
+                      )}
+                    </div>
                   )}
-                </motion.div>
-              ))}
-            </JournalStepPanel>
-          ))}
 
-          {/* The Metrics block belongs to the final step, below its fields. */}
-          {blockMetrics.length > 0 && (
-            <JournalStepPanel active={activeStep >= steps.length - 1}>
-              <JournalMetricsBlock
-                metrics={blockMetrics}
-                values={metricInputs}
-                onChange={updateMetricInput}
-                entryDate={entryDate ?? serverToday}
-                today={serverToday}
-              />
-            </JournalStepPanel>
-          )}
+                  <div className="mx-auto max-w-2xl space-y-4">
+                    {step.fields.map((field, fieldIndex) => (
+                      <motion.div
+                        key={field.id}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: fieldIndex * 0.04 }}
+                      >
+                        <FieldRenderer
+                          field={field}
+                          value={
+                            values[field.id] ?? {
+                              field_id: field.id,
+                              value_text: null,
+                              value_number: null,
+                              value_boolean: null,
+                              value_json: null,
+                            }
+                          }
+                          onChange={(val) => updateValue(field.id, val)}
+                          disabled={false}
+                          suggestedInsightTags={suggestedInsightTags}
+                          labelPlacement={field.id === answer?.id ? 'external' : 'inline'}
+                        />
+                        {field.id === answer?.id && hint && (
+                          <p className="mt-3 text-sm text-muted-foreground">{hint}</p>
+                        )}
+                        {fieldErrorId === field.id && (
+                          <p
+                            role="alert"
+                            className="mt-3 rounded-xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
+                          >
+                            {journalFieldProblem(field, values[field.id]) ??
+                              'This prompt is required before you continue.'}
+                          </p>
+                        )}
+                      </motion.div>
+                    ))}
+                  </div>
+                </div>
+              </JournalStepPanel>
+            )
+          })}
 
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 rounded-2xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive md:mt-0"
-            >
-              {error}
-            </p>
-          )}
+          <div className="mx-auto mt-6 max-w-2xl space-y-4">
+            {/* The Metrics block belongs to the final step, below its fields. */}
+            {blockMetrics.length > 0 && (
+              <JournalStepPanel active={activeStep >= steps.length - 1}>
+                <JournalMetricsBlock
+                  metrics={blockMetrics}
+                  values={metricInputs}
+                  onChange={updateMetricInput}
+                  entryDate={entryDate ?? serverToday}
+                  today={serverToday}
+                />
+              </JournalStepPanel>
+            )}
 
-          {previewBonusXp > 0 && (
-            <div className="hidden items-center gap-2 rounded-2xl border bg-primary/5 p-3 text-sm md:flex">
-              <Sparkles className="size-4 text-primary" />
-              <span className="font-medium text-primary">
-                +{previewBonusXp} bonus XP is ready when you save this reflection.
-              </span>
-            </div>
-          )}
-        </main>
+            {error && (
+              <p
+                role="alert"
+                className="rounded-2xl border border-destructive/25 bg-destructive/10 p-3 text-sm text-destructive"
+              >
+                {error}
+              </p>
+            )}
 
-        <div className="sticky bottom-0 z-40 border-t bg-background/95 p-3 pb-[calc(var(--safe-area-bottom)+0.75rem)] shadow-[0_-12px_32px_-24px_rgba(0,0,0,0.45)] backdrop-blur md:hidden">
-          <JournalNavigation
-            activeStep={activeStep}
-            stepCount={steps.length}
-            submitting={submitting}
-            onBack={() => {
-                setFieldErrorId(null)
-                setActiveStep((current) => Math.max(current - 1, 0))
-            }}
-            onNext={handleNextStep}
-          />
-        </div>
-
-        <div className="sticky bottom-[calc(var(--safe-area-bottom)+0.75rem)] z-40 hidden rounded-2xl border bg-background/95 p-3 shadow-lg backdrop-blur md:block">
-          <div className="flex items-stretch gap-3">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => router.back()}
-              className="h-auto min-h-14 rounded-xl px-4 py-3.5 text-[0.95rem] sm:min-h-12 sm:py-2.5"
-            >
-              Cancel
-            </Button>
-            {/* The same Back/Next/Save the phone gets: one step is on screen
-                here too, so the page needs a way through them. */}
-            <div className="min-w-0 flex-1">
-              <JournalNavigation
-                activeStep={activeStep}
-                stepCount={steps.length}
-                submitting={submitting}
-                onBack={() => {
-                  setFieldErrorId(null)
-                  setActiveStep((current) => Math.max(current - 1, 0))
-                }}
-                onNext={handleNextStep}
-              />
-            </div>
+            {previewBonusXp > 0 && (
+              <div className="flex items-center gap-2 rounded-2xl border bg-primary/5 p-3 text-sm">
+                <Sparkles className="size-4 text-primary" />
+                <span className="font-medium text-primary">
+                  +{previewBonusXp} bonus XP is ready when you save this reflection.
+                </span>
+              </div>
+            )}
           </div>
-        </div>
+        </StepFlowShell>
       </form>
 
       <JournalDiscardDialog

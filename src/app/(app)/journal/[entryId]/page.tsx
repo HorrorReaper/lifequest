@@ -1,14 +1,12 @@
 // src/app/journal/[entryId]/page.tsx
 
 import { redirect } from 'next/navigation'
-import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import type { Database } from '@/lib/supabase/database.types'
 import { EntryForm } from '@/components/journal/entry-form'
 import { JournalTemplate, TemplateField, FieldValue } from '@/lib/types'
-import { Button } from '@/components/ui/button'
 import { fetchInsightTagSuggestions, isInsightType } from '@/lib/insights'
-import { dateInTimezone, formatDateOnly } from '@/lib/dates'
+import { dateInTimezone } from '@/lib/dates'
 import { fetchJournalMetrics } from '@/lib/metrics'
 import {
   DAILY_REFLECTION_TEMPLATE_ID,
@@ -111,45 +109,19 @@ export default async function ViewEntryPage({ params }: PageProps) {
   const isDiary = entry.template_id === DIARY_TEMPLATE_ID
 
   return (
-    <div className="min-h-svh bg-background px-4 pb-24 pt-5 max-md:p-0 sm:px-8 sm:pt-8">
-      <div className="mx-auto max-w-3xl space-y-4">
-        {/* Back + Date Header */}
-        <div className="hidden items-center justify-between gap-3 md:flex">
-          <Button variant="ghost" size="sm" asChild>
-            <Link href={isDiary ? DIARY_PATH : '/journal'}>← Back</Link>
-          </Button>
-          <div className="text-right">
-            <p className="text-sm text-muted-foreground">
-              {formatDateOnly(entry.entry_date, {
-                weekday: 'long',
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-              })}
-            </p>
-            {entry.xp_earned > 0 && (
-              <p className="text-xs font-medium text-primary">
-                +{entry.xp_earned} XP earned
-              </p>
-            )}
-          </div>
-        </div>
-
-        <EntryForm
-          userId={user.id}
-          template={template}
-          fields={templateFields}
-          existingEntryId={entry.id}
-          existingResponses={existingResponses}
-          suggestedInsightTags={suggestedInsightTags}
-          timezone={timezone}
-          prompt={prompt}
-          entryDate={entry.entry_date}
-          today={dateInTimezone(new Date(), timezone)}
-          linkedMetrics={linkedMetrics}
-          returnTo={isDiary ? { href: DIARY_PATH, label: 'Open your diary' } : null}
-        />
-      </div>
-    </div>
+    <EntryForm
+      userId={user.id}
+      template={template}
+      fields={templateFields}
+      existingEntryId={entry.id}
+      existingResponses={existingResponses}
+      suggestedInsightTags={suggestedInsightTags}
+      timezone={timezone}
+      prompt={prompt}
+      entryDate={entry.entry_date}
+      today={dateInTimezone(new Date(), timezone)}
+      linkedMetrics={linkedMetrics}
+      returnTo={isDiary ? { href: DIARY_PATH, label: 'Open your diary' } : null}
+    />
   )
 }
