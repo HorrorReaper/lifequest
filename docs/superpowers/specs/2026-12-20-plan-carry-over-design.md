@@ -74,9 +74,10 @@ With `null`, no carry-over is read.
   - `task_id: null`;
   - `duration_minutes` = the main focus default (90).
 - **A restored draft wins.** Draft restore replaces the metadata as today, so a draft without a main focus stays without one.
-- **Hint:** a flag `focusFromReview` is true while the main focus is the pre-filled one.
+- **Hint:** `focusFromReview` is derived, not stored. It is true while the main focus is a text priority (`task_id: null`) whose trimmed title equals the trimmed `carryOver.focus`.
   - `TodayPriorities` then shows "From your Evening Review" under the main focus row.
-  - The flag turns false as soon as the main focus is changed, removed, or replaced by a draft.
+  - Changing, removing or replacing the main focus with a task ends it. A draft that kept the pre-filled text keeps the hint, because the text still came from the review.
+- **The pre-fill counts as the starting state.** It is part of the initial metadata the dirty check compares against, so opening and closing the planner without touching anything asks nothing.
 - **Step:** in the morning ritual the pre-filled focus appears at the priorities step (step 4 of 5). The step flow and its checks are unchanged.
 
 ### Open priorities
