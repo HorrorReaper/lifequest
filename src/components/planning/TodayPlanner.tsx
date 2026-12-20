@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { StepFlowShell } from "@/components/ui/step-flow-shell";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/lib/supabase/client";
+import { withCarriedFocus, type CarryOverSource } from "@/lib/carry-over";
 import { upsertDayPlan } from "@/lib/day-plans";
 import { createTask } from "@/lib/tasks";
 import { MoodSelector } from "@/components/journal/mood-selector";
@@ -141,6 +142,17 @@ interface TodayPlannerProps {
    * the evening before. Chosen by the route (plannerEntryFor).
    */
   flow?: PlannerFlow;
+  /**
+   * What the day carried over from (`src/lib/carry-over.ts`): the Evening
+   * Review's focus pre-fills an empty main focus, and tasks left open are
+   * offered as priorities. Set by the route for the evening flow and the
+   * morning ritual only.
+   */
+  carryOver?: {
+    focus: string | null;
+    openTasks: TodayPlannerTask[];
+    source: CarryOverSource;
+  };
   /** Embed the same planner inside Work without a second main landmark. */
   embedded?: boolean;
   returnHref?: string;
@@ -352,6 +364,7 @@ export function TodayPlanner({
   calendarEventsEnabled = false,
   startAt,
   flow: initialFlow = "today",
+  carryOver,
   embedded = false,
   returnHref = "/dashboard",
 }: TodayPlannerProps) {
@@ -366,9 +379,17 @@ export function TodayPlanner({
     () => parseTodayPlanNotes(initialNotes),
     [initialNotes]
   );
+  // The review's focus is part of the starting state, so opening and
+  // closing without a change is not an unsaved edit. A stored main focus
+  // and a restored draft both win over it.
+  const carriedFocus = carryOver?.focus ?? null;
   const initialMetadata = useMemo(
-    () => parsedNotes.metadata ?? createDefaultTodayPlanMetadata(),
-    [parsedNotes.metadata]
+    () =>
+      withCarriedFocus(
+        parsedNotes.metadata ?? createDefaultTodayPlanMetadata(),
+        carriedFocus
+      ),
+    [parsedNotes.metadata, carriedFocus]
   );
   const initialFingerprint = useRef(
     fingerprint({ metadata: initialMetadata, blocks: initialBlocks })
@@ -418,6 +439,11 @@ export function TodayPlanner({
   );
   const isDirty = fingerprint(currentDraft) !== initialFingerprint.current;
   const mainOutcome = roleOutcome(metadata, "must_win");
+  // The main focus is still the text the Evening Review named.
+  const focusFromReview =
+    Boolean(carriedFocus?.trim()) &&
+    mainOutcome?.task_id === null &&
+    mainOutcome.title.trim() === carriedFocus?.trim();
   const calendar = useCalendarEvents(date, calendarEventsEnabled);
   const fixedEvents = calendar.events;
   const problems = findTodayPlanBlockProblems(blocks, fixedEvents);
@@ -1364,6 +1390,13 @@ export function TodayPlanner({
               updateOutcome(role, { duration_minutes: minutes })
             }
             onRemove={removeOutcome}
+            focusHint={focusFromReview}
+            carryOverTasks={carryOver?.openTasks ?? []}
+            carryOverLabel={
+              carryOver?.source === "today"
+                ? "Still open from today"
+                : "Still open from yesterday"
+            }
           />
         )}
 
