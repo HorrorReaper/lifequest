@@ -48,6 +48,7 @@ import {
   earlierStep,
   furthestStepFor,
   PLANNER_STEP_IDS,
+  plannerStepsFor,
   resolvePlannerStep,
   type PlannerStepId,
 } from "@/components/planning/planner-steps";
@@ -170,6 +171,11 @@ const STEP_COPY: Record<
     label: "Shape your day",
     title: "Schedule your day",
     description: "",
+  },
+  overview: {
+    label: "Your day",
+    title: "Your day",
+    description: "Planned last night. Start your day with it, or adjust it first.",
   },
 };
 
@@ -413,7 +419,7 @@ export function TodayPlanner({
               recovered.step ?? "mood",
               furthestStepFor(recovered.metadata)
             );
-            setStep(PLANNER_STEP_IDS.indexOf(resumeAt));
+            setStep(plannerStepsFor("today").indexOf(resumeAt));
           }
         } else {
           sessionStorage.removeItem(draftKey(userId, date));

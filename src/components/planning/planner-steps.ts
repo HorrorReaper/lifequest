@@ -1,4 +1,8 @@
-import { gratitudeToSave, type TodayPlanMetadata } from "@/lib/today-plan";
+import {
+  gratitudeToSave,
+  isPlanStarted,
+  type TodayPlanMetadata,
+} from "@/lib/today-plan";
 
 /**
  * The daily ritual's steps, in order.
@@ -17,7 +21,40 @@ export const PLANNER_STEP_IDS = [
   "timeline",
 ] as const;
 
-export type PlannerStepId = (typeof PLANNER_STEP_IDS)[number];
+/**
+ * A step of any flow. `overview` exists only in the morning check-in, so it
+ * is not part of PLANNER_STEP_IDS, the today flow's order.
+ */
+export type PlannerStepId = (typeof PLANNER_STEP_IDS)[number] | "overview";
+
+/** Which day `/plan` plans: `?day=tomorrow`, or today. */
+export type PlanDay = "today" | "tomorrow";
+
+/**
+ * Which steps the planner runs: the full ritual for today, the evening's
+ * planning of tomorrow, or the morning check-in that confirms a plan made
+ * the evening before.
+ */
+export type PlannerFlow = "today" | "tomorrow" | "checkin";
+
+const FLOW_STEPS: Record<PlannerFlow, readonly PlannerStepId[]> = {
+  today: PLANNER_STEP_IDS,
+  tomorrow: ["intention", "priorities", "timeline"],
+  checkin: ["mood", "gratitude", "overview"],
+};
+
+export function plannerStepsFor(flow: PlannerFlow): readonly PlannerStepId[] {
+  return FLOW_STEPS[flow];
+}
+
+export function isPlannerFlow(value: unknown): value is PlannerFlow {
+  return value === "today" || value === "tomorrow" || value === "checkin";
+}
+
+/** Only the exact string "tomorrow" plans tomorrow; anything else is today. */
+export function parsePlanDay(value: unknown): PlanDay {
+  return value === "tomorrow" ? "tomorrow" : "today";
+}
 
 /** The six-step order drafts and links were written against before. */
 const LEGACY_STEP_IDS = [
@@ -53,6 +90,7 @@ export function resolvePlannerStep(value: unknown): PlannerStepId | null {
     return legacy ? resolvePlannerStep(legacy) : null;
   }
   if (typeof value !== "string") return null;
+  if (value === "overview") return "overview";
   if ((PLANNER_STEP_IDS as readonly string[]).includes(value)) {
     return value as PlannerStepId;
   }
@@ -66,16 +104,61 @@ export function resolvePlannerStep(value: unknown): PlannerStepId | null {
  * required answer is missing: without a mood the ritual starts over,
  * without one thing to be grateful for it stops at gratitude, and without a
  * main focus it stops at the priorities.
+ *
+ * Each flow asks for its own answers: tomorrow only a main focus, the
+ * check-in a mood and one gratitude line.
  */
-export function furthestStepFor(metadata: TodayPlanMetadata): PlannerStepId {
+export function furthestStepFor(
+  metadata: TodayPlanMetadata,
+  flow: PlannerFlow = "today"
+): PlannerStepId {
+  const main = metadata.outcomes.find((outcome) => outcome.role === "must_win");
+  const hasMain = Boolean(main?.title.trim());
+  if (flow === "tomorrow") return hasMain ? "timeline" : "priorities";
   if (!metadata.mood) return "mood";
   if (gratitudeToSave(metadata.gratitude).length === 0) return "gratitude";
-  const main = metadata.outcomes.find((outcome) => outcome.role === "must_win");
-  if (!main?.title.trim()) return "priorities";
-  return "timeline";
+  if (flow === "checkin") return "overview";
+  return hasMain ? "timeline" : "priorities";
 }
 
-/** The earlier of two steps. */
-export function earlierStep(a: PlannerStepId, b: PlannerStepId): PlannerStepId {
-  return PLANNER_STEP_IDS.indexOf(a) <= PLANNER_STEP_IDS.indexOf(b) ? a : b;
+/** The earlier of two steps of `flow`; a step the flow does not have counts as its first. */
+export function earlierStep(
+  a: PlannerStepId,
+  b: PlannerStepId,
+  flow: PlannerFlow = "today"
+): PlannerStepId {
+  const steps = plannerStepsFor(flow);
+  const position = (step: PlannerStepId) => Math.max(steps.indexOf(step), 0);
+  return position(a) <= position(b) ? steps[position(a)] : steps[position(b)];
+}
+
+/**
+ * Which flow `/plan` runs and whether it opens on the timeline editor.
+ *
+ * Tomorrow: the evening flow, on the timeline once that day has a plan.
+ * Today: the check-in when the plan was made the evening before and is not
+ * confirmed yet (unless the full ritual was asked for with `?step=ritual`),
+ * the editor when the day has blocks, otherwise the full ritual.
+ */
+export function plannerEntryFor({
+  day,
+  metadata,
+  blocks,
+  requestedStep,
+}: {
+  day: PlanDay;
+  metadata: TodayPlanMetadata | null;
+  blocks: readonly unknown[];
+  requestedStep?: string;
+}): { flow: PlannerFlow; startAt: "timeline" | undefined } {
+  if (day === "tomorrow") {
+    return { flow: "tomorrow", startAt: isPlanStarted(blocks, metadata) ? "timeline" : undefined };
+  }
+  if (requestedStep !== "ritual") {
+    if (metadata?.planned_ahead_at && !metadata.ritual_completed_at) {
+      return { flow: "checkin", startAt: undefined };
+    }
+    if (blocks.length > 0) return { flow: "today", startAt: "timeline" };
+  }
+  return { flow: "today", startAt: undefined };
 }

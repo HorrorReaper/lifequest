@@ -65,6 +65,11 @@ export function addDays(dateKey: string, amount: number): string {
   return dateFromDayNumber(dayNumber(dateKey) + amount)
 }
 
+/** The calendar day after today in `timezone`. After midnight that is the day after the new day. */
+export function tomorrowInTimezone(timezone: string, now: Date = new Date()): string {
+  return addDays(dateInTimezone(now, timezone), 1)
+}
+
 /** Whole days from `start` to `end`, both date keys. */
 export function daysBetween(start: string, end: string): number {
   return dayNumber(end) - dayNumber(start)
