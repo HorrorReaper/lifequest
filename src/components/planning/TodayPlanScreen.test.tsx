@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TodayPlanScreen } from './TodayPlanScreen'
 import { createDefaultTodayPlanMetadata, serializeTodayPlanNotes } from '@/lib/today-plan'
 
@@ -36,6 +36,8 @@ beforeEach(() => {
 })
 
 describe('shared Daily Planner screen', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('loads the same tasks, plan, notes and task links in public and Work views', async () => {
     const publicScreen = await TodayPlanScreen({ requestedStep: 'timeline' })
     const workScreen = await TodayPlanScreen({ requestedStep: 'timeline', embedded: true, returnHref: '/admin/work' })
@@ -64,11 +66,12 @@ describe('shared Daily Planner screen', () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T21:00:00Z') })
     mocks.planRow = null
     const screen = await TodayPlanScreen({ day: 'tomorrow' })
-    vi.useRealTimers()
 
     expect(screen.props.date).toBe('2026-12-21')
     expect(screen.props.dateLabel).toBe('Tomorrow · Monday, December 21')
     expect(screen.props.flow).toBe('tomorrow')
+    // Due labels read against the real today, not the planned day.
+    expect(screen.props.calendarToday).toBe('2026-12-20')
     expect(screen.props.startAt).toBeUndefined()
     expect(mocks.eqCalls).toContainEqual(['day_plans', 'plan_date', '2026-12-21'])
     expect(mocks.eqCalls).toContainEqual(['habit_logs', 'log_date', '2026-12-21'])
@@ -109,7 +112,6 @@ describe('shared Daily Planner screen', () => {
       return builder
     })
     const screen = await TodayPlanScreen({ day: 'tomorrow' })
-    vi.useRealTimers()
     expect(screen.props.tasks.map((task: { id: string }) => task.id)).toEqual(['over', 'due', 'later'])
     expect(screen.props.tasks[0].isOverdue).toBe(true)
   })

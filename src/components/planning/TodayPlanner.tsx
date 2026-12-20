@@ -108,6 +108,11 @@ export interface TodayPlannerJournal {
 interface TodayPlannerProps {
   userId: string;
   date: string;
+  /**
+   * Today's date in the user's timezone; due labels are described against
+   * it. Defaults to `date`.
+   */
+  calendarToday?: string;
   dateLabel: string;
   initialBlocks: DayPlanBlock[];
   initialNotes: string | null;
@@ -336,6 +341,7 @@ function taskBlock(
 export function TodayPlanner({
   userId,
   date,
+  calendarToday,
   dateLabel,
   initialBlocks,
   initialNotes,
@@ -1344,7 +1350,8 @@ export function TodayPlanner({
           <TodayPriorities
             outcomes={metadata.outcomes}
             tasks={taskList}
-            today={date}
+            today={calendarToday ?? date}
+            day={flow === "tomorrow" ? "tomorrow" : "today"}
             mainMissing={Boolean(stepError) && !mainOutcome?.title.trim()}
             creatingRole={creatingRole}
             createError={createTaskError}
@@ -1539,7 +1546,7 @@ export function TodayPlanner({
         dayEnd={FULL_DAY_END}
         fixedEvents={fixedEvents}
         allowFlexible={false}
-        today={date}
+        today={calendarToday ?? date}
         tasks={taskList}
         habits={habits}
         journals={journals}

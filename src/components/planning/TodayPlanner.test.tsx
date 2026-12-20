@@ -1767,6 +1767,33 @@ describe("TodayPlanner flows", () => {
       expect(screen.getByRole("button", { name: "Save plan for tomorrow" })).toBeTruthy();
     });
 
+    it("describes due dates against the real today and words the hint for tomorrow", () => {
+      render(
+        <TodayPlanner
+          {...tomorrowProps}
+          calendarToday="2026-07-25"
+          tasks={[
+            { ...defaultProps.tasks[0], dueDate: "2026-07-25" },
+            {
+              id: "task-2",
+              title: "Review pull request",
+              dueDate: "2026-07-26",
+              priority: "medium" as const,
+              isOverdue: false,
+              estimateMinutes: null,
+            },
+          ]}
+        />
+      );
+      next();
+      expect(screen.getByText(/If you finish one thing tomorrow, make it this\./)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: /Choose your main task/ }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByRole("option", { name: /Review pull request.*Due tomorrow/ })).toBeTruthy();
+      expect(within(dialog).getByRole("option", { name: /Write launch brief.*Due today/ })).toBeTruthy();
+    });
+
     it("saves tomorrow's plan as planned ahead, not done, without a streak day", async () => {
       render(<TodayPlanner {...tomorrowProps} />);
       next();

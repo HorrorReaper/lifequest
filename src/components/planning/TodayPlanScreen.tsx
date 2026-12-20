@@ -48,7 +48,8 @@ export async function TodayPlanScreen({
   const timezone = profile.timezone ?? "UTC";
   // The day being planned: today, or tomorrow from the evening flow. Every
   // date-bound read below uses it.
-  const planDate = day === "tomorrow" ? tomorrowInTimezone(timezone) : dateInTimezone(new Date(), timezone);
+  const calendarToday = dateInTimezone(new Date(), timezone);
+  const planDate = day === "tomorrow" ? tomorrowInTimezone(timezone) : calendarToday;
 
   const [
     tasksResult,
@@ -199,6 +200,7 @@ export async function TodayPlanScreen({
       returnHref={returnHref}
       userId={user.id}
       date={planDate}
+      calendarToday={calendarToday}
       dateLabel={day === "tomorrow" ? `Tomorrow · ${formatPlanDate(planDate)}` : formatPlanDate(planDate)}
       initialBlocks={blocks}
       initialNotes={plan?.notes ?? null}

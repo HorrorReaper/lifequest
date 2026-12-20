@@ -41,7 +41,7 @@ export function PlanOverview({ intention, outcomes, blocks, onAdjust, disabled =
                 {priorities.map((outcome) => (
                   <li key={outcome.id} className="flex items-baseline gap-2 text-sm">
                     <span className="shrink-0 font-semibold text-primary">{PRIORITY_LABELS[outcome.role]}</span>
-                    <span className="min-w-0 truncate">{outcome.title.trim()}</span>
+                    <span className="min-w-0 break-words">{outcome.title.trim()}</span>
                   </li>
                 ))}
               </ul>
@@ -59,7 +59,7 @@ export function PlanOverview({ intention, outcomes, blocks, onAdjust, disabled =
                     <span className="w-24 shrink-0 tabular-nums text-muted-foreground">
                       {block.start_time}–{block.end_time}
                     </span>
-                    <span className="min-w-0 truncate">{block.title}</span>
+                    <span className="min-w-0 break-words">{block.title}</span>
                   </li>
                 ))}
               </ul>

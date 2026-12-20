@@ -4,9 +4,9 @@
 
 `/plan` is the daily planner implemented by `TodayPlanner`. It has two modes:
 
-- **Plan editor.** When today already has blocks, `/plan` opens straight on the timeline (`TodayPlanScreen` passes `startAt="timeline"`). The header shows "Edit today's plan" and a save state ("All changes saved", "Unsaved changes", "Saving…", "Saved at HH:mm") instead of step numbers. The page is the same timeline as the ritual's timeline step ("Add to your day" and the whole day from 00:00). The footer has "Dashboard" and "Save plan"; Save is disabled until something changed. Saving (`savePlanEdits`) writes the plan and stays on the timeline. It does not require a main priority, keeps `ritual_completed_at` (or sets it if the plan never had one), and on failure keeps the edits on screen with "Not saved. Your changes are still here in this tab.", turns the header status red ("Not saved") and scrolls the message into view, since Save sits in the footer and the message at the end of the page.
- Leaving with unsaved changes offers "Save plan", "Continue editing", "Leave and keep draft" and "Discard draft". `?step=timeline` opens the same editor.
-- **Daily ritual.** Without blocks, or with `?step=ritual` (linked from the editor as "Start the full daily ritual instead (mood, intention, priorities)"), the five-step ritual below runs from the start.
+- **Plan editor.** When today already has blocks, `/plan` opens straight on the timeline (`TodayPlanScreen` passes `startAt="timeline"`), except while a plan saved the evening before is unconfirmed: then it opens the morning check-in (see "Planning tomorrow and the morning check-in" below). The header shows "Edit today's plan" and a save state ("All changes saved", "Unsaved changes", "Saving…", "Saved at HH:mm") instead of step numbers. The page is the same timeline as the ritual's timeline step ("Add to your day" and the whole day from 00:00). The footer has "Dashboard" and "Save plan"; Save is disabled until something changed. Saving (`savePlanEdits`) writes the plan and stays on the timeline. It does not require a main priority, keeps `ritual_completed_at` (or sets it if the plan never had one), and on failure keeps the edits on screen with "Not saved. Your changes are still here in this tab.", turns the header status red ("Not saved") and scrolls the message into view, since Save sits in the footer and the message at the end of the page.
+ Leaving with unsaved changes offers "Save plan", "Continue editing", "Leave and keep draft" and "Discard draft". `?step=timeline` opens the same editor, with the same exception.
+- **Daily ritual.** Without blocks, or with `?step=ritual` (the only step value that skips the check-in) (linked from the editor as "Start the full daily ritual instead (mood, intention, priorities)"), the five-step ritual below runs from the start.
 
 ### Steps
 
@@ -128,6 +128,7 @@ Which steps run is decided by `plannerEntryFor` (`src/components/planning/planne
   - Three steps: "What should guide tomorrow?", "What matters most tomorrow?" (main focus required) and "Shape tomorrow".
   - "Save plan for tomorrow" stores the plan with `planned_ahead_at` and leaves `ritual_completed_at`, mood and gratitude as they were. It earns no XP, counts no streak day and syncs the calendar.
   - Editing tomorrow's plan on the timeline never confirms it either, and has no link to the full ritual.
+  - Due labels still read against the real today (a task due tomorrow says "Due tomorrow"): `TodayPlanScreen` passes `calendarToday` and the planner describes due dates against it. The main-focus hint says "If you finish one thing tomorrow, make it this."
 - **Morning check-in:**
   - Mood, gratitude, then "Your day" (`src/components/planning/PlanOverview.tsx`). That step shows the intention, the filled priorities and the blocks in time order, or "Nothing on the timeline yet."
   - "Start my day" stores the new mood and gratitude and sets `ritual_completed_at`. It counts the streak day and syncs the calendar like the ritual's last step, and leaves the blocks as planned.
