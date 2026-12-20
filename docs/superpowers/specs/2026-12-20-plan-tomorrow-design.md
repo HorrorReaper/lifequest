@@ -122,7 +122,7 @@ The pure flow model lives in `src/components/planning/planner-steps.ts`.
 - `JournalComplete` gets an optional prop `nextAction?: { href: string; label: string } | null`.
   - When set, it renders as the primary button above the existing buttons.
   - It does not change `returnTo`, which still decides the close destination.
-  - It is not shown in `mode === 'edit'`.
+  - It is shown only in `mode === 'new'`: not after an edit, and not on the onboarding's first entry (`'first'`), which has its own single way on.
 - `EntryForm` passes a new optional `nextAction` prop through to `JournalComplete`.
 - `src/app/(app)/journal/new/[templateId]/page.tsx` sets `nextAction` when the template is the Evening Review ritual's template (`ritual_settings.evening_review` resolved with `normalizeRitualSettings`) and the Daily Plan ritual is enabled:
   - `{ href: '/plan?day=tomorrow', label: 'Plan tomorrow' }` when tomorrow is not planned;
@@ -169,7 +169,7 @@ The pure flow model lives in `src/components/planning/planner-steps.ts`.
   - `resolvePlannerStep` still mapping `review` to `timeline`.
 - `src/lib/dashboard-plan.test.ts`: `plan-tomorrow` order with and without blocks, and not shown when not due.
 - `src/components/dashboard/NextUpCard.test.tsx`: the `plan-tomorrow` copy and link.
-- `src/components/journal/journal-complete.test.tsx`: `nextAction` rendered as the first button with its href; absent in edit mode.
+- `src/components/journal/journal-complete.test.tsx`: `nextAction` rendered as the first button with its href; absent in edit mode and on a first entry.
 - `src/components/planning/TodayPlanner.test.tsx`:
   - Tomorrow flow: three steps and their copy. Saving writes `plan_date` = tomorrow with `planned_ahead_at` set, `ritual_completed_at` empty and no streak call. The editor save for tomorrow does not set `ritual_completed_at`.
   - Check-in: three steps and the overview content. "Start my day" saves mood and gratitude, sets `ritual_completed_at`, keeps the blocks and records the streak day. "Adjust plan" lands on priorities with step 4 of 5 and commits from the timeline.
