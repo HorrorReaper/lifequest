@@ -27,8 +27,9 @@ All changes are in `src/components/journal/entry-form.tsx`.
 
 - **New entries.** `createInitialValues` sets `insight_type` to `fieldDefaultInsightType(field)` instead of `null`. `topic_tags` stays `[]`, `insight_marked_at` stays `null`, `insight_is_favorite` stays `false`.
 - **Marker chip.** No change to `InsightMarker` or `FieldRenderer`. They already show the chip when the text is non-empty and render the stored type.
-- **Removing.** "Remove" in the marker sets `insight_type` to `null`. Defaults are applied only when the values are first created, so a removed type does not come back while the form is open.
-- **Editing an entry.** `existingResponses` is used as stored. No default is applied.
+- **Removing.** "Remove" in the marker sets `insight_type` to `null`. While the answer has text, a removed type does not come back.
+- **Clearing the answer.** `FieldRenderer.updateTextValue` already resets the mark (type, topics, marked-at, favourite) when the text becomes empty. It now resets `insight_type` to `fieldDefaultInsightType(field)` instead of `null`; topics, marked-at and favourite still reset as today. A cleared answer starts over, so typing again shows the default. This applies to new and edited entries alike.
+- **Editing an entry.** `existingResponses` is used as stored. No default is applied on load (see "Clearing the answer" for the one exception).
 - **Drafts.** A restored draft is used as stored. It already carries `insight_type` (validated in `journal-wizard.tsx`).
 - **Dirty check.** The defaults are part of the initial values, so an untouched form is still not dirty.
 - **Save guard.** In the response mapping at submit, a `text`, `textarea` or `markdown` field whose `value_text` is empty after trim saves `insight_type: null` (and so no topics, no `insight_marked_at`, no favourite). Without this guard, an empty answer with a default would appear as an empty insight under `/journal/insights`. The guard also applies when a person marked an answer by hand and then cleared the text; that answer was already hidden from the marker and should not be stored as an insight either.
@@ -55,7 +56,7 @@ All changes are in `src/components/journal/entry-form.tsx`.
   - Title "Insight defaults", description "New entries of {templateName} start with these marks."
   - One row per field: the label and an `InsightDefaultSelect`.
   - A template with no such fields shows "This journal has no text fields." and no save button.
-  - **Save** sends only the changed fields. While saving, the button is disabled. On success: a toast "Insight defaults saved", the dialog closes and the page refreshes (`router.refresh()`). On error: a toast with the route's error message, and the dialog stays open with the chosen values.
+  - **Save** sends only the changed fields; with nothing changed it just closes the dialog. While saving, the button is disabled and reads "Saving…". On success the dialog closes and the page refreshes (`router.refresh()`). On error the route's error message shows inside the dialog (`role="alert"`), and the dialog stays open with the chosen values. (No toast: the journal pages mount no `Toaster`; only `JarvisShell` does.)
 - The rest of the system template page (the duplicate flow) is unchanged.
 
 ### Route
@@ -78,12 +79,14 @@ The service client is needed because the `template_fields` RLS policies are not 
 ## Tests
 
 - New `src/lib/insights.test.ts`: `fieldDefaultInsightType` returns the type for each text-like field type; returns `null` for other field types, for a missing key and for an unknown value.
-- `entry-form.test.tsx`:
+- New `entry-form-insights.test.tsx` (own fake client that records the `journal_responses` insert):
   - A new entry with a default shows the type in the marker chip after typing.
   - A field without a default shows the unmarked chip.
   - Removing the mark and saving stores `insight_type: null`.
   - Saving with an empty answer stores no insight, even with a default.
+  - Clearing an answer and typing again shows the default again.
   - Editing an existing entry keeps the stored type and does not apply the default.
+- `field-renderer.test.tsx`: clearing the text resets the mark to the field default (or `null` without one) and clears topics, marked-at and favourite.
 - `field-config-editor.test.tsx`: the "Automatically mark as" select shows for text, textarea and markdown, not for other types; choosing a type sets the key; choosing "Nothing" removes it.
 - `system-insight-defaults-dialog.test.tsx`: rows per field, the empty state, save sends only changed fields, the error keeps the dialog open.
 - `route.test.ts` for the new route: 401, 403 (non-admin), 400 (bad body, foreign field, non-text field), 503 (no service client), 404, 403 (not a system template), and a successful merge that leaves other `config` keys intact and deletes the key for `null`.
