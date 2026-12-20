@@ -299,6 +299,35 @@ Success status is `201`. An incomplete normalized record returns `422`; provider
 
 The food upsert and portion replacement are not one database transaction. A food may therefore exist without its refreshed portions if the second write fails.
 
+## `PATCH /api/admin/templates/[id]/insight-defaults`
+
+Sets the default insight type of `text`, `textarea` and `markdown` fields on a system template (`src/app/api/admin/templates/[id]/insight-defaults/route.ts`). Used by the "Insight defaults" dialog on the system template page; see [Journal and insights](../features/journal.md#templates).
+
+Request:
+
+```json
+{
+  "fields": [
+    { "fieldId": "uuid", "defaultInsightType": "win" },
+    { "fieldId": "uuid", "defaultInsightType": null }
+  ]
+}
+```
+
+`fields` holds 1 to 50 entries with distinct `fieldId`s. `defaultInsightType` is `learning`, `problem`, `idea`, `decision`, `win`, or `null` to remove the default.
+
+The route writes with the service client and, for each field, merges only `config.defaultInsightType` into the stored `config` (removing the key for `null`). No other key or column changes. The writes are not one transaction: if one fails, earlier fields of the same request stay saved.
+
+Responses:
+
+- `200` with `{ "fields": [...] }`, the stored values.
+- `400` invalid body, or a field that is missing, belongs to another template or is not a text field.
+- `401` / `403` from the trusted-admin check.
+- `403` when the template is not a system template.
+- `404` unknown template.
+- `500` `{ "error": "Insight defaults could not be saved." }` when a read or write fails; database error text is not returned.
+- `503` without the service-role key.
+
 ## Notion integration (`/api/integrations/notion`)
 
 Admin-only routes behind the Settings screen that connects a Notion database and exports wins, ideas and learnings to it. Implemented under `src/app/api/integrations/notion/`; the shared admin, configuration and store setup is `notionRouteContext()` in `src/lib/integrations/notion/route-context.ts`.

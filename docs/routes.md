@@ -77,7 +77,7 @@ Own layout (`src/app/jarvis/layout.tsx`) without `AppShell`, top bar or bottom n
 | `/journal/insights` | Marked insights and durable learning library |
 | `/journal/templates` | System and custom template list |
 | `/journal/templates/new` | Create a custom template |
-| `/journal/templates/[id]/edit` | Edit an owned template; system templates remain protected |
+| `/journal/templates/[id]/edit` | Edit an owned template; system templates remain protected; trusted admins can set insight defaults on a system template |
 | `/journal/metrics` | The user's standalone metrics as a compact list (latest value, date, trend arrow, linked journal template), each row opening `/journal/metrics/[metricId]`. `+ New` creates a metric; `?new=1` (the + menu's "Metric") opens the create dialog straight away |
 | `/journal/metrics/[metricId]` | One standalone metric: header with target, log box for today, chart with 30/90/180 day range, and history list. `?from=home` makes the back link `‹ Home` (to `/dashboard`) instead of `‹ Metrics`. Unknown or foreign ids (and ids that are not UUIDs) give a 404 |
 
@@ -120,6 +120,7 @@ All admin pages live under the immersive `AdminShell`.
 | `GET /api/admin/nutrition/foods/search?q=` | Trusted admin | Parallel USDA/Open Food Facts search |
 | `GET /api/admin/nutrition/foods/barcode/[code]` | Trusted admin | Barcode lookup with provider fallback |
 | `POST /api/admin/nutrition/foods/import` | Trusted admin | Refetches and caches an external food locally |
+| `PATCH /api/admin/templates/[id]/insight-defaults` | Trusted admin | Sets the default insight type of text fields on a system template ([API](backend/api.md#patch-apiadmintemplatesidinsight-defaults)) |
 | `GET`/`DELETE /api/integrations/notion` | Trusted admin | Reads the Notion connection (never its secret) / disconnects it ([API](backend/api.md#notion-integration-apiintegrationsnotion)) |
 | `POST /api/integrations/notion/connect` | Trusted admin | Checks a pasted Notion secret, stores it encrypted, lists the shared databases |
 | `GET /api/integrations/notion/data-sources/[id]` | Trusted admin | Columns of one shared database; `list` returns the shared databases |

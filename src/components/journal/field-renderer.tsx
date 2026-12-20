@@ -20,6 +20,7 @@ import type { LearningFieldValue } from '@/lib/learnings'
 import { InsightMarker } from './insight-marker'
 import { cn } from '@/lib/utils'
 import { numberFieldRange } from './journal-wizard'
+import { fieldDefaultInsightType, isInsightDefaultFieldType } from '@/lib/insights'
 
 /** "1 – 100", "60 or more", "at most 200", or nothing when the field has no limits. */
 function numberRangePlaceholder(field: TemplateField): string | undefined {
@@ -59,10 +60,12 @@ export function FieldRenderer({
     onChange({
       ...value,
       value_text: text,
+      // A cleared answer starts over: its mark goes back to the field's
+      // default (or none), so typing again shows that default.
       ...(text.trim()
         ? {}
         : {
-            insight_type: null,
+            insight_type: fieldDefaultInsightType(field),
             topic_tags: [],
             insight_marked_at: null,
             insight_is_favorite: false,
@@ -291,7 +294,7 @@ export function FieldRenderer({
         />
       )}
 
-      {(field.field_type === 'text' || field.field_type === 'textarea' || field.field_type === 'markdown') &&
+      {isInsightDefaultFieldType(field.field_type) &&
         Boolean(value.value_text?.trim()) && (
           <InsightMarker
             insightType={value.insight_type ?? null}

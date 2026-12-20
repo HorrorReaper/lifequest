@@ -4,6 +4,9 @@ import type { Database } from '@/lib/supabase/database.types'
 import { TemplateBuilder } from '@/components/template-builder/template-builder'
 import { BuilderField } from '@/components/template-builder/sortable-field-item'
 import { FieldType } from '@/lib/types'
+import { hasTrustedAdminRole, showAdminUi } from '@/lib/admin'
+import { fieldDefaultInsightType, isInsightDefaultFieldType } from '@/lib/insights'
+import { SystemInsightDefaultsDialog } from '@/components/template-builder/system-insight-defaults-dialog'
 
 interface PageProps {
   params: Promise<{ id: string }>
@@ -52,18 +55,35 @@ export default async function EditTemplatePage({ params }: PageProps) {
     config: (f.config as Record<string, unknown>) ?? {},
   }))
 
+  // Admins may set only the insight defaults of a system template. The route
+  // accepts the trusted role alone, and preview mode hides admin UI.
+  const canEditInsightDefaults =
+    isSystem && hasTrustedAdminRole(user) && (await showAdminUi(user))
+  const insightDefaultFields = (fields ?? [])
+    .filter((f) => isInsightDefaultFieldType(f.field_type))
+    .map((f) => ({ id: f.id, label: f.label, defaultInsightType: fieldDefaultInsightType(f) }))
+
   return (
     <div className="min-h-svh bg-background p-4 pb-20 sm:p-8">
       <div className="max-w-5xl mx-auto space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold">
-            {isSystem ? `Duplicate: ${template.name}` : 'Edit Template'}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {isSystem
-              ? 'System templates can\'t be edited directly. This will create a copy.'
-              : 'Modify your template fields, then save.'}
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">
+              {isSystem ? `Duplicate: ${template.name}` : 'Edit Template'}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {isSystem
+                ? 'System templates can\'t be edited directly. This will create a copy.'
+                : 'Modify your template fields, then save.'}
+            </p>
+          </div>
+          {canEditInsightDefaults && (
+            <SystemInsightDefaultsDialog
+              templateId={template.id}
+              templateName={template.name}
+              fields={insightDefaultFields}
+            />
+          )}
         </div>
 
         <TemplateBuilder

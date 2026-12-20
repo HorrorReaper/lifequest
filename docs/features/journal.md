@@ -54,6 +54,10 @@ The field registry supports:
 
 Template fields carry position, labels, descriptions, required state, and type-specific configuration. The builder supports reordering and editing these definitions.
 
+In the field editor (`src/components/template-builder/field-config-editor.tsx`), `text`, `textarea` and `markdown` fields have an "Automatically mark as" select (`src/components/template-builder/insight-default-select.tsx`) with "Nothing" and the five insight types. A type is stored as `config.defaultInsightType`; "Nothing" removes the key. New answers of the field start with that mark (see [Insights and learnings](#insights-and-learnings)). Duplicating a template copies the setting with the rest of `config`. Like every other field change, the default of an own template can only be changed while the template has no entries; a template with entries has to be duplicated first.
+
+System templates stay read-only, with one exception for admins. On a system template's page (`src/app/(app)/journal/templates/[id]/edit/page.tsx`), a user with the trusted `admin` role who is not previewing as a normal user (`hasTrustedAdminRole` and `showAdminUi`) sees an "Insight defaults" button. It opens `src/components/template-builder/system-insight-defaults-dialog.tsx`, which lists the template's text fields, each with the same select. Save sends only the changed fields to [`PATCH /api/admin/templates/[id]/insight-defaults`](../backend/api.md#patch-apiadmintemplatesidinsight-defaults); with nothing changed it just closes. On success the dialog closes and the page refreshes; on error the message shows inside the dialog and the chosen values stay. A template without text fields shows "This journal has no text fields."
+
 ## Entry experience
 
 ### Number fields
@@ -156,6 +160,8 @@ Responses can be marked as:
 The insight type vocabulary is defined once, in `INSIGHT_TYPES` (`src/lib/insights.ts`), and consumed by both the marker dialog and the insights list. The one exception is `src/components/journal/journal-wizard.tsx`, which validates a restored sessionStorage draft against its own hardcoded copy of the valid values — not type-checked against `InsightType`, so a new type added there without updating that Set fails validation silently and the whole draft is discarded on restore.
 
 Marked responses appear in `/journal/insights`. Users can add up to five normalized tags and favorite important items.
+
+A `text`, `textarea` or `markdown` field can carry a default type in `config.defaultInsightType` (helpers `fieldDefaultInsightType` and `withDefaultInsightType` in `src/lib/insights.ts`). A new entry starts each such answer with that type, so the marker chip shows it as soon as there is text; the person can change it, add topics or remove it before saving. An edited entry keeps its stored marks. Clearing an answer resets its mark to the field's default, so typing again shows the default (`updateTextValue` in `src/components/journal/field-renderer.tsx`). At save, a text-like answer that is empty after trimming is stored without an insight, whatever its type was (the response mapping in `src/components/journal/entry-form.tsx`). The dashboard quick reflection (`src/lib/reflection-entry.ts`) has no marker and applies no default.
 
 For admins who connected Notion, answers marked as a win, idea or learning are also sent to a Notion database after each save; see [Notion export](./notion-export.md).
 

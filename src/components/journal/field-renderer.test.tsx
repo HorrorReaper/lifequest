@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FieldRenderer } from '@/components/journal/field-renderer'
 import type { FieldValue, TemplateField } from '@/lib/types'
@@ -46,5 +46,37 @@ describe('FieldRenderer label placement', () => {
   it('keeps the input named by the label when placed externally', () => {
     render(<FieldRenderer field={field} value={empty} onChange={() => {}} labelPlacement="external" />)
     expect(screen.getByRole('textbox', { name: 'What was your biggest win today?' })).toBeTruthy()
+  })
+})
+
+describe('FieldRenderer clearing a marked answer', () => {
+  const marked: FieldValue = {
+    ...empty,
+    value_text: 'Shipped it',
+    insight_type: 'idea',
+    topic_tags: ['work'],
+    insight_marked_at: '2026-11-01T08:00:00Z',
+    insight_is_favorite: true,
+  }
+
+  function clearText(config: Record<string, unknown>) {
+    const onChange = vi.fn()
+    render(<FieldRenderer field={{ ...field, config }} value={marked} onChange={onChange} />)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: '' } })
+    return onChange.mock.calls[0][0] as FieldValue
+  }
+
+  it('starts over with the field default', () => {
+    expect(clearText({ defaultInsightType: 'win' })).toMatchObject({
+      value_text: '',
+      insight_type: 'win',
+      topic_tags: [],
+      insight_marked_at: null,
+      insight_is_favorite: false,
+    })
+  })
+
+  it('clears the mark for a field without a default', () => {
+    expect(clearText({})).toMatchObject({ value_text: '', insight_type: null, topic_tags: [] })
   })
 })

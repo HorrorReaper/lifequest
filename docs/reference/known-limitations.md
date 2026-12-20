@@ -250,3 +250,10 @@ Compromises of the admin-only [Google Calendar sync](../features/google-calendar
 - A drag stops at an event rather than jumping over it. To put a block on the other side, type its time in "Edit block".
 - Blocks made from the priorities on the way into the timeline are placed without looking at events; any that land on one are flagged for "Space them out".
 - The journal's Day planner field does not show calendar events.
+
+## Journal insight defaults
+
+Compromises of the admin route that sets insight defaults on system templates (`src/app/api/admin/templates/[id]/insight-defaults/route.ts`).
+
+- It writes the fields one at a time, not in one transaction. If a write fails, the fields of the same request that were already written stay saved.
+- Each field's `config` is read, changed and written back. A concurrent change to the same field's `config` between that read and the write can be overwritten.

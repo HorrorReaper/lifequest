@@ -41,6 +41,8 @@ Application filters such as `.eq('user_id', user.id)` improve clarity and perfor
 | `metric_targets` | Legacy. Targets keyed by `(user_id, field_id)` from before standalone metrics; `20261101120100_migrate_tracked_metrics.sql` copies them into `metrics.target_value`/`target_direction`. Dropped in a later migration |
 | `metric_legacy_fields` | Migration-only mapping `(metric_id, field_id)` from `track_as_metric` template fields to the metric they were merged into. RLS is on with no policies and no grants. Dropped with `metric_targets` |
 
+`template_fields.config` is free-form jsonb per field type. The key `defaultInsightType` (one of `learning`, `problem`, `idea`, `decision`, `win`) on `text`, `textarea` and `markdown` fields sets the insight type new answers start with; it is absent when the field has no default. See [Journal and insights](../features/journal.md#insights-and-learnings).
+
 The dashboard's Daily Reflection is a separate mechanism from `journal_prompts`: its questions are authored in `src/lib/daily-reflection.ts` and picked by calendar day, and it writes into a seeded system template whose id is a constant in that same module. Nothing about the day's question is stored per entry; it is derived from the entry's date.
 
 Responses support text, numeric, boolean, and JSON value columns. The field definition determines which representation is meaningful.
