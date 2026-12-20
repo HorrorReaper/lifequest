@@ -81,6 +81,7 @@ export function openTasksBehind<T extends PlanStatusBlock>(past: readonly T[]): 
 export type NextUp<T extends PlanStatusBlock = PlanStatusBlock> =
   | { kind: 'first-task' }
   | { kind: 'plan-day' }
+  | { kind: 'plan-tomorrow' }
   | { kind: 'tasks-due'; dueToday: number; overdue: number }
   | { kind: 'current'; block: T; minutesLeft: number; durationMinutes: number }
   | { kind: 'next'; block: T; minutesUntil: number }
@@ -137,6 +138,9 @@ export function plannedTaskProgress(blocks: readonly PlanStatusBlock[]): {
  * briefing is on offer, since the planner is where the day starts and new
  * tasks can be made there; only outside the briefing does it ask for a
  * first task instead.
+ *
+ * In the evening, planning tomorrow comes right after a due evening review,
+ * before anything else the day left open.
  */
 export function nextUpFor<T extends PlanStatusBlock>({
   blocks,
@@ -148,6 +152,7 @@ export function nextUpFor<T extends PlanStatusBlock>({
   reflections = [],
   eveningReviewDue = false,
   briefingOpen = false,
+  planTomorrowDue = false,
 }: {
   blocks: readonly T[]
   nowMinutes: number
@@ -169,9 +174,15 @@ export function nextUpFor<T extends PlanStatusBlock>({
    * open and today's plan is not committed yet.
    */
   briefingOpen?: boolean
+  /**
+   * Whether to suggest planning tomorrow: it is evening, the evening review
+   * is not due, the Daily Plan ritual is on and tomorrow has no plan yet.
+   */
+  planTomorrowDue?: boolean
 }): NextUp<T> {
   if (blocks.length === 0) {
     if (eveningReviewDue) return { kind: 'evening-review', openTasks: 0, openHabits }
+    if (planTomorrowDue) return { kind: 'plan-tomorrow' }
     if (openTaskCount === 0 && !briefingOpen) return { kind: 'first-task' }
     return dueTodayCount > 0
       ? { kind: 'tasks-due', dueToday: dueTodayCount, overdue: overdueCount }
@@ -200,6 +211,7 @@ export function nextUpFor<T extends PlanStatusBlock>({
   if (eveningReviewDue) {
     return { kind: 'evening-review', openTasks: open.length, openHabits }
   }
+  if (planTomorrowDue) return { kind: 'plan-tomorrow' }
   if (open[0]) {
     const progress = plannedTaskProgress(blocks)
     return {

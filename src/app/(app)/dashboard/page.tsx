@@ -1,14 +1,14 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { addDays, dateInTimezone, weekStart } from '@/lib/dates'
+import { addDays, dateInTimezone, tomorrowInTimezone, weekStart } from '@/lib/dates'
 import type { Database } from '@/lib/supabase/database.types'
 import { DashboardGreeting } from '@/components/dashboard/DashboardGreeting'
 import { TrailPageSpine } from '@/components/dashboard/TrailPageSpine'
 import { TodayPlanSection } from '@/components/dashboard/TodayPlanSection'
 import { NextUpCard } from '@/components/dashboard/NextUpCard'
 import { FeedbackDialog } from '@/components/feedback/FeedbackDialog'
-import { plannedTaskIds } from '@/lib/day-plans'
+import { isPlanDateStarted, plannedTaskIds } from '@/lib/day-plans'
 import { HabitsSection } from '@/components/dashboard/HabitsSection'
 import { TasksSection } from '@/components/dashboard/TasksSection'
 import {
@@ -404,6 +404,21 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   } | null
   const planMetadata = parseTodayPlanNotes(dayPlan?.notes).metadata
   const planCommitted = Boolean(planMetadata?.ritual_completed_at)
+  // In the evening, once the evening review is not due, Next up suggests
+  // planning tomorrow while tomorrow has no plan. The evening review's start
+  // time marks the evening even when that ritual is off. Read only then; a
+  // failed read hides the suggestion.
+  const eveningReviewDue =
+    eveningReviewWindow && !eveningReviewDone && eveningReviewTemplateId !== null
+  const planTomorrow =
+    rituals.daily_plan.enabled &&
+    nowMinutes >= rituals.evening_review.fromMinutes &&
+    !eveningReviewDue &&
+    !(await isPlanDateStarted(
+      supabase,
+      user.id,
+      tomorrowInTimezone(profile.timezone ?? 'UTC')
+    ).catch(() => true))
   // Whether each planned task is done, so a block that is merely over is not
   // shown as finished. Read separately: the dashboard's task query only has
   // open tasks due by today, and a planned task may be due later or done.
@@ -553,11 +568,12 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           habits={briefingHabits}
           reflections={plannedReflections}
           eveningReview={
-            eveningReviewWindow && !eveningReviewDone && eveningReviewTemplateId
+            eveningReviewDue && eveningReviewTemplateId
               ? { href: `/journal/new/${eveningReviewTemplateId}` }
               : null
           }
           briefingOpen={dailyPlanWindow && !planCommitted}
+          planTomorrow={planTomorrow}
           today={today}
         />
         <DailyPlanPrompt

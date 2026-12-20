@@ -62,6 +62,8 @@ interface NextUpCardProps {
    * plan even on an account with no open tasks.
    */
   briefingOpen?: boolean
+  /** Suggest planning tomorrow (see nextUpFor's planTomorrowDue). */
+  planTomorrow?: boolean
   /** The profile's date key; due dates are described against it. */
   today: string
   plannerHref?: string
@@ -123,6 +125,7 @@ export function NextUpCard({
   reflections = [],
   eveningReview = null,
   briefingOpen = false,
+  planTomorrow = false,
   today,
   plannerHref = '/plan',
 }: NextUpCardProps) {
@@ -159,6 +162,7 @@ export function NextUpCard({
     reflections,
     eveningReviewDue: Boolean(eveningReview),
     briefingOpen,
+    planTomorrowDue: planTomorrow,
   })
 
   async function markDone(block: PlanStatusBlock) {
@@ -227,6 +231,17 @@ export function NextUpCard({
           title="Plan your day"
           detail="Pick a main priority and give it a time."
           primary={{ label: 'Plan my day', icon: CalendarClock, href: plannerHref }}
+        />
+      )
+      break
+    case 'plan-tomorrow':
+      card = (
+        <RingLayout
+          icon={CalendarClock}
+          eyebrow="Next up"
+          title="Plan tomorrow"
+          detail="Shape tomorrow while today is fresh."
+          primary={{ label: 'Plan tomorrow', icon: CalendarClock, href: '/plan?day=tomorrow' }}
         />
       )
       break

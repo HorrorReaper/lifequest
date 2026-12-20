@@ -201,4 +201,12 @@ describe('NextUpCard', () => {
       screen.getByRole('link', { name: 'Start evening review' }).getAttribute('href')
     ).toBe('/journal/new/tpl-evening')
   })
+
+  it('offers planning tomorrow in the evening', () => {
+    render(<NextUpCard {...base} blocks={[]} openTaskCount={0} nowMinutes={at('21:00')} planTomorrow />)
+    expect(card().getAttribute('data-kind')).toBe('plan-tomorrow')
+    expect(screen.getByRole('heading', { name: 'Plan tomorrow' })).toBeTruthy()
+    expect(screen.getByText('Shape tomorrow while today is fresh.')).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Plan tomorrow' }).getAttribute('href')).toBe('/plan?day=tomorrow')
+  })
 })
