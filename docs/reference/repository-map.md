@@ -129,6 +129,7 @@ src/app/
 | --- | --- |
 | Dashboard integration | `src/app/(app)/dashboard/page.tsx`, `components/dashboard/` |
 | Journal step layout | `components/ui/step-flow-shell.tsx`, `components/journal/entry-form.tsx` |
+| Journal completion page | `components/journal/journal-complete.tsx`, `components/ui/celebration-overlay.tsx` (shared glow, burst, ring), `components/ui/count-up.tsx` |
 | New journal field | `lib/field-registry.ts`, field renderer, template builder |
 | Tasks/habits | `components/tasks/`, `components/habits/`, corresponding `lib` modules |
 | Today Plan | `components/planning/TodayPlanner.tsx`, `lib/today-plan.ts`, step order in `components/planning/planner-steps.ts`; gratitude step in `components/planning/PlanGratitude.tsx`; priorities step in `components/planning/TodayPriorities.tsx` and `PriorityPickerDialog.tsx`; the saved plan's streak day through `lib/streak-day.ts`; timeline step (the last step, where the plan is saved) in `PlanTimeline.tsx`, `AddToDayDialog.tsx`, `BlockEditorDialog.tsx` and `PlanTimeField.tsx` |

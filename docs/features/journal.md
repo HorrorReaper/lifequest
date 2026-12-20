@@ -73,15 +73,31 @@ The values are stored in `journal_responses.value_number`. This repository's mig
 Journals are filled in one question per step, at every width, inside `StepFlowShell` (`src/components/ui/step-flow-shell.tsx`), the same frame the Daily Planning wizard on `/plan` uses, so both read as the same kind of screen. `EntryForm` (`src/components/journal/entry-form.tsx`) composes it:
 
 - Header: a close button (`Close reflection`; it opens the discard dialog when there are unsaved changes, otherwise leaves), the template icon in a tile, the template name, `Reflection · +{xp} XP · {date}` and `Step N of M` (a polite live region, `role="status"`, so a screen reader hears the step change), over a segmented progress bar. The edit page shows `Reflection · {date}` without the XP, because editing earns none.
-- Display-only headings, dividers, and prompts are grouped with the next answerable field. Each step shows the answer field's label as the page heading; `FieldRenderer` is given `labelPlacement="external"` for that field so the label, required star and description are not repeated inside the card. The Daily Reflection's rotating question sits above the heading as a "Today's question" line. Under the card the field's description appears, or `Required.` when it is required and has none.
+- Display-only headings, dividers, and prompts are grouped with the next answerable field. Headings and dividers that lead a step are shown above its question (and above the "Today's question" line); prompts stay in the field column, and display-only fields after the last answer stay below it. Each step shows the answer field's label as the page heading; `FieldRenderer` is given `labelPlacement="external"` for that field so the label, required star and description are not repeated inside the card. The Daily Reflection's rotating question sits above the heading as a "Today's question" line. Under the card the field's description appears, followed by `Required.` when the field is required (`journalAnswerHint` in `src/components/journal/journal-wizard.tsx`, which adds a full stop to a description that does not already end in `.`, `!`, `?`, `…`, `:`, `)` or a quote); a required field without a description shows only `Required.`
 - Required fields block forward navigation and show an inline error. Optional fields may be skipped.
 - Footer: `Journal` (first step, same as close) or `Back`, and `Next` or, on the final step, `Save Reflection`. These are two separate buttons (`key`s in the footer in `src/components/journal/entry-form.tsx`), never one whose `type` flips. Closing, `Journal` on the first step and discarding a draft all navigate with `router.push` to `returnTo` or `/journal` rather than `router.back()`, because a reflection opened straight from a push notification has no history to go back to. Moving to another step (Next, Back, or Save jumping back to a step with a problem) scrolls the page to the top, as the planner does. When the footer buttons were one, tapping Next on the second-to-last step re-rendered it as a submit button before the browser ran the tap's default action, so the entry was saved without the last step ever being shown.
-- The Metrics block, an error message and the bonus-XP note sit below the steps, in the same column and at every width (the note is no longer desktop-only).
-- The saved screen sits in the same shell without a progress bar; its close button goes to `returnTo` or `/journal`.
+- The Metrics block (final step only), an error message and the bonus-XP note sit below the steps, in the same column and at every width (the note is no longer desktop-only). The area only takes space when one of them is shown, so other steps end directly under their field.
+- The saved screen sits in the same shell without a progress bar; its close button goes to `returnTo` or `/journal`. What it shows is described under [Completion page](#completion-page).
 
 The earlier desktop header card (with its required-field meter) and the desktop Cancel button were removed, and the edit page (`src/app/(app)/journal/[entryId]/page.tsx`) no longer has its own "← Back" and date header; the shell's header carries the name and the entry's date. `JournalStepProgress` (`src/components/journal/journal-wizard.tsx`) remains for the landing-page reflection dialog.
 
 All field components remain mounted and inactive steps are hidden with CSS. This preserves random prompt selection and local child state while moving between steps.
+
+### Completion page
+
+After saving, `EntryForm` shows `JournalComplete` (`src/components/journal/journal-complete.tsx`) in the step shell. It uses the same glow, particle burst and ring as the level-up and streak celebrations (`CelebrationGlow`, `CelebrationParticles`, `CelebrationRing` from `src/components/ui/celebration-overlay.tsx`): the template's icon springs into a ring that pulses (twice outside white mode, once in white mode), then the eyebrow, title and text fade up, the XP pill counts up from 0 (`CountUp`, `src/components/ui/count-up.tsx`), and the buttons fade in last.
+
+| Case | Eyebrow | Title | Extra |
+| --- | --- | --- | --- |
+| New entry | Reflection saved | {template} complete | `+N XP`; "Back to Journal" and `returnTo` or "Dashboard" |
+| First entry (onboarding) | Reflection saved | Your first reflection is saved | `+N XP`; the three cards (Tasks & habits, Come back tomorrow, Your city) and "See your dashboard" (`/dashboard?welcome=1`) |
+| Edit | Changes saved | {template} updated | no XP, no glow, burst or pulse |
+
+The XP pill is left out when the save earned no XP. In white mode and under reduced motion there is no glow and no burst; under reduced motion the ring does not pulse, the XP shows its final value at once and the text appears with a plain fade. The buttons fade in last but can be clicked from the start. A save that earned no XP is announced as "Reflection saved.", an edit as "Changes saved.".
+
+Screen readers: the `role="status"` region starts empty and receives "Reflection saved. +N XP" about 100 ms after the page starts playing (screen readers generally skip text that is already present when a live region is inserted), so it is announced once. Because the Save button that had focus is gone, focus then moves to the title.
+
+A streak, challenge-day or level-up celebration raised by the same save opens on top of the page. While any of them is pending in the user store the page stays invisible and hidden from screen readers; when the last one closes it plays once, and it stays shown from then on.
 
 ## Draft recovery
 

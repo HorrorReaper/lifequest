@@ -12,6 +12,7 @@ import { supabaseInsert, supabaseFrom, supabaseUpdateWhere } from '@/lib/supabas
 import type { Database, Json } from '@/lib/supabase/database.types'
 import { useUserStore } from '@/lib/stores/user-store'
 import { FieldRenderer } from '@/components/journal/field-renderer'
+import { cn } from '@/lib/utils'
 import { JournalMetricsBlock } from '@/components/journal/JournalMetricsBlock'
 import { entryMetricWrites, logMetricValue, type Metric } from '@/lib/metrics'
 import { parseDecimal } from '@/lib/decimal'
@@ -41,19 +42,17 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpenCheck,
-  Building2,
-  CheckCircle2,
-  Flame,
-  ListChecks,
   Sparkles,
 } from 'lucide-react'
 import { DraftTask } from './TasksInput'
 import { JournalDiscardDialog } from './journal-discard-dialog'
+import { JournalComplete } from './journal-complete'
 import {
   advanceJournalStep,
   buildJournalSteps,
   isDisplayOnlyJournalField,
   isJournalFieldComplete,
+  journalAnswerHint,
   journalDraftKey,
   journalFieldProblem,
   JournalStepPanel,
@@ -61,6 +60,9 @@ import {
   restoreJournalDraft,
   serializeJournalDraft,
 } from './journal-wizard'
+
+/** Display-only fields that read as a section title, shown above a step's question. */
+const LIFTED_FIELD_TYPES = new Set<TemplateField['field_type']>(['heading', 'divider'])
 
 interface EntryFormProps {
   userId: string
@@ -833,6 +835,11 @@ export function EntryForm({
   const stepCount = Math.max(steps.length, 1)
   const stepNumber = Math.min(activeStep + 1, stepCount)
   const isFinalStep = activeStep >= stepCount - 1
+  // The Metrics block belongs to the final step; the error and the bonus note
+  // show on every step. The area below the steps only takes space when one of
+  // them is there.
+  const showMetricsBlock = blockMetrics.length > 0 && activeStep >= steps.length - 1
+  const showStepExtras = showMetricsBlock || Boolean(error) || previewBonusXp > 0
   const dateLabel = formatDateOnly(entryDate ?? serverToday, {
     weekday: 'long',
     month: 'long',
@@ -860,106 +867,13 @@ export function EntryForm({
         activeStep={stepCount - 1}
         hideProgress
       >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="mx-auto flex max-w-xl flex-col items-center gap-6 rounded-[2rem] border bg-card p-8 text-center shadow-sm sm:p-10"
-        >
-          <motion.div
-            initial={{ scale: 0.92, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', delay: 0.15 }}
-            className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary"
-          >
-            <CheckCircle2 className="size-8" />
-          </motion.div>
-          <div>
-            <h2 className="font-heading text-2xl font-semibold tracking-tight">
-              {firstEntry
-                ? 'Your first reflection is saved'
-                : existingEntryId
-                  ? 'Changes saved'
-                  : 'Reflection saved'}
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {firstEntry
-                ? "That's the loop: reflect, act, grow. Here's where the rest of it lives."
-                : existingEntryId
-                  ? 'Your journal entry is updated. The XP it earned stays as it was.'
-                  : "Your journal entry is stored. Take the next useful action when you're ready."}
-            </p>
-          </div>
-          {!existingEntryId && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.4 }}
-              className="rounded-full border bg-background px-4 py-2"
-            >
-              <span className="text-sm font-semibold text-primary">
-                +{xpEarned} XP
-              </span>
-            </motion.div>
-          )}
-
-          {firstEntry && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5 }}
-              className="grid w-full gap-2 text-left sm:grid-cols-3"
-            >
-              {[
-                {
-                  icon: ListChecks,
-                  title: 'Tasks & habits',
-                  description: 'Add what you want to keep showing up for.',
-                },
-                {
-                  icon: Flame,
-                  title: 'Come back tomorrow',
-                  description: 'Journaling daily is what builds your streak.',
-                },
-                {
-                  icon: Building2,
-                  title: 'Your city',
-                  description: 'XP and coins from today are already waiting there.',
-                },
-              ].map(({ icon: Icon, title, description }) => (
-                <div key={title} className="rounded-xl border bg-muted/30 p-3">
-                  <Icon className="size-4 text-primary" />
-                  <p className="mt-2 text-xs font-semibold">{title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                    {description}
-                  </p>
-                </div>
-              ))}
-            </motion.div>
-          )}
-
-          <div className="flex w-full flex-col gap-3 pt-2 sm:flex-row">
-            {firstEntry ? (
-              <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
-                See your dashboard
-              </Button>
-            ) : (
-              <>
-                <Button variant="outline" onClick={() => router.push('/journal')}>
-                  Back to Journal
-                </Button>
-                {returnTo ? (
-                  <Button onClick={() => router.push(returnTo.href)}>
-                    {returnTo.label}
-                  </Button>
-                ) : (
-                  <Button onClick={() => router.push('/dashboard')}>
-                    Dashboard
-                  </Button>
-                )}
-              </>
-            )}
-          </div>
-        </motion.div>
+        <JournalComplete
+          icon={template.icon}
+          templateName={template.name}
+          xpEarned={xpEarned}
+          mode={firstEntry ? 'first' : existingEntryId ? 'edit' : 'new'}
+          returnTo={returnTo}
+        />
       </StepFlowShell>
     )
   }
@@ -1026,13 +940,41 @@ export function EntryForm({
           {steps.map((step, stepIndex) => {
             const headingId = `journal-step-${step.id}`
             const answer = step.answerField
-            const hint = answer ? answer.description || (answer.is_required ? 'Required.' : null) : null
+            const hint = answer ? journalAnswerHint(answer) : null
+            const answerIndex = answer ? step.fields.findIndex((field) => field.id === answer.id) : -1
+            const liftedFields =
+              answerIndex > 0
+                ? step.fields.slice(0, answerIndex).filter((field) => LIFTED_FIELD_TYPES.has(field.field_type))
+                : []
+            const columnFields = step.fields.filter((field) => !liftedFields.includes(field))
+            const fieldValue = (fieldId: string): FieldValue =>
+              values[fieldId] ?? {
+                field_id: fieldId,
+                value_text: null,
+                value_number: null,
+                value_boolean: null,
+                value_json: null,
+              }
 
             return (
               <JournalStepPanel key={step.id} active={stepIndex === activeStep}>
                 <div aria-labelledby={answer ? headingId : undefined} role="group" className="space-y-4">
-                  {(prompt || answer) && (
+                  {(liftedFields.length > 0 || prompt || answer) && (
                     <div className="mb-7 max-w-2xl">
+                      {liftedFields.length > 0 && (
+                        <div className="mb-4 space-y-3">
+                          {liftedFields.map((field) => (
+                            <FieldRenderer
+                              key={field.id}
+                              field={field}
+                              value={fieldValue(field.id)}
+                              onChange={(val) => updateValue(field.id, val)}
+                              disabled={false}
+                              suggestedInsightTags={suggestedInsightTags}
+                            />
+                          ))}
+                        </div>
+                      )}
                       {prompt && (
                         <p className="mb-2 text-sm leading-6 text-muted-foreground">
                           <span className="mr-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
@@ -1053,7 +995,7 @@ export function EntryForm({
                   )}
 
                   <div className="mx-auto max-w-2xl space-y-4">
-                    {step.fields.map((field, fieldIndex) => (
+                    {columnFields.map((field, fieldIndex) => (
                       <motion.div
                         key={field.id}
                         initial={{ opacity: 0, y: 10 }}
@@ -1062,15 +1004,7 @@ export function EntryForm({
                       >
                         <FieldRenderer
                           field={field}
-                          value={
-                            values[field.id] ?? {
-                              field_id: field.id,
-                              value_text: null,
-                              value_number: null,
-                              value_boolean: null,
-                              value_json: null,
-                            }
-                          }
+                          value={fieldValue(field.id)}
                           onChange={(val) => updateValue(field.id, val)}
                           disabled={false}
                           suggestedInsightTags={suggestedInsightTags}
@@ -1096,10 +1030,13 @@ export function EntryForm({
             )
           })}
 
-          <div className="mx-auto mt-6 max-w-2xl space-y-4">
+          <div
+            data-testid="journal-step-extras"
+            className={cn('mx-auto max-w-2xl space-y-4', showStepExtras && 'mt-6')}
+          >
             {/* The Metrics block belongs to the final step, below its fields. */}
             {blockMetrics.length > 0 && (
-              <JournalStepPanel active={activeStep >= steps.length - 1}>
+              <JournalStepPanel active={showMetricsBlock}>
                 <JournalMetricsBlock
                   metrics={blockMetrics}
                   values={metricInputs}
