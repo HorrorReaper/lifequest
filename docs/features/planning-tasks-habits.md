@@ -136,6 +136,17 @@ Which steps run is decided by `plannerEntryFor` (`src/components/planning/planne
 - **Unchanged:** the dashboard and the morning reminder still treat the Daily Plan ritual as done only once `ritual_completed_at` is set, so a plan made ahead is still offered and reminded until the check-in.
 - **Drafts** store the flow they were left in. A draft restored into another flow keeps its answers but starts that flow at its first step. The step is clamped by the flow's required answers: tomorrow needs a main focus; the check-in needs a mood and one gratitude line.
 
+### Carry-over
+
+`src/lib/carry-over.ts` works out what the planner should start from. Reading writes nothing; the person still saves the plan as usual. The helpers are not called from the UI yet, so the planner does not show carry-over until its wiring lands.
+
+- **Source day:** the evening flow (`tomorrow`) reads today. The morning ritual reads yesterday, unless tomorrow's plan was planned ahead, in which case it reads nothing. The editor and the check-in read nothing (`carryOverSourceDay`).
+- **Main focus:** the answer to the Evening Review field flagged `config.tomorrowFocus: true` (see [Data model](../backend/data-model.md)). It is read only when that day's Evening Review is complete, and an empty answer means no focus.
+- **Open priorities:** the task ids of the main focus and second task of the source day's plan, kept only while the task is open (not completed, not cancelled, not a subtask). Text priorities are not carried (`openCarryOverTaskIds`).
+- **Pre-fill rule:** `withCarriedFocus` fills an empty main focus with the carried focus as a text priority of 90 minutes. A main focus already set stays as it is.
+- **Failure:** `fetchCarryOver` never throws. A failed read logs "Carry-over could not be loaded" and the planner behaves as it does without carry-over.
+
+## Task manager
 ## Task manager
 
 `/tasks` is the full user task manager. `TaskList` remains a compact, backward-compatible dashboard consumer.
