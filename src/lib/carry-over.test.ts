@@ -148,6 +148,7 @@ describe('fetchCarryOver', () => {
     expect(calls).toContainEqual(['tasks', 'in', 'id', ['task-1', 'task-2']])
     expect(calls).toContainEqual(['tasks', 'eq', 'is_completed', false])
     expect(calls).toContainEqual(['tasks', 'neq', 'status', 'cancelled'])
+    expect(calls).toContainEqual(['tasks', 'is', 'parent_task_id', null])
     expect(calls).toContainEqual(['tasks', 'eq', 'user_id', 'user-1'])
   })
 
