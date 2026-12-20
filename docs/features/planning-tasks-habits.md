@@ -110,6 +110,31 @@ The ritual's final save counts the day for the streak like a saved journal entry
 
 The result goes to the user store as after a journal entry: the top bar's streak (`updateStreak`) and any milestone bonus (`addXp`) change at once, and a streak that grew opens the streak celebration (`notifyStreakExtended`). `StreakOverlay` is mounted in the app layout, so it opens on the page the planner returns to. If counting the day fails, the plan stays saved and the planner continues as usual without a celebration; the error is only logged.
 
+### Planning tomorrow and the morning check-in
+
+`/plan?day=tomorrow` (`src/app/(app)/plan/page.tsx`, `parsePlanDay`) plans the next calendar day in the profile timezone (`tomorrowInTimezone`). `TodayPlanScreen` reads that day's plan, habit logs and entries; tasks overdue for that day come first, then those due that day. The header reads "Tomorrow · {weekday, month day}".
+
+Which steps run is decided by `plannerEntryFor` (`src/components/planning/planner-steps.ts`):
+
+| Case | Flow |
+| --- | --- |
+| `?day=tomorrow`, no plan for tomorrow yet | Evening flow from the start |
+| `?day=tomorrow`, tomorrow has a plan (a block, `planned_ahead_at` or `ritual_completed_at`) | Tomorrow's plan on the timeline (editor) |
+| Today, plan saved the evening before and not confirmed, no `?step=ritual` | Morning check-in |
+| Today, blocks present, no `?step=ritual` | Editor (unchanged) |
+| Otherwise | Full five-step ritual (unchanged) |
+
+- **Evening flow:**
+  - Three steps: "What should guide tomorrow?", "What matters most tomorrow?" (main focus required) and "Shape tomorrow".
+  - "Save plan for tomorrow" stores the plan with `planned_ahead_at` and leaves `ritual_completed_at`, mood and gratitude as they were. It earns no XP, counts no streak day and syncs the calendar.
+  - Editing tomorrow's plan on the timeline never confirms it either, and has no link to the full ritual.
+- **Morning check-in:**
+  - Mood, gratitude, then "Your day" (`src/components/planning/PlanOverview.tsx`). That step shows the intention, the filled priorities and the blocks in time order, or "Nothing on the timeline yet."
+  - "Start my day" stores the new mood and gratitude and sets `ritual_completed_at`. It counts the streak day and syncs the calendar like the ritual's last step, and leaves the blocks as planned.
+  - "Adjust plan" continues in the full ritual at the priorities (step 4 of 5), keeping the answers; "Save plan" there confirms the plan.
+- **Unchanged:** the dashboard and the morning reminder still treat the Daily Plan ritual as done only once `ritual_completed_at` is set, so a plan made ahead is still offered and reminded until the check-in.
+- **Drafts** store the flow they were left in. A draft restored into another flow keeps its answers but starts that flow at its first step. The step is clamped by the flow's required answers: tomorrow needs a main focus; the check-in needs a mood and one gratitude line.
+
 ## Task manager
 
 `/tasks` is the full user task manager. `TaskList` remains a compact, backward-compatible dashboard consumer.

@@ -29,7 +29,7 @@
 | `/onboarding` | First run under the trail scene: name and timezone, age, a first goal, reminders (where push works), then the first step of the day (daily plan or a journal template) |
 | `/dashboard` | Main LifeQuest briefing, in this order: greeting and date, Next up, today's plan, habits, tasks, then the journal nudge, challenges, goals, scorecard, the daily reflection prompt, quests, admin-only widgets and a "Send feedback" link (XP, coins and streak are in the top bar). Ritual prompts open as dialogs. `?goal=new#goals` opens the goal form and scrolls to it; `?welcome=1` shows the first-run card |
 | `/dashboard2` | Alternate dashboard implementation retained for experimentation |
-| `/plan` | Plan editor (timeline with Save plan) when today has blocks, otherwise the six-step daily ritual. `?step=ritual` forces the ritual; `?step=timeline` opens the editor |
+| `/plan` | Plan editor (timeline with Save plan) when today has blocks, otherwise the five-step daily ritual. A plan saved the evening before and not yet confirmed opens the morning check-in instead. `?step=ritual` forces the ritual; `?step=timeline` opens the editor. `?day=tomorrow` plans tomorrow (intention, priorities, timeline), or opens tomorrow's plan on the timeline once it has one; any other `day` value means today |
 | `/tasks` | Full task manager. `?new=1` opens the create dialog |
 | `/habits` | Today/history/archived habit manager. `?new=1` opens the create dialog |
 | `/habits/[habitId]` | Habit detail and analytics |

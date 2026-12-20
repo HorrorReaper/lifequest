@@ -47,6 +47,7 @@ A user is due when all of these hold:
 
 - They have at least one device with the morning reminder on.
 - The `daily_plan` ritual in `ritual_settings` is enabled and has a reminder time (`reminder_minutes`, "Push reminder at" on `/admin/rituals`, 08:00 by default). The prompt's own "From" time is midnight, so the push needs a time of its own; an empty reminder time sends no morning push.
+- A plan saved the evening before (`/plan?day=tomorrow`) is not confirmed until the morning check-in, so it still gets the morning reminder, and `/plan` then opens the check-in.
 - In their profile timezone, the reminder time was within the last 120 minutes. An unknown timezone counts as UTC.
 - Today's plan is not committed: no `day_plans` row for their local today whose planner metadata has `ritual_completed_at` set, the same test as the dashboard prompt. A plan note that cannot be read counts as not committed.
 - They were not reminded for that local day yet.
