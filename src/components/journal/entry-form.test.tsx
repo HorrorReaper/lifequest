@@ -4,6 +4,7 @@ import { EntryForm } from '@/components/journal/entry-form'
 import type { Metric } from '@/lib/metrics'
 import type { JournalTemplate, TemplateField } from '@/lib/types'
 import { journalDraftKey, serializeJournalDraft } from '@/components/journal/journal-wizard'
+import { useUserStore } from '@/lib/stores/user-store'
 
 // Only the metric writes of the submit are under test here; everything else
 // the form saves goes through a fake client that accepts any call.
@@ -139,6 +140,9 @@ async function save() {
 
 beforeEach(() => {
   logMetricValue.mockReset().mockResolvedValue(undefined)
+  // The user store is shared across tests: a celebration one save left open
+  // must not hold the next test's completion page back.
+  useUserStore.setState({ pendingStreak: null, pendingChallengeDay: null, pendingLevelUp: null })
   requestNotionSync.mockReset()
   requestCalendarSync.mockReset()
   insertedTables.length = 0
@@ -648,5 +652,61 @@ describe('EntryForm step layout', () => {
       entryDate: '2026-10-20',
     })
     expect(screen.getByText('Reflection · Tuesday, October 20')).toBeTruthy()
+  })
+
+  it('ends on the completion page with the template, the XP and the ways on', async () => {
+    renderForm({ linkedMetrics: [] })
+    await save()
+
+    expect(await screen.findByText('Morning complete')).toBeTruthy()
+    expect(screen.getByText('Reflection saved')).toBeTruthy()
+    // CountUp: the visible number is still counting; the screen-reader copy is final.
+    expect(screen.getAllByText('+10 XP').length).toBeGreaterThan(0)
+    expect(screen.getByRole('button', { name: 'Back to Journal' })).toBeTruthy()
+  })
+
+  it('says the description and Required. under a required answer with a description', () => {
+    renderForm({
+      fields: [{ ...firstField, description: 'One line is enough.' }, secondField],
+      linkedMetrics: [],
+    })
+    expect(within(activePanel()).getByText('One line is enough. Required.')).toBeTruthy()
+  })
+
+  it('puts a leading heading field above the question', () => {
+    const heading = {
+      ...numberField,
+      id: 'field-heading',
+      field_type: 'heading',
+      label: 'Looking back',
+      is_required: false,
+      description: null,
+      sort_order: -1,
+    } as TemplateField
+    renderForm({ fields: [heading, firstField, secondField], linkedMetrics: [] })
+
+    const panel = activePanel()
+    const sectionHeading = within(panel).getByText('Looking back')
+    const question = within(panel).getByRole('heading', { level: 1 })
+    expect(sectionHeading.compareDocumentPosition(question) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('adds no space below a step that shows nothing under it', () => {
+    renderSteps()
+    expect(screen.getByTestId('journal-step-extras').className).not.toContain('mt-6')
+  })
+
+  it('adds no space on a non-final step even when the form has metrics', () => {
+    // Metrics exist, but the Metrics block only belongs to the final step.
+    renderForm({ fields: [firstField, secondField], linkedMetrics: [weight] })
+    expect(screen.getByText('Step 1 of 2')).toBeTruthy()
+    expect(screen.getByTestId('journal-step-extras').className).not.toContain('mt-6')
+  })
+
+  it('keeps the space on the final step when the Metrics block shows under it', () => {
+    // One field, so the only step is the final one, and the weight metric is
+    // not fed by a field, so the Metrics block shows.
+    renderForm({ linkedMetrics: [weight] })
+    expect(screen.getByTestId('journal-step-extras').className).toContain('mt-6')
   })
 })

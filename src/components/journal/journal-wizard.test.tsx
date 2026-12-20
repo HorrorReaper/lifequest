@@ -7,6 +7,7 @@ import {
   advanceJournalStep,
   buildJournalSteps,
   isJournalFieldComplete,
+  journalAnswerHint,
   journalDraftKey,
   journalFieldProblem,
   JournalStepPanel,
@@ -355,5 +356,49 @@ describe('number limits', () => {
     expect(
       advanceJournalStep({ activeStep: 0, steps, values: { weight: weight(72.5) } })
     ).toEqual({ nextStep: 1, blockedFieldId: null })
+  })
+})
+
+describe('journalAnswerHint', () => {
+  it('says Required. for a required field without a description', () => {
+    expect(journalAnswerHint(field('a', 'textarea', { is_required: true }))).toBe('Required.')
+  })
+
+  it('shows only the description of an optional field', () => {
+    expect(journalAnswerHint(field('a', 'textarea', { description: 'One line is enough.' }))).toBe(
+      'One line is enough.'
+    )
+  })
+
+  it('shows the description and Required. for a required field with a description', () => {
+    expect(
+      journalAnswerHint(field('a', 'textarea', { is_required: true, description: 'One line is enough.' }))
+    ).toBe('One line is enough. Required.')
+  })
+
+  it('ends a description without a full stop before adding Required.', () => {
+    expect(
+      journalAnswerHint(field('a', 'textarea', { is_required: true, description: 'Pick the one that fits' }))
+    ).toBe('Pick the one that fits. Required.')
+  })
+
+  it('keeps a description that already ends in a question mark', () => {
+    expect(
+      journalAnswerHint(field('a', 'textarea', { is_required: true, description: 'What stood out?' }))
+    ).toBe('What stood out? Required.')
+  })
+
+  it('adds no full stop after a description ending in a colon, bracket or quote', () => {
+    for (const [description, expected] of [
+      ['Pick one:', 'Pick one: Required.'],
+      ['Short (a line)', 'Short (a line) Required.'],
+      ['Say "enough"', 'Say "enough" Required.'],
+    ]) {
+      expect(journalAnswerHint(field('a', 'textarea', { is_required: true, description }))).toBe(expected)
+    }
+  })
+
+  it('has nothing to say for an optional field without a description', () => {
+    expect(journalAnswerHint(field('a', 'textarea', { description: '  ' }))).toBeNull()
   })
 })
