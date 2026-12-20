@@ -20,7 +20,7 @@ import type { LearningFieldValue } from '@/lib/learnings'
 import { InsightMarker } from './insight-marker'
 import { cn } from '@/lib/utils'
 import { numberFieldRange } from './journal-wizard'
-import { fieldDefaultInsightType } from '@/lib/insights'
+import { fieldDefaultInsightType, isInsightDefaultFieldType } from '@/lib/insights'
 
 /** "1 – 100", "60 or more", "at most 200", or nothing when the field has no limits. */
 function numberRangePlaceholder(field: TemplateField): string | undefined {
@@ -294,7 +294,7 @@ export function FieldRenderer({
         />
       )}
 
-      {(field.field_type === 'text' || field.field_type === 'textarea' || field.field_type === 'markdown') &&
+      {isInsightDefaultFieldType(field.field_type) &&
         Boolean(value.value_text?.trim()) && (
           <InsightMarker
             insightType={value.insight_type ?? null}
