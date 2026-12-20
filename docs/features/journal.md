@@ -141,6 +141,8 @@ The insight type vocabulary is defined once, in `INSIGHT_TYPES` (`src/lib/insigh
 
 Marked responses appear in `/journal/insights`. Users can add up to five normalized tags and favorite important items.
 
+A `text`, `textarea` or `markdown` field can carry a default type in `config.defaultInsightType` (helpers `fieldDefaultInsightType` and `withDefaultInsightType` in `src/lib/insights.ts`). A new entry starts each such answer with that type, so the marker chip shows it as soon as there is text; the person can change it, add topics or remove it before saving. An edited entry keeps its stored marks. Clearing an answer resets its mark to the field's default, so typing again shows the default (`updateTextValue` in `src/components/journal/field-renderer.tsx`). At save, a text-like answer that is empty after trimming is stored without an insight, whatever its type was (the response mapping in `src/components/journal/entry-form.tsx`). The dashboard quick reflection (`src/lib/reflection-entry.ts`) has no marker and applies no default.
+
 For admins who connected Notion, answers marked as a win, idea or learning are also sent to a Notion database after each save; see [Notion export](./notion-export.md).
 
 For admins who connected Google Calendar, saving an entry with a filled Day planner field also updates the calendar; see [Google Calendar sync](./google-calendar-sync.md).

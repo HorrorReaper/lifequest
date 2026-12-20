@@ -31,7 +31,11 @@ import {
   DayPlanBlock,
 } from '@/lib/types'
 import { cleanLearningDraft, type LearningFieldValue } from '@/lib/learnings'
-import { normalizeInsightTags } from '@/lib/insights'
+import {
+  fieldDefaultInsightType,
+  isInsightDefaultFieldType,
+  normalizeInsightTags,
+} from '@/lib/insights'
 import { calculateEntryBonusXp } from '@/lib/gamification'
 import {
   ArrowLeft,
@@ -200,7 +204,7 @@ function createInitialValues(
                 action_text: null,
               }
             : null,
-      insight_type: null,
+      insight_type: fieldDefaultInsightType(field),
       topic_tags: [],
       insight_marked_at: null,
       insight_is_favorite: false,
@@ -489,8 +493,16 @@ export function EntryForm({
         const field = fieldById.get(fieldId)
         const legacyLearning =
           field?.field_type === 'learning' ? learningValueFromField(val) : null
-        const insightType =
-          val.insight_type ?? (legacyLearning?.note.trim() ? 'learning' : null)
+        // An empty text answer is never stored as an insight, whether its
+        // type came from the field's default or was set before the text
+        // was cleared.
+        const emptyTextAnswer =
+          field !== undefined &&
+          isInsightDefaultFieldType(field.field_type) &&
+          !val.value_text?.trim()
+        const insightType = emptyTextAnswer
+          ? null
+          : val.insight_type ?? (legacyLearning?.note.trim() ? 'learning' : null)
         const topicTags = insightType
           ? normalizeInsightTags(val.topic_tags ?? legacyLearning?.tags ?? [])
           : []

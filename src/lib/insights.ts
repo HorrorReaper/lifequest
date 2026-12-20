@@ -62,6 +62,37 @@ export function isInsightType(value: unknown): value is InsightType {
   return INSIGHT_TYPES.some((type) => type.value === value)
 }
 
+/** Field types whose answers can start with a default insight type. */
+export const INSIGHT_DEFAULT_FIELD_TYPES = ['text', 'textarea', 'markdown'] as const
+
+export function isInsightDefaultFieldType(fieldType: string): boolean {
+  return (INSIGHT_DEFAULT_FIELD_TYPES as readonly string[]).includes(fieldType)
+}
+
+/**
+ * The insight type new answers of this field start with
+ * (`config.defaultInsightType`), or null when the field has none, is not a
+ * text-like field, or stores a value that is not an insight type.
+ */
+export function fieldDefaultInsightType(field: { field_type: string; config: unknown }): InsightType | null {
+  if (!isInsightDefaultFieldType(field.field_type)) return null
+  const config = field.config
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return null
+  const value = (config as Record<string, unknown>).defaultInsightType
+  return isInsightType(value) ? value : null
+}
+
+/** A copy of `config` with `defaultInsightType` set, or removed for null. */
+export function withDefaultInsightType(
+  config: Record<string, unknown>,
+  value: InsightType | null
+): Record<string, unknown> {
+  const next = { ...config }
+  if (value) next.defaultInsightType = value
+  else delete next.defaultInsightType
+  return next
+}
+
 export function normalizeInsightTags(value: string | string[]): string[] {
   const tags = Array.isArray(value) ? value : value.split(',')
 
