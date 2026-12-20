@@ -56,6 +56,8 @@ Template fields carry position, labels, descriptions, required state, and type-s
 
 In the field editor (`src/components/template-builder/field-config-editor.tsx`), `text`, `textarea` and `markdown` fields have an "Automatically mark as" select (`src/components/template-builder/insight-default-select.tsx`) with "Nothing" and the five insight types. A type is stored as `config.defaultInsightType`; "Nothing" removes the key. New answers of the field start with that mark (see [Insights and learnings](#insights-and-learnings)). Duplicating a template copies the setting with the rest of `config`.
 
+System templates stay read-only, with one exception for admins. On a system template's page (`src/app/(app)/journal/templates/[id]/edit/page.tsx`), a user with the trusted `admin` role who is not previewing as a normal user (`hasTrustedAdminRole` and `showAdminUi`) sees an "Insight defaults" button. It opens `src/components/template-builder/system-insight-defaults-dialog.tsx`, which lists the template's text fields, each with the same select. Save sends only the changed fields to [`PATCH /api/admin/templates/[id]/insight-defaults`](../backend/api.md#patch-apiadmintemplatesidinsight-defaults); with nothing changed it just closes. On success the dialog closes and the page refreshes; on error the message shows inside the dialog and the chosen values stay. A template without text fields shows "This journal has no text fields."
+
 ## Entry experience
 
 ### Number fields

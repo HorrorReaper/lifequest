@@ -78,7 +78,7 @@ src/app/
 | `routines/` | Focused routine runner |
 | `settings/` | Settings and routine management |
 | `tasks/` | Task manager, list, editor, delete dialog, bet dialog (`TaskBetDialog.tsx`, rules in `lib/task-bets.ts`) |
-| `template-builder/` | Journal template builder, including the insight-default select |
+| `template-builder/` | Journal template builder, including the insight-default select and the admin dialog for system template insight defaults |
 | `ui/` | Reusable LifeQuest controls |
 | `waitlist/` | Waitlist modal/form |
 
