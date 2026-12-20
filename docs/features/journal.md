@@ -99,6 +99,8 @@ Screen readers: the `role="status"` region starts empty and receives "Reflection
 
 A streak, challenge-day or level-up celebration raised by the same save opens on top of the page. While any of them is pending in the user store the page stays invisible and hidden from screen readers; when the last one closes it plays once, and it stays shown from then on.
 
+After a new Evening Review (the template set as `ritual_settings.evening_review`), and only while the Daily Plan ritual is on, the page leads with a primary button to `/plan?day=tomorrow`: "Plan tomorrow", or "Open tomorrow's plan" when tomorrow already has a plan (`isPlanDateStarted`; a failed read shows "Plan tomorrow"). `src/app/(app)/journal/new/[templateId]/page.tsx` passes it as `nextAction` through `EntryForm` to `JournalComplete`. It is not shown after an edit or on the first entry, and it does not change where closing goes. "Back to Journal" and "Dashboard" stay below it as outline buttons. See [Planning tomorrow](./planning-tasks-habits.md#planning-tomorrow-and-the-morning-check-in).
+
 ## Draft recovery
 
 Drafts use `sessionStorage` and are scoped by:

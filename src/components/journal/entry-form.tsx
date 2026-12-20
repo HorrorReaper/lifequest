@@ -92,6 +92,8 @@ interface EntryFormProps {
    * whose day opened this entry. Replaces the Dashboard button.
    */
   returnTo?: { href: string; label: string } | null
+  /** Shown first on the completion page after a new entry; see JournalComplete. */
+  nextAction?: { href: string; label: string } | null
   /**
    * The day an existing entry belongs to (`entry_date`). Metric values are
    * written to this day, not to today, so an entry edited later still files
@@ -227,6 +229,7 @@ export function EntryForm({
   firstEntry = false,
   prompt = null,
   returnTo = null,
+  nextAction = null,
   entryDate,
   today: serverToday,
   linkedMetrics = [],
@@ -873,6 +876,7 @@ export function EntryForm({
           xpEarned={xpEarned}
           mode={firstEntry ? 'first' : existingEntryId ? 'edit' : 'new'}
           returnTo={returnTo}
+          nextAction={nextAction}
         />
       </StepFlowShell>
     )
