@@ -54,6 +54,8 @@ The field registry supports:
 
 Template fields carry position, labels, descriptions, required state, and type-specific configuration. The builder supports reordering and editing these definitions.
 
+In the field editor (`src/components/template-builder/field-config-editor.tsx`), `text`, `textarea` and `markdown` fields have an "Automatically mark as" select (`src/components/template-builder/insight-default-select.tsx`) with "Nothing" and the five insight types. A type is stored as `config.defaultInsightType`; "Nothing" removes the key. New answers of the field start with that mark (see [Insights and learnings](#insights-and-learnings)). Duplicating a template copies the setting with the rest of `config`.
+
 ## Entry experience
 
 ### Number fields

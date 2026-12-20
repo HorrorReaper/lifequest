@@ -14,6 +14,8 @@ import { DecimalInput } from '@/components/ui/decimal-input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { InsightDefaultSelect } from '@/components/template-builder/insight-default-select'
+import { fieldDefaultInsightType, isInsightDefaultFieldType, withDefaultInsightType } from '@/lib/insights'
 import { BuilderField } from './sortable-field-item'
 import { getFieldDefinition } from '@/lib/field-registry'
 import { Habit } from '@/lib/types'
@@ -176,6 +178,25 @@ export function FieldConfigEditor({
                 }
                 placeholder="Placeholder text..."
               />
+            </div>
+          )}
+
+          {/* Default insight type */}
+          {isInsightDefaultFieldType(editedField.field_type) && (
+            <div className="space-y-2">
+              <Label htmlFor="field-default-insight">Automatically mark as</Label>
+              <InsightDefaultSelect
+                id="field-default-insight"
+                value={fieldDefaultInsightType(editedField)}
+                onChange={(value) =>
+                  setEditedField((prev) =>
+                    prev ? { ...prev, config: withDefaultInsightType(prev.config, value) } : prev
+                  )
+                }
+              />
+              <p className="text-xs text-muted-foreground">
+                New answers start with this mark. It can still be changed while writing.
+              </p>
             </div>
           )}
 
