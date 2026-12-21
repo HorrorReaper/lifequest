@@ -195,6 +195,14 @@ export const MAX_OUTCOME_MINUTES = 240;
 /** The longest priority title the plan keeps; longer ones are cut when read back. */
 export const MAX_OUTCOME_TITLE_LENGTH = 160;
 
+/**
+ * Cuts a title to the limit without leaving half an emoji at the end: jsonb
+ * rejects a lone surrogate, so the plan could not be saved.
+ */
+export function capOutcomeTitle(title: string) {
+  return title.slice(0, MAX_OUTCOME_TITLE_LENGTH).replace(/[\uD800-\uDBFF]$/, "").trim();
+}
+
 function boundedMinutes(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
   return Math.min(
@@ -215,7 +223,7 @@ function normalizeOutcome(value: unknown): TodayPlanOutcome | null {
         ? value.id
         : `outcome-${String(value.role)}`,
     role: value.role as DayPlanOutcomeRole,
-    title: title.slice(0, MAX_OUTCOME_TITLE_LENGTH),
+    title: capOutcomeTitle(title),
     task_id: typeof value.task_id === "string" ? value.task_id : null,
     duration_minutes: boundedMinutes(value.duration_minutes, 60),
   };

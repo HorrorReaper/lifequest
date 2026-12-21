@@ -20,14 +20,17 @@ import {
 } from "@/lib/today-plan";
 import type { DayPlanOutcomeRole } from "@/lib/types";
 
-/** What the picker says for each role, and whether the slot may be emptied. */
+/**
+ * What the picker says for each role, and whether the slot may be emptied.
+ * `{day}` stands for the day being planned.
+ */
 const PICKER_COPY: Record<
   DayPlanOutcomeRole,
   { title: string; description: string; noun: string; removable: boolean }
 > = {
   must_win: {
     title: "Choose your main task",
-    description: "If you finish one thing today, make it this.",
+    description: "If you finish one thing {day}, make it this.",
     noun: "main focus",
     removable: false,
   },
@@ -57,6 +60,8 @@ export interface PriorityPickerDialogProps {
   /** Tasks this slot may take: the ones used by another slot are left out. */
   tasks: TodayPlannerTask[];
   today: string;
+  /** Which day is being planned; only the wording changes. */
+  day?: "today" | "tomorrow";
   creating: boolean;
   createError: string | null;
   /** Where focus goes when the picker closes: the row that opened it. */
@@ -83,6 +88,7 @@ export function PriorityPickerDialog({
   outcome,
   tasks,
   today,
+  day = "today",
   creating,
   createError,
   returnFocusRef,
@@ -116,6 +122,7 @@ export function PriorityPickerDialog({
             outcome={outcome}
             tasks={tasks}
             today={today}
+            day={day}
             creating={creating}
             createError={createError}
             searchRef={searchRef}
@@ -138,6 +145,7 @@ function PickerBody({
   outcome,
   tasks,
   today,
+  day,
   creating,
   createError,
   searchRef,
@@ -153,6 +161,7 @@ function PickerBody({
   outcome: TodayPlanOutcome | null;
   tasks: TodayPlannerTask[];
   today: string;
+  day: "today" | "tomorrow";
   creating: boolean;
   createError: string | null;
   searchRef: RefObject<HTMLInputElement | null>;
@@ -193,13 +202,13 @@ function PickerBody({
         >
           {filled ? `Change your ${copy.noun}` : copy.title}
         </DialogTitle>
-        <DialogDescription>{copy.description}</DialogDescription>
+        <DialogDescription>{copy.description.replace("{day}", day)}</DialogDescription>
       </DialogHeader>
 
       {filled && outcome && (
         <div className="space-y-3 border-y py-4">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">Planned for today</p>
+            <p className="text-sm text-muted-foreground">Planned for {day}</p>
             <p className="mt-0.5 break-words text-base font-medium">
               {outcome.title}
             </p>
@@ -242,6 +251,7 @@ function PickerBody({
           ariaLabel="Search your tasks"
           tasks={tasks}
           today={today}
+          day={day}
           linkedTaskId={outcome?.task_id ?? null}
           value={query}
           onChangeText={setQuery}
@@ -293,7 +303,7 @@ function PickerBody({
             onClick={onRemove}
           >
             <Trash2 className="mr-1.5 size-4" />
-            Remove from today
+            Remove from {day}
           </Button>
         </div>
       )}

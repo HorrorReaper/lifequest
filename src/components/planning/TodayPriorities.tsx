@@ -18,7 +18,7 @@ interface TodayPrioritiesProps {
   tasks: TodayPlannerTask[];
   /** Today's date key; due dates are described against it. */
   today: string;
-  /** Which day is being planned; only the main-focus hint changes. */
+  /** Which day is being planned; only the wording changes. */
   day?: "today" | "tomorrow";
   /** Set while "Next" was refused for want of a main focus. */
   mainMissing: boolean;
@@ -369,6 +369,7 @@ export function TodayPriorities({
         outcome={pickerRole ? outcomeFor(pickerRole) : null}
         tasks={pickerTasks}
         today={today}
+        day={day}
         creating={pickerRole !== null && creatingRole === pickerRole}
         createError={
           pickerRole && createError?.role === pickerRole

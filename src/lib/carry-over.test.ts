@@ -178,6 +178,8 @@ describe('fetchCarryOver', () => {
     expect(long).toHaveLength(MAX_OUTCOME_TITLE_LENGTH)
     // The cut can land on a space; it is trimmed again.
     expect(await focusFor(`${'a'.repeat(MAX_OUTCOME_TITLE_LENGTH - 1)} bbb`)).toBe('a'.repeat(MAX_OUTCOME_TITLE_LENGTH - 1))
+    // The cut can land inside an emoji; half of one is dropped, not kept.
+    expect(await focusFor(`${'a'.repeat(MAX_OUTCOME_TITLE_LENGTH - 1)}🚀 go`)).toBe('a'.repeat(MAX_OUTCOME_TITLE_LENGTH - 1))
     expect(await focusFor(' \n\t ')).toBeNull()
 
     // What the planner stores comes back from the saved notes as the same title.

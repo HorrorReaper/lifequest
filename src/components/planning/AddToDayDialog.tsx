@@ -90,12 +90,14 @@ interface AddToDayDialogProps {
   dayStart: string;
   dayEnd: string;
   today: string;
+  /** Which day is being planned; only the wording changes. */
+  day?: "today" | "tomorrow";
   tasks: TodayPlannerTask[];
   habits: TodayPlannerHabit[];
   journals: TodayPlannerJournal[];
   /** Every habit, reflection and training the day could hold. */
   anchorOptions: TodayPlanAnchor[];
-  /** The ones already in today's plan. */
+  /** The ones already in the day's plan. */
   plannedAnchors: TodayPlanAnchor[];
   creatingTask: boolean;
   createTaskError: string | null;
@@ -162,6 +164,7 @@ function AddForm({
   dayStart,
   dayEnd,
   today,
+  day = "today",
   tasks,
   habits,
   journals,
@@ -426,6 +429,7 @@ function AddForm({
                 ariaLabel="Search your tasks"
                 tasks={offeredTasks}
                 today={today}
+                day={day}
                 linkedTaskId={null}
                 value={query}
                 onChangeText={setQuery}
@@ -482,7 +486,7 @@ function AddForm({
             className="h-11 rounded-xl text-base sm:h-11 md:text-base"
           />
           <p className="text-sm text-muted-foreground">
-            Only a time block in today&apos;s plan. It does not become a task or
+            Only a time block in {day}&apos;s plan. It does not become a task or
             habit.
           </p>
         </div>
@@ -526,14 +530,15 @@ function AddForm({
           }
           describePlan={(item) => {
             const block = blockForAnchor(blocks, item);
-            if (block) return `In today's plan · ${block.start_time}–${block.end_time}`;
+            if (block) return `In ${day}'s plan · ${block.start_time}–${block.end_time}`;
             return plannedAnchors.some((planned) => planned.id === item.id)
-              ? "In today's plan · no time reserved"
+              ? `In ${day}'s plan · no time reserved`
               : null;
           }}
           isSystem={(item) =>
             Boolean(journals.find((journal) => journal.id === item.source_id)?.isSystem)
           }
+          day={day}
           showCompleted={showCompleted}
           onShowCompleted={setShowCompleted}
         />
@@ -555,7 +560,7 @@ function AddForm({
               checked={mode === "flexible"}
               onChange={() => setMode("flexible")}
               title="Keep flexible"
-              detail="On today's list, no time reserved."
+              detail={`On ${day}'s list, no time reserved.`}
             />
           </div>
         </fieldset>
@@ -628,7 +633,7 @@ function AddForm({
           Cancel
         </Button>
         <Button type="submit" disabled={creatingTask || Boolean(fixedConflict)}>
-          {anchorPlanned ? "Update today's plan" : "Add to your day"}
+          {anchorPlanned ? `Update ${day}'s plan` : "Add to your day"}
         </Button>
       </DialogFooter>
     </form>
@@ -643,6 +648,7 @@ function AnchorChoices({
   isDone,
   describePlan,
   isSystem,
+  day,
   showCompleted,
   onShowCompleted,
 }: {
@@ -653,6 +659,7 @@ function AnchorChoices({
   isDone: (anchor: TodayPlanAnchor) => boolean;
   describePlan: (anchor: TodayPlanAnchor) => string | null;
   isSystem: (anchor: TodayPlanAnchor) => boolean;
+  day: "today" | "tomorrow";
   showCompleted: boolean;
   onShowCompleted: (show: boolean) => void;
 }) {
@@ -681,7 +688,7 @@ function AnchorChoices({
       </legend>
       {visible.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          Every {noun} is already done today.
+          Every {noun} is already done {day}.
         </p>
       ) : (
         <div className="max-h-64 divide-y overflow-y-auto rounded-xl border">
@@ -715,7 +722,7 @@ function AnchorChoices({
                           : "Your template"
                         : null,
                       `${formatPlanMinutes(item.duration_minutes)} suggested`,
-                      done ? "Done today" : null,
+                      done ? `Done ${day}` : null,
                       plan,
                     ]
                       .filter(Boolean)

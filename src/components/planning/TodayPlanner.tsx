@@ -1580,6 +1580,7 @@ export function TodayPlanner({
         fixedEvents={fixedEvents}
         allowFlexible={false}
         today={calendarToday ?? date}
+        day={flow === "tomorrow" ? "tomorrow" : "today"}
         tasks={taskList}
         habits={habits}
         journals={journals}

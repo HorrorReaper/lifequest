@@ -34,7 +34,7 @@ Each outcome can include a duration and a linked existing task. The plan metadat
 
 Every row is a single button with a visible change indicator (chevron; "Change" from 400px up). It opens `src/components/planning/PriorityPickerDialog.tsx`, a compact dialog with:
 
-- The current choice, if any. Its "Block length" in minutes (5–240, digits only, typed digit by digit, snapping back on blur when unusable) lives here instead of on the overview. For the second task and recharge there is also "Remove from today".
+- The current choice, if any. Its "Block length" in minutes (5–240, digits only, typed digit by digit, snapping back on blur when unusable) lives here instead of on the overview. For the second task and recharge there is also "Remove from today". When tomorrow is being planned, the dialog says "tomorrow" instead (`day`).
 - The task search: `TaskCombobox` in its `inline` mode (`src/components/planning/TaskCombobox.tsx`). The list stays under the field instead of in a popup, shows every loaded task with due date, estimate and "High priority" on a second line, and is navigated with the arrow keys through `aria-activedescendant`. A title with no exact match offers "Create task “…”" and "Plan “…” without a task". The first creates a real task through `createTask` with only the title. The second keeps the outcome as plain text (`task_id: null`), as earlier plans could.
 - For recharge only, while the search is empty, three starting points as plain text: "Go for a walk", "Stretch for 10 minutes", "Read a book".
 
@@ -68,7 +68,7 @@ Tapping a block, or Enter/Space on it, opens `BlockEditorDialog.tsx` ("Edit bloc
 
 #### Add to your day
 
-`src/components/planning/AddToDayDialog.tsx`, opened by "Add to your day" and by tapping free time. "What to add" is a row of choices: Task, Habit, Reflection, Break, General, and for admins with workouts Training.
+`src/components/planning/AddToDayDialog.tsx`, opened by "Add to your day" and by tapping free time. "What to add" is a row of choices: Task, Habit, Reflection, Break, General, and for admins with workouts Training. When tomorrow is being planned, its texts say "tomorrow" instead of "today" (`day`).
 
 - **Task**: the inline `TaskCombobox` (search, "Create task “…”", "Plan “…” without a task"). Tasks already on the timeline are not offered. The chosen task shows its due date with "its due date stays as it is"; the planned time is stored in the block only.
 - **Habit** and **Reflection**: a list of the user's habits or journal templates. Habits and reflections already done today are hidden; "Show completed (N)" shows them, marked "Done today". Each row says its suggested length and, when already planned, "In today's plan · 10:00–10:15" or "In today's plan · no time reserved". Reflections say "Built-in template" or "Your template", and templates with the same name keep the "(standard)" / "(your copy)" names from `journalAnchorTitles`. Then a time block (start and length). The dialog can also offer "Keep flexible" ("On today's list, no time reserved."), but the planner passes `allowFlexible={false}`, so every habit or reflection added gets a time.
@@ -150,7 +150,7 @@ When a plan is started, `TodayPlanScreen` carries over from the day before it (`
 
 - **Focus from the Evening Review:**
   - The answer of the field marked `config.tomorrowFocus` in that day's complete Evening Review (the template set as `ritual_settings.evening_review`) fills an empty main focus as a text priority of 90 minutes.
-  - The answer is read as one line: whitespace collapsed, cut to 160 characters (the plan's title limit) and trimmed, so it stays the same once saved.
+  - The answer is read as one line: whitespace collapsed, cut to 160 characters (the plan's title limit) and trimmed, so it stays the same once saved. An emoji the cut would split is dropped (`capOutcomeTitle`).
   - The row shows "From your Evening Review" while the main focus is still that text, and its button label says so too.
   - A stored main focus and a restored draft win over it.
   - It is part of the starting state, so closing without a change asks nothing.

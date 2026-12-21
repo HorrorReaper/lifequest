@@ -34,6 +34,25 @@ function renderPriorities(props: Partial<React.ComponentProps<typeof TodayPriori
 
 const row = () => screen.getByRole("region", { name: "Still open from today" });
 
+describe("TodayPriorities picker wording", () => {
+  it("names the day being planned", () => {
+    renderPriorities({ day: "tomorrow", outcomes: [outcome("must_win", "Ship", null), outcome("progress", "Call", null)] });
+    fireEvent.click(screen.getByRole("button", { name: /Change your main focus/ }));
+    expect(screen.getByText("If you finish one thing tomorrow, make it this.")).toBeTruthy();
+    expect(screen.getByText("Planned for tomorrow")).toBeTruthy();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search your tasks" }), { target: { value: "Something new" } });
+    expect(screen.getByText(/Just for tomorrow, not added to your tasks/)).toBeTruthy();
+    cleanup();
+    renderPriorities({ day: "tomorrow", outcomes: [outcome("must_win", "Ship", null), outcome("progress", "Call", null)] });
+    fireEvent.click(screen.getByRole("button", { name: /Change your second task/ }));
+    expect(screen.getByRole("button", { name: "Remove from tomorrow" })).toBeTruthy();
+    cleanup();
+    renderPriorities({ outcomes: [outcome("must_win", "Ship", null)] });
+    fireEvent.click(screen.getByRole("button", { name: /Change your main focus/ }));
+    expect(screen.getByText("Planned for today")).toBeTruthy();
+  });
+});
+
 describe("TodayPriorities carry-over", () => {
   it("offers the open tasks under their label and fills the main focus first", () => {
     const { onSelectTask } = renderPriorities();
