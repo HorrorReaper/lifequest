@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { PlannerFlow } from '@/components/planning/planner-steps'
 import type { TodayPlannerTask } from '@/components/planning/TodayPlanner'
 import { addDays } from '@/lib/dates'
-import { parseTodayPlanNotes, type TodayPlanMetadata } from '@/lib/today-plan'
+import { MAX_OUTCOME_TITLE_LENGTH, parseTodayPlanNotes, type TodayPlanMetadata } from '@/lib/today-plan'
 
 /**
  * Carry-over into a day's plan: the main focus the Evening Review named for
@@ -143,9 +143,11 @@ async function readFocus(
     .select('value_text')
     .eq('entry_id', (entry as { id: string }).id)
     .eq('field_id', field.id)
-    .maybeSingle()
+    .maybeSingle<{ value_text: string | null }>()
   if (responseError) throw responseError
-  const text = ((response as { value_text: string | null } | null)?.value_text ?? '').trim()
+  // One title for the stored focus, its timeline block and the hint: a plan
+  // reads titles back as one trimmed line of at most the outcome limit.
+  const text = (response?.value_text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_OUTCOME_TITLE_LENGTH).trim()
   return text || null
 }
 

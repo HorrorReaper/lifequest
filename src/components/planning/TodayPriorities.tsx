@@ -165,7 +165,7 @@ export function TodayPriorities({
           type="button"
           aria-label={
             main
-              ? `Change your main focus: ${main.title}. ${details(main)}`
+              ? `Change your main focus: ${main.title}. ${details(main)}${focusHint ? ". From your Evening Review" : ""}`
               : undefined
           }
           onClick={() => openPicker("must_win")}
@@ -286,6 +286,8 @@ export function TodayPriorities({
                 onClick={() => {
                   onSelectTask(carryOverRole, task);
                   setAnnouncement(`${task.title} is your ${SLOT_NAMES[carryOverRole]}.`);
+                  // The chip goes away with the choice; the filled row is what is left.
+                  requestAnimationFrame(() => rowRefs.current[carryOverRole]?.focus());
                 }}
                 className="max-w-full"
               >

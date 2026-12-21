@@ -2025,6 +2025,20 @@ describe("TodayPlanner carry-over", () => {
     expect(suggestions()).toBeNull();
   });
 
+  it("treats a planner pre-filled from the review and left untouched as unchanged", () => {
+    render(
+      <TodayPlanner
+        {...tomorrowProps}
+        carryOver={{ focus: "Ship the release", openTasks: [], source: "today" }}
+      />
+    );
+    next();
+    expect(screen.getByText("From your Evening Review")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close daily planning" }));
+    expect(screen.queryByText("Leave daily planning?")).toBeNull();
+    expect(push).toHaveBeenCalledWith("/dashboard");
+  });
+
   it("labels yesterday's open tasks in the morning ritual", () => {
     render(
       <TodayPlanner

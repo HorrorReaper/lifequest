@@ -48,7 +48,7 @@ With `null`, no carry-over is read.
   - It is idempotent and changes nothing when no such field exists, for example on a database without the hand-made Evening Review template.
 - **Focus answer:**
   - The source is the user's complete entry (`journal_entries.is_complete = true`) for the Evening Review template with `entry_date = sourceDay`, latest `created_at` first.
-  - The value is that entry's `journal_responses.value_text` for the flagged field, trimmed. Empty means no focus.
+  - The value is that entry's `journal_responses.value_text` for the flagged field, normalised once: whitespace collapsed to single spaces, trimmed, cut to the plan's 160-character title limit (`MAX_OUTCOME_TITLE_LENGTH`) and trimmed again, so it round-trips through the saved plan unchanged. Empty means no focus.
   - The Evening Review template id comes from `normalizeRitualSettings(...).evening_review.templateId`. Without a template id, no focus is read.
 - **Open priorities:**
   - `openCarryOverTaskIds(metadata)` returns the distinct `task_id`s of the source day's `outcomes` with role `must_win` or `progress` and a non-empty title, in role order.

@@ -150,19 +150,20 @@ When a plan is started, `TodayPlanScreen` carries over from the day before it (`
 
 - **Focus from the Evening Review:**
   - The answer of the field marked `config.tomorrowFocus` in that day's complete Evening Review (the template set as `ritual_settings.evening_review`) fills an empty main focus as a text priority of 90 minutes.
-  - The row shows "From your Evening Review" while the main focus is still that text.
+  - The answer is read as one line: whitespace collapsed, cut to 160 characters (the plan's title limit) and trimmed, so it stays the same once saved.
+  - The row shows "From your Evening Review" while the main focus is still that text, and its button label says so too.
   - A stored main focus and a restored draft win over it.
   - It is part of the starting state, so closing without a change asks nothing.
 - **Priorities left open:**
   - Main focus and second task priorities of that day whose task is still open (not completed, not cancelled) appear under the priorities as "Still open from today" or "Still open from yesterday".
-  - A tap makes the task the main focus, or the second task once the main focus is set. Recharge is never filled from here.
+  - A tap makes the task the main focus, or the second task once the main focus is set. Recharge is never filled from here. Keyboard focus then moves to the filled row, since the chip is gone.
   - Chosen tasks are left out, and the row disappears once both slots are filled.
   - Text priorities are not carried over, because they have no done state.
   - The carried tasks are added to the planner's task list, which is otherwise limited to 40 open tasks.
 - **No writes and no blocks:**
   - Nothing is written before the user saves.
   - Blocks and times are not carried over.
-  - Any failed read means no carry-over, and the planner works as without it.
+  - Any failed read means no carry-over, and the planner works as without it. The one exception is the `ritual_settings` read: if it fails, the planner logs "Carry-over settings could not be loaded" and still carries the open tasks, but no focus, because the Evening Review template is unknown.
 
 ## Task manager
 

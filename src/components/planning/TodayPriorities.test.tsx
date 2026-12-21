@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TodayPriorities } from "@/components/planning/TodayPriorities";
 
@@ -65,5 +66,48 @@ describe("TodayPriorities carry-over", () => {
     cleanup();
     renderPriorities({ outcomes: [outcome("must_win", "Ship the release", null)] });
     expect(screen.queryByText("From your Evening Review")).toBeNull();
+  });
+
+  it("names where a pre-filled main focus came from in the button's label", () => {
+    renderPriorities({ outcomes: [outcome("must_win", "Ship the release", null)], focusHint: true });
+    expect(screen.getByRole("button", { name: /Change your main focus: Ship the release\..*From your Evening Review/ })).toBeTruthy();
+    cleanup();
+    renderPriorities({ outcomes: [outcome("must_win", "Ship the release", null)] });
+    expect(screen.getByRole("button", { name: /Change your main focus: Ship the release/ }).getAttribute("aria-label")).not.toContain("Evening Review");
+  });
+
+  it("moves keyboard focus to the filled row when a suggestion chip is tapped", async () => {
+    function Harness() {
+      const [outcomes, setOutcomes] = useState<ReturnType<typeof outcome>[]>([]);
+      return (
+        <TodayPriorities
+          outcomes={outcomes}
+          tasks={[brief, invoice]}
+          today="2026-07-25"
+          mainMissing={false}
+          creatingRole={null}
+          createError={null}
+          onSelectTask={(role, task) =>
+            setOutcomes((current) => [...current, { ...outcome(role as "must_win" | "progress", task.title, task.id) }])
+          }
+          onCreateTask={vi.fn(async () => true)}
+          onUseText={vi.fn()}
+          onDurationChange={vi.fn()}
+          onRemove={vi.fn()}
+          carryOverTasks={[brief, invoice]}
+          carryOverLabel="Still open from today"
+        />
+      );
+    }
+    render(<Harness />);
+    const chip = within(row()).getByRole("button", { name: "Fix the invoice bug" });
+    chip.focus();
+    fireEvent.click(chip);
+    const main = screen.getByRole("button", { name: /Change your main focus: Fix the invoice bug/ });
+    await waitFor(() => expect(document.activeElement).toBe(main));
+
+    fireEvent.click(within(row()).getByRole("button", { name: "Write launch brief" }));
+    const second = screen.getByRole("button", { name: /Change your second task: Write launch brief/ });
+    await waitFor(() => expect(document.activeElement).toBe(second));
   });
 });

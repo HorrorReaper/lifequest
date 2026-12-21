@@ -9,7 +9,7 @@ import {
   toPlannerTask,
   withCarriedFocus,
 } from '@/lib/carry-over'
-import { createDefaultTodayPlanMetadata, serializeTodayPlanNotes } from '@/lib/today-plan'
+import { createDefaultTodayPlanMetadata, MAX_OUTCOME_TITLE_LENGTH, parseTodayPlanNotes, serializeTodayPlanNotes } from '@/lib/today-plan'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -164,6 +164,26 @@ describe('fetchCarryOver', () => {
       journal_entries: { data: { id: 'e' }, error: null },
       journal_responses: { data: { value_text: '   ' }, error: null },
     }), 'u', input)).focus).toBeNull()
+  })
+
+  it('normalises a long, multi-line answer once so the stored focus round-trips unchanged', async () => {
+    const focusFor = async (answer: string) => (await fetchCarryOver(fakeClient({
+      template_fields: { data: [{ id: 'f', field_type: 'textarea', config: { tomorrowFocus: true }, sort_order: 1 }], error: null },
+      journal_entries: { data: { id: 'e' }, error: null },
+      journal_responses: { data: { value_text: answer }, error: null },
+    }), 'u', input)).focus
+
+    const long = await focusFor(`  Ship\n\nthe   release\t today ${'x'.repeat(300)}`)
+    expect(long).toBe(`Ship the release today ${'x'.repeat(300)}`.slice(0, MAX_OUTCOME_TITLE_LENGTH))
+    expect(long).toHaveLength(MAX_OUTCOME_TITLE_LENGTH)
+    // The cut can land on a space; it is trimmed again.
+    expect(await focusFor(`${'a'.repeat(MAX_OUTCOME_TITLE_LENGTH - 1)} bbb`)).toBe('a'.repeat(MAX_OUTCOME_TITLE_LENGTH - 1))
+    expect(await focusFor(' \n\t ')).toBeNull()
+
+    // What the planner stores comes back from the saved notes as the same title.
+    const stored = withCarriedFocus(createDefaultTodayPlanMetadata(), long)
+    const reread = parseTodayPlanNotes(serializeTodayPlanNotes(stored)).metadata
+    expect(reread?.outcomes.find((item) => item.role === 'must_win')?.title).toBe(long)
   })
 
   it('reads no tasks when the source day has no task priorities', async () => {

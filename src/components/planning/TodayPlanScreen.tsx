@@ -196,7 +196,10 @@ export async function TodayPlanScreen({
   let carryOver: (CarryOver & { source: CarryOverSource }) | undefined;
   let plannerTasks = tasks;
   if (sourceDay) {
-    const { data: ritualRows } = await supabase.from("ritual_settings").select("*");
+    const { data: ritualRows, error: ritualError } = await supabase.from("ritual_settings").select("*");
+    // Without the settings there is no Evening Review template and so no focus,
+    // but the open tasks are still worth carrying. No error details are logged.
+    if (ritualError) console.error("Carry-over settings could not be loaded");
     const result = await fetchCarryOver(supabase, user.id, {
       sourceDay,
       planDate,

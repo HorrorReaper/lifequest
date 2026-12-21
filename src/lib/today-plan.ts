@@ -192,6 +192,8 @@ function isTime(value: unknown): value is string {
  */
 export const MIN_OUTCOME_MINUTES = 5;
 export const MAX_OUTCOME_MINUTES = 240;
+/** The longest priority title the plan keeps; longer ones are cut when read back. */
+export const MAX_OUTCOME_TITLE_LENGTH = 160;
 
 function boundedMinutes(value: unknown, fallback: number): number {
   if (typeof value !== "number" || !Number.isFinite(value)) return fallback;
@@ -213,7 +215,7 @@ function normalizeOutcome(value: unknown): TodayPlanOutcome | null {
         ? value.id
         : `outcome-${String(value.role)}`,
     role: value.role as DayPlanOutcomeRole,
-    title: title.slice(0, 160),
+    title: title.slice(0, MAX_OUTCOME_TITLE_LENGTH),
     task_id: typeof value.task_id === "string" ? value.task_id : null,
     duration_minutes: boundedMinutes(value.duration_minutes, 60),
   };
