@@ -7,6 +7,8 @@ import { dateInTimezone, tomorrowInTimezone } from "@/lib/dates";
 import { plannerEntryFor, type PlanDay } from "@/components/planning/planner-steps";
 import { parseTodayPlanNotes } from "@/lib/today-plan";
 import type { DayPlanBlock } from "@/lib/types";
+import { carryOverSourceDay, fetchCarryOver, toPlannerTask, type CarryOver, type CarryOverSource } from "@/lib/carry-over";
+import { normalizeRitualSettings } from "@/lib/rituals";
 
 /** "Sunday, December 20" for a date key, read as that calendar day. */
 function formatPlanDate(planDate: string) {
@@ -130,14 +132,7 @@ export async function TodayPlanScreen({
       created_at: string;
     }>
   )
-    .map((task) => ({
-      id: task.id,
-      title: task.title,
-      dueDate: task.due_date,
-      priority: task.priority ?? ("medium" as const),
-      isOverdue: task.due_date !== null && task.due_date < planDate,
-      estimateMinutes: task.estimate_minutes,
-    }))
+    .map((task) => toPlannerTask(task, planDate))
     .sort((a, b) => {
       if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
       // Planning tomorrow: what falls due that day comes next.
@@ -180,12 +175,37 @@ export async function TodayPlanScreen({
   } | null;
 
   const blocks: DayPlanBlock[] = Array.isArray(plan?.blocks) ? plan.blocks : [];
+  const storedMetadata = parseTodayPlanNotes(plan?.notes ?? null).metadata;
   const entry = plannerEntryFor({
     day,
-    metadata: parseTodayPlanNotes(plan?.notes ?? null).metadata,
+    metadata: storedMetadata,
     blocks,
     requestedStep,
   });
+
+  // Carry-over: the evening flow takes today's Evening Review focus and the
+  // priorities left open; the morning ritual without a plan made ahead takes
+  // yesterday's. Never fails the page; see fetchCarryOver.
+  const sourceDay = carryOverSourceDay({
+    flow: entry.flow,
+    startAt: entry.startAt,
+    planDate,
+    calendarToday,
+    plannedAhead: Boolean(storedMetadata?.planned_ahead_at),
+  });
+  let carryOver: (CarryOver & { source: CarryOverSource }) | undefined;
+  let plannerTasks = tasks;
+  if (sourceDay) {
+    const { data: ritualRows } = await supabase.from("ritual_settings").select("*");
+    const result = await fetchCarryOver(supabase, user.id, {
+      sourceDay,
+      planDate,
+      eveningReviewTemplateId: normalizeRitualSettings(ritualRows).evening_review.templateId,
+    });
+    carryOver = { ...result, source: day === "tomorrow" ? "today" : "yesterday" };
+    const listed = new Set(tasks.map((task) => task.id));
+    plannerTasks = [...tasks, ...result.openTasks.filter((task) => !listed.has(task.id))];
+  }
 
   // The same switch as the after-save sync: a trusted admin with a
   // connected Google Calendar. Never fails; any doubt is false.
@@ -204,12 +224,13 @@ export async function TodayPlanScreen({
       dateLabel={day === "tomorrow" ? `Tomorrow · ${formatPlanDate(planDate)}` : formatPlanDate(planDate)}
       initialBlocks={blocks}
       initialNotes={plan?.notes ?? null}
-      tasks={tasks}
+      tasks={plannerTasks}
       habits={habits}
       journals={journals}
       workoutsEnabled={workoutsEnabled}
       calendarEventsEnabled={calendarEventsEnabled}
       flow={entry.flow}
+      carryOver={carryOver}
       // Tomorrow: the evening flow, on the timeline once it has a plan.
       // Today: the check-in for a plan made the evening before, the editor
       // for a day with blocks (the full ritual is `?step=ritual`), otherwise
