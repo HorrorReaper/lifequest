@@ -58,6 +58,8 @@ In the field editor (`src/components/template-builder/field-config-editor.tsx`),
 
 A `text` or `textarea` field can also carry `config.tomorrowFocus: true`. The answer of such a field in the Evening Review then pre-fills the next day's main focus in the planner (see [Carry-over](./planning-tasks-habits.md#carry-over)). The flag is set by migration on the Evening Review's "Tomorrow I will focus on..." field and has no control in the builder.
 
+The Weekly Plan's theme and outcome fields carry `config.weeklyRole` (`theme` or `outcome`), also set by migration. Their answers in the week's latest complete Weekly Plan are shown on the dashboard (see [This week](./core-app.md#this-week)) and offered as priorities in the planner (see [Weekly outcomes](./planning-tasks-habits.md#weekly-outcomes)). Editing the entry changes both on the next load.
+
 System templates stay read-only, with one exception for admins. On a system template's page (`src/app/(app)/journal/templates/[id]/edit/page.tsx`), a user with the trusted `admin` role who is not previewing as a normal user (`hasTrustedAdminRole` and `showAdminUi`) sees an "Insight defaults" button. It opens `src/components/template-builder/system-insight-defaults-dialog.tsx`, which lists the template's text fields, each with the same select. Save sends only the changed fields to [`PATCH /api/admin/templates/[id]/insight-defaults`](../backend/api.md#patch-apiadmintemplatesidinsight-defaults); with nothing changed it just closes. On success the dialog closes and the page refreshes; on error the message shows inside the dialog and the chosen values stay. A template without text fields shows "This journal has no text fields."
 
 ## Entry experience
