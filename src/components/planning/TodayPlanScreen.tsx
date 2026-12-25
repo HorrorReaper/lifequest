@@ -9,6 +9,7 @@ import { parseTodayPlanNotes } from "@/lib/today-plan";
 import type { DayPlanBlock } from "@/lib/types";
 import { carryOverSourceDay, fetchCarryOver, toPlannerTask, type CarryOver, type CarryOverSource } from "@/lib/carry-over";
 import { normalizeRitualSettings } from "@/lib/rituals";
+import { fetchWeeklyPlan } from "@/lib/weekly-plan";
 
 /** "Sunday, December 20" for a date key, read as that calendar day. */
 function formatPlanDate(planDate: string) {
@@ -193,18 +194,26 @@ export async function TodayPlanScreen({
     calendarToday,
     plannedAhead: Boolean(storedMetadata?.planned_ahead_at),
   });
+  const { data: ritualRows, error: ritualError } = await supabase.from("ritual_settings").select("*");
+  // Without the settings the defaults apply: no Evening Review template and so
+  // no focus, but the open tasks are still worth carrying, and the seeded
+  // Weekly Plan. No error details are logged.
+  if (ritualError) console.error("Planner settings could not be loaded");
+  const rituals = normalizeRitualSettings(ritualRows);
+  const [result, week] = await Promise.all([
+    sourceDay
+      ? fetchCarryOver(supabase, user.id, {
+          sourceDay,
+          planDate,
+          eveningReviewTemplateId: rituals.evening_review.templateId,
+        })
+      : null,
+    // The planned day's week, in every flow: its outcomes hold all week.
+    fetchWeeklyPlan(supabase, user.id, { day: planDate, templateId: rituals.weekly_plan.templateId }),
+  ]);
   let carryOver: (CarryOver & { source: CarryOverSource }) | undefined;
   let plannerTasks = tasks;
-  if (sourceDay) {
-    const { data: ritualRows, error: ritualError } = await supabase.from("ritual_settings").select("*");
-    // Without the settings there is no Evening Review template and so no focus,
-    // but the open tasks are still worth carrying. No error details are logged.
-    if (ritualError) console.error("Carry-over settings could not be loaded");
-    const result = await fetchCarryOver(supabase, user.id, {
-      sourceDay,
-      planDate,
-      eveningReviewTemplateId: normalizeRitualSettings(ritualRows).evening_review.templateId,
-    });
+  if (result) {
     carryOver = { ...result, source: day === "tomorrow" ? "today" : "yesterday" };
     const listed = new Set(tasks.map((task) => task.id));
     plannerTasks = [...tasks, ...result.openTasks.filter((task) => !listed.has(task.id))];
@@ -234,6 +243,7 @@ export async function TodayPlanScreen({
       calendarEventsEnabled={calendarEventsEnabled}
       flow={entry.flow}
       carryOver={carryOver}
+      weeklyOutcomes={week.state === "planned" ? week.plan.outcomes : []}
       // Tomorrow: the evening flow, on the timeline once it has a plan.
       // Today: the check-in for a plan made the evening before, the editor
       // for a day with blocks (the full ritual is `?step=ritual`), otherwise

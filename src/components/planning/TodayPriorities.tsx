@@ -35,6 +35,8 @@ interface TodayPrioritiesProps {
   carryOverTasks?: TodayPlannerTask[];
   /** The suggestions' heading, e.g. "Still open from today". */
   carryOverLabel?: string;
+  /** The week's outcomes from the Weekly Plan, offered as one-tap text priorities. */
+  weeklyOutcomes?: string[];
 }
 
 const SLOT_NAMES: Record<DayPlanOutcomeRole, string> = {
@@ -42,6 +44,40 @@ const SLOT_NAMES: Record<DayPlanOutcomeRole, string> = {
   progress: "second task",
   health: "recharge moment",
 };
+
+/** A quiet row of one-tap suggestions; nothing when there are none. */
+function SuggestionRow({
+  id,
+  label,
+  suggestions,
+}: {
+  id: string;
+  label: string;
+  suggestions: { key: string; title: string; onChoose: () => void }[];
+}) {
+  if (suggestions.length === 0) return null;
+  return (
+    <section aria-labelledby={id} className="mt-5 pl-[23px] sm:pl-[27px]">
+      <h2 id={id} className="text-xs font-medium text-muted-foreground">
+        {label}
+      </h2>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {suggestions.map(({ key, title, onChoose }) => (
+          <Button
+            key={key}
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onChoose}
+            className="max-w-full"
+          >
+            <span className="min-w-0 truncate">{title}</span>
+          </Button>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /**
  * The priorities step: one main focus, an optional second task, and a
@@ -69,6 +105,7 @@ export function TodayPriorities({
   focusHint = false,
   carryOverTasks = [],
   carryOverLabel = "",
+  weeklyOutcomes = [],
 }: TodayPrioritiesProps) {
   const [pickerRole, setPickerRole] = useState<DayPlanOutcomeRole | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -88,9 +125,9 @@ export function TodayPriorities({
   const second = outcomeFor("progress");
   const recharge = outcomeFor("health");
 
-  // A carried-over task fills the first open slot of the two that hold
-  // tasks; recharging is never filled from here.
-  const carryOverRole: DayPlanOutcomeRole | null = !main
+  // A suggestion fills the first open slot of the two that hold tasks;
+  // recharging is never filled from here.
+  const openRole: DayPlanOutcomeRole | null = !main
     ? "must_win"
     : !second
       ? "progress"
@@ -98,6 +135,17 @@ export function TodayPriorities({
   const carryOverOffers = carryOverTasks.filter(
     (task) => !outcomes.some((outcome) => outcome.task_id === task.id)
   );
+  const weeklyOffers = weeklyOutcomes.filter(
+    (title) => !outcomes.some((outcome) => outcome.title.trim() === title)
+  );
+
+  /** Takes a suggestion into `role`. */
+  function choose(role: DayPlanOutcomeRole, title: string, apply: () => void) {
+    apply();
+    setAnnouncement(`${title} is your ${SLOT_NAMES[role]}.`);
+    // The chip goes away with the choice; the filled row is what is left.
+    requestAnimationFrame(() => rowRefs.current[role]?.focus());
+  }
 
   function openPicker(role: DayPlanOutcomeRole) {
     returnFocusRef.current = rowRefs.current[role];
@@ -265,37 +313,27 @@ export function TodayPriorities({
         </div>
       </section>
 
-      {carryOverRole && carryOverOffers.length > 0 && (
-        <section
-          aria-labelledby="priority-carry-over-label"
-          className="mt-5 pl-[23px] sm:pl-[27px]"
-        >
-          <h2
+      {openRole && (
+        <>
+          <SuggestionRow
             id="priority-carry-over-label"
-            className="text-xs font-medium text-muted-foreground"
-          >
-            {carryOverLabel}
-          </h2>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {carryOverOffers.map((task) => (
-              <Button
-                key={task.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onSelectTask(carryOverRole, task);
-                  setAnnouncement(`${task.title} is your ${SLOT_NAMES[carryOverRole]}.`);
-                  // The chip goes away with the choice; the filled row is what is left.
-                  requestAnimationFrame(() => rowRefs.current[carryOverRole]?.focus());
-                }}
-                className="max-w-full"
-              >
-                <span className="min-w-0 truncate">{task.title}</span>
-              </Button>
-            ))}
-          </div>
-        </section>
+            label={carryOverLabel}
+            suggestions={carryOverOffers.map((task) => ({
+              key: task.id,
+              title: task.title,
+              onChoose: () => choose(openRole, task.title, () => onSelectTask(openRole, task)),
+            }))}
+          />
+          <SuggestionRow
+            id="priority-this-week-label"
+            label="This week"
+            suggestions={weeklyOffers.map((title) => ({
+              key: title,
+              title,
+              onChoose: () => choose(openRole, title, () => onUseText(openRole, title)),
+            }))}
+          />
+        </>
       )}
 
       <section

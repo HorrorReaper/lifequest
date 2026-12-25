@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TodayPlanScreen } from './TodayPlanScreen'
 import { createDefaultTodayPlanMetadata, serializeTodayPlanNotes } from '@/lib/today-plan'
 
-const mocks = vi.hoisted(() => ({ calendarSyncEnabled: vi.fn(async () => true), fetchCarryOver: vi.fn(), from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '',
+const mocks = vi.hoisted(() => ({ calendarSyncEnabled: vi.fn(async () => true), fetchCarryOver: vi.fn(), fetchWeeklyPlan: vi.fn(), from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '',
   eqCalls: [] as Array<[string, string, unknown]>, ritualRows: [] as unknown[], planRow: { blocks: [{ id: 'block-1' }], notes: 'Keep these notes' } as unknown }))
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`) } }))
 vi.mock('@/lib/admin', () => ({ showAdminUi: async () => true }))
@@ -11,6 +11,7 @@ vi.mock('@/lib/carry-over', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/carry-over')>()),
   fetchCarryOver: mocks.fetchCarryOver,
 }))
+vi.mock('@/lib/weekly-plan', () => ({ fetchWeeklyPlan: mocks.fetchWeeklyPlan }))
 vi.mock('@/components/planning/TodayPlanner', () => ({ TodayPlanner: () => null }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({
   auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) }, from: mocks.from,
@@ -20,6 +21,8 @@ const savedBlock = { id: 'block-1', title: 'Existing task', start_time: '09:00',
 
 beforeEach(() => {
   mocks.fetchCarryOver.mockReset()
+  mocks.fetchWeeklyPlan.mockReset()
+  mocks.fetchWeeklyPlan.mockResolvedValue({ state: 'unavailable' })
   mocks.fetchCarryOver.mockResolvedValue({ focus: null, openTasks: [] })
   mocks.failedTable = ''
   mocks.ritualRows = []
@@ -209,8 +212,41 @@ describe('shared Daily Planner screen', () => {
     expect(mocks.fetchCarryOver).toHaveBeenCalledWith(expect.anything(), 'user-1', expect.objectContaining({ eveningReviewTemplateId: null }))
     expect(screen.props.carryOver.openTasks).toHaveLength(1)
     expect(log).toHaveBeenCalledTimes(1)
-    expect(log).toHaveBeenCalledWith('Carry-over settings could not be loaded')
+    expect(log).toHaveBeenCalledWith('Planner settings could not be loaded')
     log.mockRestore()
+  })
+
+  it('reads the planned day\'s week from the Weekly Plan template and passes its outcomes', async () => {
+    // Sunday evening: Monday is planned, so the new week counts.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T21:00:00Z') })
+    mocks.planRow = null
+    mocks.ritualRows = [
+      { ritual: 'evening_review', template_id: 'tpl-evening' },
+      { ritual: 'weekly_plan', template_id: 'tpl-week' },
+    ]
+    mocks.fetchWeeklyPlan.mockResolvedValue({ state: 'planned', plan: { entryId: 'e', theme: 'Theme', outcomes: ['Launch the beta'] } })
+    const screen = await TodayPlanScreen({ day: 'tomorrow' })
+    expect(mocks.fetchWeeklyPlan).toHaveBeenCalledWith(expect.anything(), 'user-1', { day: '2026-12-21', templateId: 'tpl-week' })
+    expect(screen.props.weeklyOutcomes).toEqual(['Launch the beta'])
+  })
+
+  it('offers the outcomes in the editor and the check-in too', async () => {
+    mocks.fetchWeeklyPlan.mockResolvedValue({ state: 'planned', plan: { entryId: 'e', theme: null, outcomes: ['Launch the beta'] } })
+    const editor = await TodayPlanScreen({})
+    expect(editor.props.startAt).toBe('timeline')
+    expect(editor.props.weeklyOutcomes).toEqual(['Launch the beta'])
+    mocks.planRow = {
+      blocks: [savedBlock],
+      notes: serializeTodayPlanNotes({ ...createDefaultTodayPlanMetadata(), planned_ahead_at: '2026-12-19T20:00:00Z' }),
+    }
+    const checkin = await TodayPlanScreen({})
+    expect(checkin.props.flow).toBe('checkin')
+    expect(checkin.props.weeklyOutcomes).toEqual(['Launch the beta'])
+  })
+
+  it.each(['open', 'unavailable'])('offers no outcomes when the week is %s', async (state) => {
+    mocks.fetchWeeklyPlan.mockResolvedValue({ state })
+    expect((await TodayPlanScreen({})).props.weeklyOutcomes).toEqual([])
   })
 
   it.each(['day_plans', 'tasks', 'profiles'])('refuses to offer an empty replacement when %s fails to load', async (table) => {

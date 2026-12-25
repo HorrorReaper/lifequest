@@ -153,6 +153,11 @@ interface TodayPlannerProps {
     openTasks: TodayPlannerTask[];
     source: CarryOverSource;
   };
+  /**
+   * The outcomes of the planned day's week, from the Weekly Plan
+   * (`src/lib/weekly-plan.ts`), offered as text priorities in every flow.
+   */
+  weeklyOutcomes?: string[];
   /** Embed the same planner inside Work without a second main landmark. */
   embedded?: boolean;
   returnHref?: string;
@@ -365,6 +370,7 @@ export function TodayPlanner({
   startAt,
   flow: initialFlow = "today",
   carryOver,
+  weeklyOutcomes,
   embedded = false,
   returnHref = "/dashboard",
 }: TodayPlannerProps) {
@@ -1397,6 +1403,7 @@ export function TodayPlanner({
                 ? "Still open from today"
                 : "Still open from yesterday"
             }
+            weeklyOutcomes={weeklyOutcomes}
           />
         )}
 
