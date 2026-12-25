@@ -168,7 +168,7 @@ When a plan is started, `TodayPlanScreen` carries over from the day before it (`
 
 ### Weekly outcomes
 
-The priorities step offers the outcomes of the Weekly Plan in a "This week" row. `TodayPlanScreen` reads them with `fetchWeeklyPlan` (`src/lib/weekly-plan.ts`) for the week of the planned day, so planning Monday on Sunday evening reads the new week. Unlike carry-over, they are read in every flow, the editor and the check-in included, and show wherever the priorities step is reached.
+The priorities step offers the outcomes of the Weekly Plan in a "This week" row. `TodayPlanScreen` reads them with `fetchWeeklyPlan` (`src/lib/weekly-plan.ts`) for the week of the planned day, so planning Monday on Sunday evening reads the new week. Unlike carry-over, they are also read for the check-in ("Adjust plan" leads to the priorities) and for the ritual over a plan made ahead. The timeline editor has no priorities step, so nothing is read for it.
 
 - A tap makes the outcome the main focus, or the second task once the main focus is set, as a text priority with the slot's default length (90 or 60 minutes). No task is created. Recharge is never filled from here, and keyboard focus moves to the filled row.
 - An outcome that is already the title of one of the day's priorities is left out. The row disappears when nothing is left or both slots are filled.

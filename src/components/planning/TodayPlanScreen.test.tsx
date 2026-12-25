@@ -25,6 +25,7 @@ beforeEach(() => {
   mocks.fetchWeeklyPlan.mockResolvedValue({ state: 'unavailable' })
   mocks.fetchCarryOver.mockResolvedValue({ focus: null, openTasks: [] })
   mocks.failedTable = ''
+  mocks.from.mockClear()
   mocks.ritualRows = []
   mocks.eqCalls.length = 0
   mocks.planRow = { blocks: [savedBlock], notes: 'Keep these notes' }
@@ -230,11 +231,13 @@ describe('shared Daily Planner screen', () => {
     expect(screen.props.weeklyOutcomes).toEqual(['Launch the beta'])
   })
 
-  it('offers the outcomes in the editor and the check-in too', async () => {
+  it('offers the outcomes in the check-in and the ritual over a plan made ahead, but reads nothing for the editor', async () => {
     mocks.fetchWeeklyPlan.mockResolvedValue({ state: 'planned', plan: { entryId: 'e', theme: null, outcomes: ['Launch the beta'] } })
     const editor = await TodayPlanScreen({})
     expect(editor.props.startAt).toBe('timeline')
-    expect(editor.props.weeklyOutcomes).toEqual(['Launch the beta'])
+    expect(editor.props.weeklyOutcomes).toEqual([])
+    expect(mocks.fetchWeeklyPlan).not.toHaveBeenCalled()
+    expect(mocks.from).not.toHaveBeenCalledWith('ritual_settings')
     mocks.planRow = {
       blocks: [savedBlock],
       notes: serializeTodayPlanNotes({ ...createDefaultTodayPlanMetadata(), planned_ahead_at: '2026-12-19T20:00:00Z' }),
@@ -242,9 +245,13 @@ describe('shared Daily Planner screen', () => {
     const checkin = await TodayPlanScreen({})
     expect(checkin.props.flow).toBe('checkin')
     expect(checkin.props.weeklyOutcomes).toEqual(['Launch the beta'])
+    const ritual = await TodayPlanScreen({ requestedStep: 'ritual' })
+    expect(ritual.props.carryOver).toBeUndefined()
+    expect(ritual.props.weeklyOutcomes).toEqual(['Launch the beta'])
   })
 
   it.each(['open', 'unavailable'])('offers no outcomes when the week is %s', async (state) => {
+    mocks.planRow = null
     mocks.fetchWeeklyPlan.mockResolvedValue({ state })
     expect((await TodayPlanScreen({})).props.weeklyOutcomes).toEqual([])
   })

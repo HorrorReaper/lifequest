@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchWeeklyPlan, weeklyRole } from '@/lib/weekly-plan'
+import { fetchWeeklyPlan, weeklyPlanHref, weeklyRole } from '@/lib/weekly-plan'
 import { MAX_OUTCOME_TITLE_LENGTH } from '@/lib/today-plan'
 
 afterEach(() => vi.restoreAllMocks())
@@ -44,6 +44,19 @@ describe('weeklyRole', () => {
     expect(weeklyRole(field('a', 'outcome', 0, 'rating'))).toBeNull()
     expect(weeklyRole(field('a', 'other', 0))).toBeNull()
     expect(weeklyRole({ field_type: 'text', config: null })).toBeNull()
+  })
+})
+
+describe('weeklyPlanHref', () => {
+  const setting = { enabled: true, templateId: 'tpl-week' }
+  it('leads to a new Weekly Plan from Monday to Saturday', () => {
+    expect(weeklyPlanHref(setting, '2026-12-21')).toBe('/journal/new/tpl-week')
+    expect(weeklyPlanHref(setting, '2026-12-26')).toBe('/journal/new/tpl-week')
+  })
+  it('offers nothing on Sunday, with the ritual off, or without a template', () => {
+    expect(weeklyPlanHref(setting, '2026-12-27')).toBeNull()
+    expect(weeklyPlanHref({ ...setting, enabled: false }, '2026-12-21')).toBeNull()
+    expect(weeklyPlanHref({ ...setting, templateId: null }, '2026-12-21')).toBeNull()
   })
 })
 

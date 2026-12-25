@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { addDays, weekStart } from '@/lib/dates'
+import { addDays, weekdayOf, weekStart } from '@/lib/dates'
 import { capOutcomeTitle } from '@/lib/today-plan'
 
 /**
@@ -28,6 +28,20 @@ export function weeklyRole(field: { field_type: string; config: unknown }): 'the
   if (typeof field.config !== 'object' || field.config === null) return null
   const role = (field.config as Record<string, unknown>).weeklyRole
   return role === 'theme' || role === 'outcome' ? role : null
+}
+
+/**
+ * Where the dashboard sends someone whose week has no plan yet, or null when
+ * it should not offer one: with the ritual off or without a template, and on
+ * Sunday. An entry counts for the week it is dated in, so a plan written on
+ * Sunday would belong to the week ending that night and be gone on Monday.
+ */
+export function weeklyPlanHref(
+  setting: { enabled: boolean; templateId: string | null },
+  today: string
+): string | null {
+  if (!setting.enabled || !setting.templateId || weekdayOf(today) === 6) return null
+  return `/journal/new/${setting.templateId}`
 }
 
 type FieldRow = { id: string; field_type: string; config: unknown; sort_order: number | null }

@@ -54,7 +54,8 @@ Branch `feat/weekly-outcomes`, based on `feat/plan-carry-over` (PR #94), because
 - **Day:** today in the profile time zone.
 - **Planned:** a `ClickableSection` linking to `/journal/[entryId]`, headed "This week", with the theme as a line of its own and the outcomes as a numbered list. A missing theme or missing outcomes leave no gap.
 - **Open:** the text "No plan for this week yet." and a button "Plan the week" to `/journal/new/[templateId]`.
-  - It is shown on every day of the week, because the Weekly Plan prompt only opens on its configured weekday.
+  - It is shown from Monday to Saturday, because the Weekly Plan prompt only opens on its configured weekday.
+  - It is hidden on Sunday. An entry counts for the week it is dated in, so a plan written on Sunday belongs to the week that ends that night and would be gone on Monday. Counting Sunday plans for the next week is a separate decision.
   - It is hidden when the Weekly Plan ritual is switched off.
 - **Unavailable:** the section is not rendered.
 - **Ritual switched off:** an existing plan of the week is still shown.
@@ -63,7 +64,7 @@ Branch `feat/weekly-outcomes`, based on `feat/plan-carry-over` (PR #94), because
 ## Day planner
 
 - **Read:** `TodayPlanScreen` calls `fetchWeeklyPlan` with `day: planDate`. On Sunday evening, planning Monday therefore reads the new week, which usually has no plan yet, and no row appears.
-- **Every flow:** unlike carry-over, it is read for the evening flow, the full ritual, the check-in and the editor. The row shows wherever the priorities step is reached.
+- **Flows:** unlike carry-over, it is read for the evening flow, every full ritual and the check-in. The timeline editor has no priorities step, so nothing is read for it.
 - **Prop:** `TodayPlanner` gets `weeklyOutcomes?: string[]` and passes it to `TodayPriorities`. The theme is not shown in the planner.
 - **Row:** headed "This week", below the still-open tasks from 4b, with one chip per outcome in the same style.
 - **Tap:** calls the existing `onUseText(role, title)` for the first empty slot, main focus and then second task. Recharge is never filled. The slot's default length applies (90 or 60 minutes). The choice is announced and keyboard focus moves to the filled row, as for the task chips.
@@ -87,7 +88,7 @@ Branch `feat/weekly-outcomes`, based on `feat/plan-carry-over` (PR #94), because
 - **`src/lib/dashboard-sections.test.ts`:** the new section id.
 - **`src/components/planning/TodayPriorities.test.tsx`:** the chips, the slot they fill, chosen outcomes left out, the row hidden when both slots are filled, and focus moving to the row.
 - **`src/components/planning/TodayPlanner.test.tsx`:** a tapped outcome is saved as a text priority, and an untouched planner with weekly outcomes is not dirty.
-- **`src/components/planning/TodayPlanScreen.test.tsx`:** the plan date and template id passed on, the outcomes passed in every flow, and none for `open` and `unavailable`.
+- **`src/components/planning/TodayPlanScreen.test.tsx`:** the plan date and template id passed on, the outcomes passed in the ritual and the check-in, no read for the editor, and none for `open` and `unavailable`.
 
 ## Docs
 

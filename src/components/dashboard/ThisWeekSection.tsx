@@ -6,7 +6,7 @@ import { ClickableSection, SectionHeadingLink } from '@/components/dashboard/Cli
 
 interface ThisWeekSectionProps {
   week: WeeklyPlanResult
-  /** Where the week is planned; null while the Weekly Plan ritual is off. */
+  /** Where a week without a plan is planned; null when none is offered (`weeklyPlanHref`). */
   planHref: string | null
 }
 
@@ -42,7 +42,8 @@ export function ThisWeekSection({ week, planHref }: ThisWeekSectionProps) {
         </div>
         {theme && <p className="mt-4 break-words text-base font-medium">{theme}</p>}
         {outcomes.length > 0 && (
-          <ol className={theme ? 'mt-2 space-y-1.5' : 'mt-4 space-y-1.5'}>
+          // Without list markers Safari drops the list role unless it is spelled out.
+          <ol role="list" className={theme ? 'mt-2 space-y-1.5' : 'mt-4 space-y-1.5'}>
             {outcomes.map((outcome, index) => (
               <li key={outcome} className="flex gap-3 text-base sm:text-sm">
                 <span aria-hidden="true" className="w-3 shrink-0 tabular-nums text-muted-foreground">

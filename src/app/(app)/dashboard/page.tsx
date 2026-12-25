@@ -52,7 +52,7 @@ import { EveningReviewPrompt } from '@/components/dashboard/EveningReviewPrompt'
 import { WeeklyReviewPrompt } from '@/components/dashboard/WeeklyReviewPrompt'
 import { WeeklyPlanPrompt } from '@/components/dashboard/WeeklyPlanPrompt'
 import { ThisWeekSection } from '@/components/dashboard/ThisWeekSection'
-import { fetchWeeklyPlan } from '@/lib/weekly-plan'
+import { fetchWeeklyPlan, weeklyPlanHref } from '@/lib/weekly-plan'
 import { weeklyEntryExists } from '@/lib/weekly-rituals'
 import {
   fillName,
@@ -621,14 +621,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         />
 
         {shows('this_week') && (
-          <ThisWeekSection
-            week={weekPlan}
-            planHref={
-              rituals.weekly_plan.enabled && rituals.weekly_plan.templateId
-                ? `/journal/new/${rituals.weekly_plan.templateId}`
-                : null
-            }
-          />
+          <ThisWeekSection week={weekPlan} planHref={weeklyPlanHref(rituals.weekly_plan, today)} />
         )}
 
         {shows('today_plan') && (
