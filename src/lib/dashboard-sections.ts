@@ -23,6 +23,11 @@ export const DASHBOARD_SECTIONS: DashboardSectionDef[] = [
     description: "Today's step in the challenge you are doing. Only shows while one is running.",
   },
   {
+    id: 'this_week',
+    label: 'This Week',
+    description: 'The theme and outcomes from your Weekly Plan.',
+  },
+  {
     id: 'today_plan',
     label: "Today's Plan",
     description: 'The shape of your day, block by block.',

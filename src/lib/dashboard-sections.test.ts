@@ -8,9 +8,10 @@ import {
 } from '@/lib/dashboard-sections'
 
 describe('DASHBOARD_SECTIONS', () => {
-  it('lists the ten sections, with routines marked admin-only', () => {
+  it('lists the eleven sections, with routines marked admin-only', () => {
     expect(DASHBOARD_SECTIONS.map((section) => section.id)).toEqual([
       'challenge',
+      'this_week',
       'today_plan',
       'habits',
       'tasks',
@@ -82,11 +83,11 @@ describe('sectionsFor', () => {
   it('hides the admin-only section from everyone else', () => {
     const ids = sectionsFor({ isAdmin: false }).map((section) => section.id)
     expect(ids).not.toContain('routines')
-    expect(ids).toHaveLength(9)
+    expect(ids).toHaveLength(10)
   })
 
   it('gives an admin the full list', () => {
-    expect(sectionsFor({ isAdmin: true })).toHaveLength(10)
+    expect(sectionsFor({ isAdmin: true })).toHaveLength(11)
   })
 
   it('offers goals to everyone, not only admins', () => {
@@ -97,8 +98,8 @@ describe('sectionsFor', () => {
 
 describe('visibleSectionCount', () => {
   it('counts everything when nothing has been turned off', () => {
-    expect(visibleSectionCount({}, { isAdmin: false })).toBe(9)
-    expect(visibleSectionCount({}, { isAdmin: true })).toBe(10)
+    expect(visibleSectionCount({}, { isAdmin: false })).toBe(10)
+    expect(visibleSectionCount({}, { isAdmin: true })).toBe(11)
   })
 
   it('does not count a section the user could not see anyway', () => {
@@ -106,6 +107,7 @@ describe('visibleSectionCount', () => {
     // permanently above zero and swallow the "everything is hidden" notice.
     const allOff = {
       challenge: false,
+      this_week: false,
       today_plan: false,
       habits: false,
       tasks: false,

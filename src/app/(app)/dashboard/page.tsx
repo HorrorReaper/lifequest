@@ -51,6 +51,8 @@ import { DailyPlanPrompt } from '@/components/dashboard/DailyPlanPrompt'
 import { EveningReviewPrompt } from '@/components/dashboard/EveningReviewPrompt'
 import { WeeklyReviewPrompt } from '@/components/dashboard/WeeklyReviewPrompt'
 import { WeeklyPlanPrompt } from '@/components/dashboard/WeeklyPlanPrompt'
+import { ThisWeekSection } from '@/components/dashboard/ThisWeekSection'
+import { fetchWeeklyPlan } from '@/lib/weekly-plan'
 import { weeklyEntryExists } from '@/lib/weekly-rituals'
 import {
   fillName,
@@ -246,6 +248,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     tasksCompletedThisWeekRes,
     weeklyEntriesRes,
     activeGoals,
+    weekPlan,
   ] = await Promise.all([
     supabase
       .from('habits')
@@ -332,6 +335,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           return []
         })
       : Promise.resolve([]),
+    // Never fails: any doubt hides the section.
+    shows('this_week')
+      ? fetchWeeklyPlan(supabase, user.id, { day: today, templateId: rituals.weekly_plan.templateId })
+      : Promise.resolve({ state: 'unavailable' as const }),
   ])
 
   const habitLogRows = (briefingHabitLogsRes.data ?? []) as HabitLogRow[]
@@ -555,8 +562,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         <FirstRunWelcome show={showWelcome} />
 
         {/* The order is the order of the day's work: what to do next, the
-            plan it sits in, the daily habits, the open tasks -- and only then
-            reflection, challenges and everything else. */}
+            week's outcomes, the day's plan, the daily habits, the open tasks --
+            and only then reflection, challenges and everything else. */}
         <NextUpCard
           userId={user.id}
           blocks={planBlocks}
@@ -612,6 +619,17 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           habitsCompletedThisWeek={habitsCompletedThisWeek}
           tasksCompletedThisWeek={tasksCompletedThisWeek}
         />
+
+        {shows('this_week') && (
+          <ThisWeekSection
+            week={weekPlan}
+            planHref={
+              rituals.weekly_plan.enabled && rituals.weekly_plan.templateId
+                ? `/journal/new/${rituals.weekly_plan.templateId}`
+                : null
+            }
+          />
+        )}
 
         {shows('today_plan') && (
           <TodayPlanSection blocks={planBlocks} nowMinutes={nowMinutes} />
