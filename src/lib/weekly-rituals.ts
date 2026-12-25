@@ -19,11 +19,38 @@ export interface WeeklyEntryLike {
 }
 
 /**
+ * The Monday of the week a Weekly Plan written on `dateKey` is for: the same
+ * week from Monday to Saturday, the coming one on Sunday. Nobody plans a week
+ * that ends the same night.
+ */
+export function plannedWeekStart(dateKey: string): string {
+  return weekStart(addDays(dateKey, 1))
+}
+
+/**
+ * Whether the week one would plan on `today` already has a completed plan
+ * among `entries`. On Sunday that is the coming week, so the ending week's
+ * plan does not count.
+ */
+export function weeklyPlanExists(
+  entries: WeeklyEntryLike[],
+  templateId: string | null,
+  today: string
+): boolean {
+  if (templateId === null) return false
+  const planned = plannedWeekStart(today)
+  return entries.some(
+    (entry) => entry.template_id === templateId && plannedWeekStart(entry.entry_date) === planned
+  )
+}
+
+/**
  * Whether a completed entry for `templateId` already exists in the week that
  * `today` falls in (Monday through Sunday).
  *
- * Week-scoped rather than day-scoped so a review written on Sunday still
- * counts as done on Monday, and a plan written early counts for the week.
+ * Week-scoped rather than day-scoped, so the ritual is done for the week
+ * whichever day it was written on. For the Weekly Plan use
+ * `weeklyPlanExists`: a plan written on Sunday belongs to the next week.
  */
 export function weeklyEntryExists(
   entries: WeeklyEntryLike[],

@@ -55,7 +55,7 @@ Branch `feat/weekly-outcomes`, based on `feat/plan-carry-over` (PR #94), because
 - **Planned:** a `ClickableSection` linking to `/journal/[entryId]`, headed "This week", with the theme as a line of its own and the outcomes as a numbered list. A missing theme or missing outcomes leave no gap.
 - **Open:** the text "No plan for this week yet." and a button "Plan the week" to `/journal/new/[templateId]`.
   - It is shown from Monday to Saturday, because the Weekly Plan prompt only opens on its configured weekday.
-  - It is hidden on Sunday. An entry counts for the week it is dated in, so a plan written on Sunday belongs to the week that ends that night and would be gone on Monday. Counting Sunday plans for the next week is a separate decision.
+  - It is hidden on Sunday. An entry counts for the week it is dated in, so a plan written on Sunday belongs to the week that ends that night and would be gone on Monday. Counting Sunday plans for the next week is a separate decision. (Changed afterwards on `feat/weekly-plan-sunday`: a plan written on Sunday now counts for the coming week.)
   - It is hidden when the Weekly Plan ritual is switched off.
 - **Unavailable:** the section is not rendered.
 - **Ritual switched off:** an existing plan of the week is still shown.

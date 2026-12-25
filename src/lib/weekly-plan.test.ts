@@ -76,11 +76,11 @@ describe('fetchWeeklyPlan', () => {
     expect(calls).toContainEqual(['journal_responses', 'in', 'field_id', ['theme', 'o1', 'o2', 'o3']])
   })
 
-  it.each([['Monday', '2026-12-21'], ['Sunday', '2026-12-27']])('reads Monday to Sunday on a %s', async (_name, day) => {
+  it.each([['Monday', '2026-12-21'], ['Sunday', '2026-12-27']])('reads the Sunday before through Saturday on a %s', async (_name, day) => {
     const calls: unknown[][] = []
     await fetchWeeklyPlan(fakeClient({ template_fields: ok(fields) }, calls), 'user-1', { ...input, day })
-    expect(calls).toContainEqual(['journal_entries', 'gte', 'entry_date', '2026-12-21'])
-    expect(calls).toContainEqual(['journal_entries', 'lte', 'entry_date', '2026-12-27'])
+    expect(calls).toContainEqual(['journal_entries', 'gte', 'entry_date', '2026-12-20'])
+    expect(calls).toContainEqual(['journal_entries', 'lte', 'entry_date', '2026-12-26'])
   })
 
   it('leaves out empty and repeated outcomes, and reads each answer as one capped line', async () => {

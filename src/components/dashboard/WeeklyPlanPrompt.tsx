@@ -15,11 +15,11 @@ import { usePromptDismissal, type PromptCopy } from '@/components/dashboard/prom
 import { ritualDismissKey } from '@/lib/rituals'
 
 interface WeeklyPlanPromptProps {
-  /** The Monday of the current week (YYYY-MM-DD), so the dismissal resets weekly. */
+  /** The Monday of the week being planned (YYYY-MM-DD), so the dismissal resets weekly. */
   weekStart: string
-  /** Whether it is Monday in the user's own timezone. */
+  /** Whether the ritual's window is open in the user's own timezone (Monday by default). */
   isWindow: boolean
-  /** Whether a Weekly Plan entry already exists for this week. */
+  /** Whether a Weekly Plan entry already exists for that week. */
   planDone: boolean
   /** Where the call to action leads, or null when the ritual has no target -- then the prompt stays closed. */
   href: string | null
