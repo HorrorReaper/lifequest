@@ -3,6 +3,7 @@ import { Inter } from 'next/font/google'
 import './globals.css'
 import { ThemeProvider } from '@/components/providers/theme-provider'
 import { CursorSparkle } from '@/components/ui/cursor-sparkle'
+import { THEME_COLORS, themeInitScript } from '@/lib/theme'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
@@ -19,10 +20,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#ffffff' },
-    { media: '(prefers-color-scheme: dark)', color: '#0a0a0a' },
-  ],
+  // The default theme's colour; the theme script and provider change it.
+  themeColor: THEME_COLORS.trail,
 }
 
 export default function RootLayout({
@@ -33,9 +32,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans antialiased`}>
+        {/* A plain tag, not next/script: it has to run while the page is
+            parsed, before anything is painted. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript() }} />
         <ThemeProvider
           attribute="class"
-          defaultTheme="dark"
           enableSystem
           disableTransitionOnChange
         >

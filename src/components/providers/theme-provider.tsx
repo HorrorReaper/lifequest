@@ -2,6 +2,8 @@
 
 import * as React from 'react'
 
+import { DEFAULT_THEME, THEME_COLORS } from '@/lib/theme'
+
 const THEMES = ['light', 'dark', 'system', 'white', 'trail'] as const
 export type Theme = (typeof THEMES)[number]
 
@@ -65,12 +67,14 @@ export function applyMode(mode: Mode, attribute: 'class' | 'data-theme') {
   } else {
     el.setAttribute('data-theme', mode === 'dark' ? 'dark' : 'light')
   }
+
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[mode])
 }
 
 export function ThemeProvider({
   children,
   attribute = 'class',
-  defaultTheme = 'light',
+  defaultTheme = DEFAULT_THEME,
   enableSystem = false,
   disableTransitionOnChange = false,
 }: ThemeProviderProps) {
@@ -89,21 +93,13 @@ export function ThemeProvider({
       applyMode(resolveMode(t), attribute)
     }
 
-    const resolveInitial = () => {
-      const stored = getStoredTheme()
-      if (stored) return (stored as Theme)
-      if (enableSystem) return 'system'
-      return defaultTheme
-    }
-
-    const initial = resolveInitial()
+    const initial = getStoredTheme() ?? defaultTheme
     setThemeState(initial)
     applyTheme(initial)
 
     let mq: MediaQueryList | null = null
     const handleChange = () => {
-      const stored = getStoredTheme()
-      if (stored === 'system' || (!stored && enableSystem)) {
+      if ((getStoredTheme() ?? defaultTheme) === 'system') {
         applyTheme('system')
       }
     }

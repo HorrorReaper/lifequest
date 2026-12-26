@@ -5,8 +5,8 @@
   "description": "Gamified journaling: earn XP, maintain streaks and build your own virtual city.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "background_color": "#0a0a0a",
-  "theme_color": "#0a0a0a",
+  "background_color": "#f4eee1",
+  "theme_color": "#f4eee1",
   "orientation": "portrait",
   "icons": [
     {
