@@ -114,6 +114,8 @@ interface TodayPlannerProps {
    * it. Defaults to `date`.
    */
   calendarToday?: string;
+  /** The user's IANA timezone; with it the timeline marks the current time. */
+  timezone?: string;
   dateLabel: string;
   initialBlocks: DayPlanBlock[];
   initialNotes: string | null;
@@ -360,6 +362,7 @@ export function TodayPlanner({
   userId,
   date,
   calendarToday,
+  timezone,
   dateLabel,
   initialBlocks,
   initialNotes,
@@ -1480,6 +1483,7 @@ export function TodayPlanner({
                 ]}
                 fixedEvents={fixedEvents}
                 allDayEvents={calendar.allDay}
+                clock={timezone ? { date, timezone } : undefined}
                 selectedId={selectedBlockId}
                 onSelect={setSelectedBlockId}
                 onChange={(next) => {

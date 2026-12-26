@@ -5,6 +5,7 @@ import { CalendarDays, ChevronDown, Plus } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { PRIORITY_LABELS } from "@/components/planning/BlockEditorDialog";
+import { NowLine, type PlanClock } from "@/components/planning/NowLine";
 import type { DayPlanBlock, DayPlanCategory, DayPlanMissionType } from "@/lib/types";
 import {
   applyBlockTimeChange,
@@ -53,6 +54,8 @@ interface PlanTimelineProps {
   fixedEvents?: FixedSpan[];
   /** All-day calendar events, shown as chips above the day. */
   allDayEvents?: { id: string; title: string }[];
+  /** The plan's day and the user's timezone, to mark the current time on today. */
+  clock?: PlanClock;
 }
 
 /**
@@ -152,6 +155,7 @@ export function PlanTimeline({
   onCreateBlock,
   fixedEvents = NO_FIXED,
   allDayEvents = NO_ALL_DAY,
+  clock,
 }: PlanTimelineProps) {
   const keyboardHintId = useId();
   const trackRef = useRef<HTMLDivElement | null>(null);
@@ -811,6 +815,8 @@ export function PlanTimeline({
               </div>
             );
           })}
+
+          {clock && <NowLine {...clock} offsetOf={offsetOf} />}
         </div>
       </div>
     </div>

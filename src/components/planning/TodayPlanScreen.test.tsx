@@ -67,6 +67,10 @@ describe('shared Daily Planner screen', () => {
     expect((await TodayPlanScreen({ requestedStep: 'ritual' })).props.startAt).toBeUndefined()
   })
 
+  it('hands the planner the profile timezone for the current time', async () => {
+    expect((await TodayPlanScreen({})).props.timezone).toBe('UTC')
+  })
+
   it('lets the planner load calendar events only with a connected Google Calendar', async () => {
     mocks.calendarSyncEnabled.mockResolvedValueOnce(true)
     expect((await TodayPlanScreen({})).props.calendarEventsEnabled).toBe(true)

@@ -127,6 +127,13 @@ describe("TodayPlanner", () => {
   const reopenMain = () =>
     fireEvent.click(screen.getByRole("button", { name: /Change your main focus/ }));
 
+  it("marks the current time on the timeline of today's plan", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    render(<TodayPlanner {...defaultProps} date={today} timezone="UTC" startAt="timeline" />);
+
+    expect(document.querySelector("[data-slot='now-line']")).toBeTruthy();
+  });
+
   it("blocks progress until a mood is chosen", () => {
     render(<TodayPlanner {...defaultProps} />);
 
