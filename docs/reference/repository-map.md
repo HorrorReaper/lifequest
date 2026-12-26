@@ -4,8 +4,9 @@
 
 ```text
 lifequest/
+├── content/blog/            Blog articles, one Markdown file each
 ├── docs/                    Product and engineering documentation
-├── public/                  Static images, logo, and web manifest (`public/images/jarvis/backgrounds/`: the eight JARVIS photos)
+├── public/                  Static images, logo, and web manifest (`public/images/jarvis/backgrounds/`: the eight JARVIS photos; `public/blog/`: article images)
 ├── src/
 │   ├── app/                 Next.js routes, layouts, and route handlers
 │   ├── components/          Feature and shared React components
@@ -45,7 +46,9 @@ src/app/
 ├── onboarding/              First-run flow
 ├── terms/                   Terms
 ├── privacy/                 Privacy
+├── blog/                    Public blog: list and article
 ├── page.tsx                 Interactive Trail marketing page
+├── sitemap.ts, robots.ts    Files for search engines
 ├── layout.tsx               Root HTML/providers/metadata
 └── globals.css              Theme tokens and global styles
 ```
@@ -58,6 +61,7 @@ src/app/
 | `ai/` | Contextual admin chatbot |
 | `analytics/` | Journal analytics visualizations plus per-skill level bars (`SkillLevels`) |
 | `auth/` | Login/sign-up and new-password forms, their trail-scene frame (`auth-scene.tsx`) and the loading overlay after sign-in |
+| `blog/` | Article text, cards and styles of the public blog |
 | `city/` | Grid, building picker/sprites, rewards, level progress |
 | `dashboard/` | Daily briefing and dashboard cards |
 | `diary/` | Diary list card and month card |
@@ -102,6 +106,7 @@ src/app/
 | `habit-analytics.ts` | Streak and analytics calculations |
 | `push-subscription.ts`, `push-client.ts`, `push-server.ts` | Web push: shared shapes, browser subscribe/unsubscribe, server sending |
 | `landing-events.ts`, `landing-events-server.ts`, `landing-tracker.ts`, `landing-analytics.ts` | Landing-page traffic: event validation, server hashing and recording, browser tracker, admin aggregation |
+| `blog.ts`, `site.ts` | Reading and checking the blog's Markdown files; the site's public address |
 | `habit-xp.ts` | Habit check-in streak-multiplier formula and reward-RPC wrappers |
 | `routines.ts` | Routine queries/mutations |
 | `gamification.ts` | XP/level helpers |
@@ -143,6 +148,7 @@ src/app/
 | Journal insight defaults | `lib/insights.ts`, `components/journal/entry-form.tsx`, `components/journal/field-renderer.tsx`, `components/template-builder/insight-default-select.tsx`, `components/template-builder/system-insight-defaults-dialog.tsx`, `app/api/admin/templates/[id]/insight-defaults/route.ts` |
 | Google Calendar sync | `lib/integrations/google-calendar/`, `app/api/integrations/google-calendar/`, `components/settings/GoogleCalendarCard.tsx`, `components/settings/GoogleCalendarDialog.tsx`, `components/settings/integration-client.ts`, `components/integrations/CalendarSyncFlag.tsx`, `components/planning/useCalendarEvents.ts`, `supabase/migrations/20261211120000_google_calendar_sync.sql` |
 | Landing-page traffic | `app/api/landing-events/route.ts`, `lib/landing-*.ts`, `components/admin/LandingTraffic.tsx` |
+| Blog | `content/blog/`, `public/blog/`, `app/blog/`, `app/sitemap.ts`, `app/robots.ts`, `lib/blog.ts`, `components/blog/`; see `docs/features/blog.md` |
 | Feedback and beta activation | `components/feedback/FeedbackDialog.tsx`, `lib/feedback.ts`, `components/admin/BetaActivation.tsx`, `lib/activation.ts` |
 | JARVIS kiosk | `app/jarvis/`, `components/jarvis/`, `lib/jarvis/`, `public/images/jarvis/backgrounds/`, `lib/auth-redirect.ts` (login return path); see `docs/features/jarvis.md` |
 | Shared page header, completion control | `components/ui/page-header.tsx`, `components/ui/completion-toggle.tsx` |

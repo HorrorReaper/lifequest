@@ -46,6 +46,18 @@ describe('normalizeLandingEvent', () => {
     expect(normalizeLandingEvent({ event: 'waitlist_signup' }, null).ok).toBe(false)
   })
 
+  it('accepts a click on a blog page', () => {
+    for (const path of ['/blog', '/blog/evening-review', '/blog/evening-review?utm_source=x']) {
+      expect(normalizeLandingEvent({ event: 'cta_click', path, cta: 'blog' }, null)).toMatchObject({
+        ok: true,
+        event: { path: path.split('?')[0], cta: 'blog' },
+      })
+    }
+    for (const path of ['/blogs', '/blog/', '/blog/a/b', '/blog/<b>']) {
+      expect(normalizeLandingEvent({ event: 'cta_click', path, cta: 'blog' }, null)).toMatchObject({ ok: false })
+    }
+  })
+
   it('refuses paths that are not tracked', () => {
     expect(normalizeLandingEvent({ event: 'pageview', path: '/dashboard' }, null)).toEqual({
       ok: false,
