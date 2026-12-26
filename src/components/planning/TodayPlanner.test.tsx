@@ -1916,6 +1916,146 @@ describe("TodayPlanner flows", () => {
   });
 });
 
+describe("TodayPlanner carry-over", () => {
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  const planMainText = (title: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /Change your main focus/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Search your tasks" }), {
+      target: { value: title },
+    });
+    fireEvent.click(screen.getByRole("option", { name: /without a task/ }));
+  };
+  const invoice = {
+    id: "task-2",
+    title: "Fix the invoice bug",
+    dueDate: null,
+    priority: "medium" as const,
+    isOverdue: false,
+    estimateMinutes: 30,
+  };
+  const brief = defaultProps.tasks[0];
+  const tomorrowProps = {
+    ...defaultProps,
+    tasks: [brief, invoice],
+    date: "2026-07-26",
+    calendarToday: "2026-07-25",
+    dateLabel: "Tomorrow · Sunday, July 26",
+    flow: "tomorrow" as const,
+  };
+  const savedMetadata = () => {
+    const notes = upsertDayPlan.mock.calls[0][2].notes as string;
+    return JSON.parse(notes.slice(notes.indexOf(":") + 1)).metadata;
+  };
+  const suggestions = () => screen.queryByRole("region", { name: "Still open from today" });
+
+  it("pre-fills the main focus from the Evening Review and saves it as a text priority", async () => {
+    render(
+      <TodayPlanner
+        {...tomorrowProps}
+        carryOver={{ focus: "Ship the release", openTasks: [], source: "today" }}
+      />
+    );
+    next();
+    expect(screen.getByText("Ship the release")).toBeTruthy();
+    expect(screen.getByText("From your Evening Review")).toBeTruthy();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Save plan for tomorrow" }));
+
+    await waitFor(() => expect(upsertDayPlan).toHaveBeenCalled());
+    expect(savedMetadata().outcomes).toContainEqual(
+      expect.objectContaining({ role: "must_win", title: "Ship the release", task_id: null, duration_minutes: 90 })
+    );
+  });
+
+  it("drops the hint once the main focus is changed", () => {
+    render(
+      <TodayPlanner
+        {...tomorrowProps}
+        carryOver={{ focus: "Ship the release", openTasks: [], source: "today" }}
+      />
+    );
+    next();
+    planMainText("Plan the offsite");
+    expect(screen.queryByText("From your Evening Review")).toBeNull();
+  });
+
+  it("keeps a stored main focus, and a restored draft wins over the review", () => {
+    const stored = serializeTodayPlanNotes({
+      ...createDefaultTodayPlanMetadata(),
+      outcomes: [{ id: "o1", role: "must_win", title: "Write launch brief", task_id: "task-1", duration_minutes: 60 }],
+    });
+    render(
+      <TodayPlanner
+        {...tomorrowProps}
+        initialNotes={stored}
+        carryOver={{ focus: "Ship the release", openTasks: [], source: "today" }}
+      />
+    );
+    next();
+    expect(screen.queryByText("Ship the release")).toBeNull();
+    cleanup();
+
+    sessionStorage.setItem(
+      "lifequest:today-plan:user-1:2026-07-26",
+      JSON.stringify({ metadata: createDefaultTodayPlanMetadata(), blocks: [], step: "intention", flow: "tomorrow" })
+    );
+    render(
+      <TodayPlanner
+        {...tomorrowProps}
+        carryOver={{ focus: "Ship the release", openTasks: [], source: "today" }}
+      />
+    );
+    next();
+    expect(screen.queryByText("Ship the release")).toBeNull();
+    expect(screen.getByRole("button", { name: /Choose your main task/ })).toBeTruthy();
+  });
+
+  it("offers the tasks left open and fills the main focus, then the second task", () => {
+    render(
+      <TodayPlanner
+        {...tomorrowProps}
+        carryOver={{ focus: null, openTasks: [brief, invoice], source: "today" }}
+      />
+    );
+    next();
+    fireEvent.click(within(suggestions()!).getByRole("button", { name: "Fix the invoice bug" }));
+    expect(screen.getByRole("button", { name: /Change your main focus: Fix the invoice bug/ })).toBeTruthy();
+    fireEvent.click(within(suggestions()!).getByRole("button", { name: "Write launch brief" }));
+    expect(screen.getByRole("button", { name: /Change your second task: Write launch brief/ })).toBeTruthy();
+    expect(suggestions()).toBeNull();
+  });
+
+  it("treats a planner pre-filled from the review and left untouched as unchanged", () => {
+    render(
+      <TodayPlanner
+        {...tomorrowProps}
+        carryOver={{ focus: "Ship the release", openTasks: [], source: "today" }}
+      />
+    );
+    next();
+    expect(screen.getByText("From your Evening Review")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close daily planning" }));
+    expect(screen.queryByText("Leave daily planning?")).toBeNull();
+    expect(push).toHaveBeenCalledWith("/dashboard");
+  });
+
+  it("labels yesterday's open tasks in the morning ritual", () => {
+    render(
+      <TodayPlanner
+        {...defaultProps}
+        tasks={[brief, invoice]}
+        carryOver={{ focus: null, openTasks: [invoice], source: "yesterday" }}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /good/i }));
+    next();
+    fireEvent.change(screen.getByLabelText("I'm grateful for…"), { target: { value: "Tea" } });
+    next();
+    next();
+    expect(screen.getByRole("region", { name: "Still open from yesterday" })).toBeTruthy();
+  });
+});
+
 describe("journalAnchorTitles", () => {
   it("tells copies with the same name apart and leaves unique names alone", () => {
     const titles = journalAnchorTitles([

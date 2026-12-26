@@ -24,15 +24,17 @@ Each outcome can include a duration and a linked existing task. The plan metadat
 
 ### Priorities step
 
-`src/components/planning/TodayPriorities.tsx` renders the step as an overview with no form on it. There are three rows, separated by hairlines rather than boxed in cards, so the main focus visibly outweighs the rest:
+`src/components/planning/TodayPriorities.tsx` renders the step as an overview with no form on it. There are three rows, plus the carry-over suggestions and hint when the planner carries a day over (see [Carry-over](#carry-over)). They are separated by hairlines rather than boxed in cards, so the main focus visibly outweighs the rest:
 
 - **Your main focus** (`must_win`). It has a thin primary-coloured accent on the left. The chosen title is set larger than the line under it, which shows the block length and, for a linked task, its due date (`describeTaskDue` in `src/lib/today-plan.ts`: "Due today", "Due tomorrow", "Due Aug 3", "Overdue since Jul 20"). A plain-text focus shows "Not saved as a task" instead. Empty, the row reads "Choose your main task", with "Required. If you finish one thing today, make it this." under it. "Next" without a main focus shows "Choose your main focus before moving on." and turns the accent to the destructive colour. The main focus can be changed but not removed.
 - **Also worth doing** · Optional (`progress`). Less weight: base-size title, muted empty state "Choose a second task". When filled it has a "Remove second task" button beside the row.
+- **Suggestions** (`carryOverTasks`, `carryOverLabel`; see [Carry-over](#carry-over)). Under the second task, when a slot is still free and the day carried over open tasks, a small row under the heading the caller passes in `carryOverLabel`, with one outline chip per task, its title as the whole label. A tap fills the main focus first, or the second task once the main focus is set, through `onSelectTask`. Tasks already chosen for a role are left out, and the row disappears when both slots are filled or nothing is left. Recharging is never filled from here.
+- **"From your Evening Review"** (`focusHint`; see [Carry-over](#carry-over)). A small primary-coloured line under a main focus the planner pre-filled from the Evening Review. It is shown only when the caller sets `focusHint`.
 - **A moment to recharge** (`health`). Its own section under a second hairline, with a leaf icon and "Make room for yourself, too.". The action button reads "Add", or the chosen activity once there is one, with "Remove recharge moment" beside it. Recovery is not a third priority level.
 
 Every row is a single button with a visible change indicator (chevron; "Change" from 400px up). It opens `src/components/planning/PriorityPickerDialog.tsx`, a compact dialog with:
 
-- The current choice, if any. Its "Block length" in minutes (5–240, digits only, typed digit by digit, snapping back on blur when unusable) lives here instead of on the overview. For the second task and recharge there is also "Remove from today".
+- The current choice, if any. Its "Block length" in minutes (5–240, digits only, typed digit by digit, snapping back on blur when unusable) lives here instead of on the overview. For the second task and recharge there is also "Remove from today". When tomorrow is being planned, the dialog says "tomorrow" instead (`day`).
 - The task search: `TaskCombobox` in its `inline` mode (`src/components/planning/TaskCombobox.tsx`). The list stays under the field instead of in a popup, shows every loaded task with due date, estimate and "High priority" on a second line, and is navigated with the arrow keys through `aria-activedescendant`. A title with no exact match offers "Create task “…”" and "Plan “…” without a task". The first creates a real task through `createTask` with only the title. The second keeps the outcome as plain text (`task_id: null`), as earlier plans could.
 - For recharge only, while the search is empty, three starting points as plain text: "Go for a walk", "Stretch for 10 minutes", "Read a book".
 
@@ -66,7 +68,7 @@ Tapping a block, or Enter/Space on it, opens `BlockEditorDialog.tsx` ("Edit bloc
 
 #### Add to your day
 
-`src/components/planning/AddToDayDialog.tsx`, opened by "Add to your day" and by tapping free time. "What to add" is a row of choices: Task, Habit, Reflection, Break, General, and for admins with workouts Training.
+`src/components/planning/AddToDayDialog.tsx`, opened by "Add to your day" and by tapping free time. "What to add" is a row of choices: Task, Habit, Reflection, Break, General, and for admins with workouts Training. When tomorrow is being planned, its texts say "tomorrow" instead of "today" (`day`).
 
 - **Task**: the inline `TaskCombobox` (search, "Create task “…”", "Plan “…” without a task"). Tasks already on the timeline are not offered. The chosen task shows its due date with "its due date stays as it is"; the planned time is stored in the block only.
 - **Habit** and **Reflection**: a list of the user's habits or journal templates. Habits and reflections already done today are hidden; "Show completed (N)" shows them, marked "Done today". Each row says its suggested length and, when already planned, "In today's plan · 10:00–10:15" or "In today's plan · no time reserved". Reflections say "Built-in template" or "Your template", and templates with the same name keep the "(standard)" / "(your copy)" names from `journalAnchorTitles`. Then a time block (start and length). The dialog can also offer "Keep flexible" ("On today's list, no time reserved."), but the planner passes `allowFlexible={false}`, so every habit or reflection added gets a time.
@@ -135,6 +137,33 @@ Which steps run is decided by `plannerEntryFor` (`src/components/planning/planne
   - "Adjust plan" continues in the full ritual at the priorities (step 4 of 5), keeping the answers; "Save plan" there confirms the plan.
 - **Unchanged:** the dashboard and the morning reminder still treat the Daily Plan ritual as done only once `ritual_completed_at` is set, so a plan made ahead is still offered and reminded until the check-in.
 - **Drafts** store the flow they were left in. A draft restored into another flow keeps its answers but starts that flow at its first step. The step is clamped by the flow's required answers: tomorrow needs a main focus; the check-in needs a mood and one gratitude line.
+
+### Carry-over
+
+When a plan is started, `TodayPlanScreen` carries over from the day before it (`src/lib/carry-over.ts`):
+
+| Planner opens as | Carried over from |
+| --- | --- |
+| Evening flow (`/plan?day=tomorrow`, tomorrow not planned yet) | Today |
+| Full ritual today, no plan made the evening before | Yesterday |
+| Editor, morning check-in, or `?step=ritual` over a plan made ahead | Nothing |
+
+- **Focus from the Evening Review:**
+  - The answer of the field marked `config.tomorrowFocus` in that day's complete Evening Review (the template set as `ritual_settings.evening_review`) fills an empty main focus as a text priority of 90 minutes.
+  - The answer is read as one line: whitespace collapsed, cut to 160 characters (the plan's title limit) and trimmed, so it stays the same once saved. An emoji the cut would split is dropped (`capOutcomeTitle`).
+  - The row shows "From your Evening Review" while the main focus is still that text, and its button label says so too.
+  - A stored main focus and a restored draft win over it.
+  - It is part of the starting state, so closing without a change asks nothing.
+- **Priorities left open:**
+  - Main focus and second task priorities of that day whose task is still open (not completed, not cancelled) appear under the priorities as "Still open from today" or "Still open from yesterday".
+  - A tap makes the task the main focus, or the second task once the main focus is set. Recharge is never filled from here. Keyboard focus then moves to the filled row, since the chip is gone.
+  - Chosen tasks are left out, and the row disappears once both slots are filled.
+  - Text priorities are not carried over, because they have no done state.
+  - The carried tasks are added to the planner's task list, which is otherwise limited to 40 open tasks.
+- **No writes and no blocks:**
+  - Nothing is written before the user saves.
+  - Blocks and times are not carried over.
+  - Any failed read means no carry-over, and the planner works as without it. The one exception is the `ritual_settings` read: if it fails, the planner logs "Carry-over settings could not be loaded" and still carries the open tasks, but no focus, because the Evening Review template is unknown.
 
 ## Task manager
 

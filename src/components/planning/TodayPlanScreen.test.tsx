@@ -2,11 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TodayPlanScreen } from './TodayPlanScreen'
 import { createDefaultTodayPlanMetadata, serializeTodayPlanNotes } from '@/lib/today-plan'
 
-const mocks = vi.hoisted(() => ({ calendarSyncEnabled: vi.fn(async () => true), from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '',
-  eqCalls: [] as Array<[string, string, unknown]>, planRow: { blocks: [{ id: 'block-1' }], notes: 'Keep these notes' } as unknown }))
+const mocks = vi.hoisted(() => ({ calendarSyncEnabled: vi.fn(async () => true), fetchCarryOver: vi.fn(), from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '',
+  eqCalls: [] as Array<[string, string, unknown]>, ritualRows: [] as unknown[], planRow: { blocks: [{ id: 'block-1' }], notes: 'Keep these notes' } as unknown }))
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`) } }))
 vi.mock('@/lib/admin', () => ({ showAdminUi: async () => true }))
 vi.mock('@/lib/integrations/google-calendar/enabled', () => ({ calendarSyncEnabled: mocks.calendarSyncEnabled }))
+vi.mock('@/lib/carry-over', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/carry-over')>()),
+  fetchCarryOver: mocks.fetchCarryOver,
+}))
 vi.mock('@/components/planning/TodayPlanner', () => ({ TodayPlanner: () => null }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({
   auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) }, from: mocks.from,
@@ -15,14 +19,18 @@ vi.mock('@/lib/supabase/server', () => ({ createClient: async () => ({
 const savedBlock = { id: 'block-1', title: 'Existing task', start_time: '09:00', end_time: '10:00', category: 'deep_work', source_type: 'task', source_id: 'task-1' }
 
 beforeEach(() => {
+  mocks.fetchCarryOver.mockReset()
+  mocks.fetchCarryOver.mockResolvedValue({ focus: null, openTasks: [] })
   mocks.failedTable = ''
+  mocks.ritualRows = []
   mocks.eqCalls.length = 0
   mocks.planRow = { blocks: [savedBlock], notes: 'Keep these notes' }
   mocks.from.mockImplementation((table: string) => {
     const data = table === 'profiles' ? mocks.profile
       : table === 'day_plans' ? mocks.planRow
         : table === 'tasks' ? [{ id: 'task-1', title: 'Existing task', priority: 'high', due_date: null, estimate_minutes: 60 }]
-          : []
+          : table === 'ritual_settings' ? mocks.ritualRows
+            : []
     const builder = {
       select: () => builder,
       eq: (column: string, value: unknown) => { mocks.eqCalls.push([table, column, value]); return builder },
@@ -120,6 +128,89 @@ describe('shared Daily Planner screen', () => {
     const screen = await TodayPlanScreen({})
     expect(screen.props.flow).toBe('today')
     expect(screen.props.startAt).toBe('timeline')
+  })
+
+  it('carries today over into the evening plan for tomorrow', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T21:00:00Z') })
+    mocks.planRow = null
+    mocks.fetchCarryOver.mockResolvedValue({
+      focus: 'Ship the release',
+      openTasks: [{ id: 'task-9', title: 'Left open', dueDate: null, priority: 'medium', isOverdue: false, estimateMinutes: null }],
+    })
+    const screen = await TodayPlanScreen({ day: 'tomorrow' })
+
+    expect(mocks.fetchCarryOver).toHaveBeenCalledWith(expect.anything(), 'user-1', {
+      sourceDay: '2026-12-20',
+      planDate: '2026-12-21',
+      eveningReviewTemplateId: null,
+    })
+    expect(screen.props.carryOver).toEqual({
+      focus: 'Ship the release',
+      openTasks: [expect.objectContaining({ id: 'task-9' })],
+      source: 'today',
+    })
+    expect(screen.props.tasks.map((task: { id: string }) => task.id)).toEqual(['task-1', 'task-9'])
+  })
+
+  it('carries yesterday over into the morning ritual without a plan made ahead', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T07:00:00Z') })
+    mocks.planRow = null
+    const screen = await TodayPlanScreen({})
+    expect(mocks.fetchCarryOver).toHaveBeenCalledWith(expect.anything(), 'user-1', expect.objectContaining({ sourceDay: '2026-12-19', planDate: '2026-12-20' }))
+    expect(screen.props.carryOver.source).toBe('yesterday')
+  })
+
+  it('carries nothing into the editor or the check-in', async () => {
+    const editor = await TodayPlanScreen({})
+    expect(editor.props.startAt).toBe('timeline')
+    expect(editor.props.carryOver).toBeUndefined()
+
+    mocks.planRow = {
+      blocks: [savedBlock],
+      notes: serializeTodayPlanNotes({ ...createDefaultTodayPlanMetadata(), planned_ahead_at: '2026-12-19T20:00:00Z' }),
+    }
+    const checkin = await TodayPlanScreen({})
+    expect(checkin.props.flow).toBe('checkin')
+    expect(checkin.props.carryOver).toBeUndefined()
+    expect(mocks.fetchCarryOver).not.toHaveBeenCalled()
+  })
+
+  it('does not list a carried task twice', async () => {
+    mocks.planRow = null
+    mocks.fetchCarryOver.mockResolvedValue({
+      focus: null,
+      openTasks: [{ id: 'task-1', title: 'Existing task', dueDate: null, priority: 'high', isOverdue: false, estimateMinutes: 60 }],
+    })
+    const screen = await TodayPlanScreen({ day: 'tomorrow' })
+    expect(screen.props.tasks.map((task: { id: string }) => task.id)).toEqual(['task-1'])
+  })
+
+  it('passes the Evening Review template from the ritual settings', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T21:00:00Z') })
+    mocks.planRow = null
+    mocks.ritualRows = [
+      { ritual: 'weekly_review', template_id: 'tpl-weekly' },
+      { ritual: 'evening_review', template_id: 'tpl-evening' },
+    ]
+    await TodayPlanScreen({ day: 'tomorrow' })
+    expect(mocks.fetchCarryOver).toHaveBeenCalledWith(expect.anything(), 'user-1', expect.objectContaining({ eveningReviewTemplateId: 'tpl-evening' }))
+  })
+
+  it('still carries open tasks and logs one fixed message when the ritual settings fail to load', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T21:00:00Z') })
+    mocks.planRow = null
+    mocks.failedTable = 'ritual_settings'
+    mocks.fetchCarryOver.mockResolvedValue({
+      focus: null,
+      openTasks: [{ id: 'task-9', title: 'Left open', dueDate: null, priority: 'medium', isOverdue: false, estimateMinutes: null }],
+    })
+    const screen = await TodayPlanScreen({ day: 'tomorrow' })
+    expect(mocks.fetchCarryOver).toHaveBeenCalledWith(expect.anything(), 'user-1', expect.objectContaining({ eveningReviewTemplateId: null }))
+    expect(screen.props.carryOver.openTasks).toHaveLength(1)
+    expect(log).toHaveBeenCalledTimes(1)
+    expect(log).toHaveBeenCalledWith('Carry-over settings could not be loaded')
+    log.mockRestore()
   })
 
   it.each(['day_plans', 'tasks', 'profiles'])('refuses to offer an empty replacement when %s fails to load', async (table) => {

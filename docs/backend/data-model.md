@@ -43,6 +43,8 @@ Application filters such as `.eq('user_id', user.id)` improve clarity and perfor
 
 `template_fields.config` is free-form jsonb per field type. The key `defaultInsightType` (one of `learning`, `problem`, `idea`, `decision`, `win`) on `text`, `textarea` and `markdown` fields sets the insight type new answers start with; it is absent when the field has no default. See [Journal and insights](../features/journal.md#insights-and-learnings).
 
+The key `tomorrowFocus: true` on a `text` or `textarea` field marks the answer that names the next day's main focus. The planner pre-fills it from the Evening Review template (`ritual_settings.evening_review`) through `src/lib/carry-over.ts`. Migration `20261220120000_evening_review_tomorrow_focus.sql` sets it on that template's "Tomorrow I will focus on..." field. It is idempotent and changes nothing where the field does not exist. There is no switch for it in the builder; the builder and the admin insight-defaults route keep it, because they save or merge the whole `config`.
+
 The dashboard's Daily Reflection is a separate mechanism from `journal_prompts`: its questions are authored in `src/lib/daily-reflection.ts` and picked by calendar day, and it writes into a seeded system template whose id is a constant in that same module. Nothing about the day's question is stored per entry; it is derived from the entry's date.
 
 Responses support text, numeric, boolean, and JSON value columns. The field definition determines which representation is meaningful.
@@ -255,6 +257,7 @@ Migrations currently cover:
 12. Skill categories (`habits`/`quests`/`xp_events`) and habit check-in reward RPCs, including the `xp_events.source_id` widening to `text` and the habit-dedup unique index.
 13. First-cohort readiness: `beta_feedback` and the admin activation and feedback functions (`20261025120000_beta_feedback_and_activation.sql`).
 14. Standalone metrics: `metrics`, `metric_values`, the migration-only `metric_legacy_fields`, the one-time conversion of tracked journal fields and the re-runnable `backfill_metric_values()` (`20261101120000_create_standalone_metrics.sql`, `20261101120100_migrate_tracked_metrics.sql`).
+15. Carry-over flag: `20261220120000_evening_review_tomorrow_focus.sql` sets `config.tomorrowFocus` on the Evening Review's focus field.
 
 
 Apply migrations strictly in filename timestamp order.

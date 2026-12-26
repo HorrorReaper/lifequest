@@ -5,7 +5,7 @@ import type { FixedSpan } from "@/lib/today-plan";
 
 const standup: FixedSpan = { id: "e1", title: "Standup", startMinutes: 630, endMinutes: 660 };
 
-function renderAdd(request: AddRequest, fixedEvents: FixedSpan[] = [standup]) {
+function renderAdd(request: AddRequest, fixedEvents: FixedSpan[] = [standup], day?: "today" | "tomorrow") {
   const onSubmit = vi.fn();
   render(
     <AddToDayDialog
@@ -16,6 +16,7 @@ function renderAdd(request: AddRequest, fixedEvents: FixedSpan[] = [standup]) {
       dayStart="08:00"
       dayEnd="18:00"
       today="2026-12-12"
+      day={day}
       tasks={[]}
       habits={[]}
       journals={[]}
@@ -36,6 +37,16 @@ const confirm = () => screen.getByRole("button", { name: "Add to your day" }) as
 const starts = () => screen.getByLabelText("Starts") as HTMLInputElement;
 
 afterEach(cleanup);
+
+describe("AddToDayDialog wording", () => {
+  it("names the day being planned", () => {
+    renderAdd({ kind: "general" }, [], "tomorrow");
+    expect(screen.getByText(/Only a time block in tomorrow's plan\./)).toBeTruthy();
+    cleanup();
+    renderAdd({ kind: "general" }, []);
+    expect(screen.getByText(/Only a time block in today's plan\./)).toBeTruthy();
+  });
+});
 
 describe("AddToDayDialog with calendar events", () => {
   it("refuses a time on an event and offers the next free start", () => {

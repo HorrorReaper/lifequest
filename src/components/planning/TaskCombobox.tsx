@@ -35,6 +35,8 @@ interface TaskComboboxProps {
   inline?: boolean;
   /** The day due dates are described against ("Due today"); inline only. */
   today?: string;
+  /** Which day is being planned; only the wording changes. */
+  day?: "today" | "tomorrow";
   inputRef?: Ref<HTMLInputElement>;
 }
 
@@ -59,6 +61,7 @@ export function TaskCombobox({
   className,
   inline = false,
   today,
+  day = "today",
   inputRef,
 }: TaskComboboxProps) {
   const [open, setOpen] = useState(false);
@@ -332,7 +335,7 @@ export function TaskCombobox({
                   Plan &ldquo;{value.trim()}&rdquo; without a task
                 </span>
                 <span className="mt-0.5 block text-sm text-muted-foreground">
-                  Just for today, not added to your tasks
+                  Just for {day}, not added to your tasks
                 </span>
               </span>
             </button>

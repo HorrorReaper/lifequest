@@ -18,7 +18,7 @@ interface TodayPrioritiesProps {
   tasks: TodayPlannerTask[];
   /** Today's date key; due dates are described against it. */
   today: string;
-  /** Which day is being planned; only the main-focus hint changes. */
+  /** Which day is being planned; only the wording changes. */
   day?: "today" | "tomorrow";
   /** Set while "Next" was refused for want of a main focus. */
   mainMissing: boolean;
@@ -29,6 +29,12 @@ interface TodayPrioritiesProps {
   onUseText: (role: DayPlanOutcomeRole, title: string) => void;
   onDurationChange: (role: DayPlanOutcomeRole, minutes: number) => void;
   onRemove: (role: DayPlanOutcomeRole) => void;
+  /** The main focus was pre-filled from the Evening Review; says so under it. */
+  focusHint?: boolean;
+  /** Tasks left open in the day carried over from, offered as one-tap priorities. */
+  carryOverTasks?: TodayPlannerTask[];
+  /** The suggestions' heading, e.g. "Still open from today". */
+  carryOverLabel?: string;
 }
 
 const SLOT_NAMES: Record<DayPlanOutcomeRole, string> = {
@@ -60,6 +66,9 @@ export function TodayPriorities({
   onUseText,
   onDurationChange,
   onRemove,
+  focusHint = false,
+  carryOverTasks = [],
+  carryOverLabel = "",
 }: TodayPrioritiesProps) {
   const [pickerRole, setPickerRole] = useState<DayPlanOutcomeRole | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -78,6 +87,17 @@ export function TodayPriorities({
   const main = outcomeFor("must_win");
   const second = outcomeFor("progress");
   const recharge = outcomeFor("health");
+
+  // A carried-over task fills the first open slot of the two that hold
+  // tasks; recharging is never filled from here.
+  const carryOverRole: DayPlanOutcomeRole | null = !main
+    ? "must_win"
+    : !second
+      ? "progress"
+      : null;
+  const carryOverOffers = carryOverTasks.filter(
+    (task) => !outcomes.some((outcome) => outcome.task_id === task.id)
+  );
 
   function openPicker(role: DayPlanOutcomeRole) {
     returnFocusRef.current = rowRefs.current[role];
@@ -145,7 +165,7 @@ export function TodayPriorities({
           type="button"
           aria-label={
             main
-              ? `Change your main focus: ${main.title}. ${details(main)}`
+              ? `Change your main focus: ${main.title}. ${details(main)}${focusHint ? ". From your Evening Review" : ""}`
               : undefined
           }
           onClick={() => openPicker("must_win")}
@@ -159,6 +179,11 @@ export function TodayPriorities({
               <span className="mt-1.5 block text-sm text-muted-foreground">
                 {details(main)}
               </span>
+              {focusHint && (
+                <span className="mt-1 block text-xs font-medium text-primary">
+                  From your Evening Review
+                </span>
+              )}
             </span>
           ) : (
             <span className="min-w-0 flex-1">
@@ -240,6 +265,39 @@ export function TodayPriorities({
         </div>
       </section>
 
+      {carryOverRole && carryOverOffers.length > 0 && (
+        <section
+          aria-labelledby="priority-carry-over-label"
+          className="mt-5 pl-[23px] sm:pl-[27px]"
+        >
+          <h2
+            id="priority-carry-over-label"
+            className="text-xs font-medium text-muted-foreground"
+          >
+            {carryOverLabel}
+          </h2>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {carryOverOffers.map((task) => (
+              <Button
+                key={task.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onSelectTask(carryOverRole, task);
+                  setAnnouncement(`${task.title} is your ${SLOT_NAMES[carryOverRole]}.`);
+                  // The chip goes away with the choice; the filled row is what is left.
+                  requestAnimationFrame(() => rowRefs.current[carryOverRole]?.focus());
+                }}
+                className="max-w-full"
+              >
+                <span className="min-w-0 truncate">{task.title}</span>
+              </Button>
+            ))}
+          </div>
+        </section>
+      )}
+
       <section
         aria-labelledby="priority-recharge-label"
         className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 border-t pt-5"
@@ -311,6 +369,7 @@ export function TodayPriorities({
         outcome={pickerRole ? outcomeFor(pickerRole) : null}
         tasks={pickerTasks}
         today={today}
+        day={day}
         creating={pickerRole !== null && creatingRole === pickerRole}
         createError={
           pickerRole && createError?.role === pickerRole
