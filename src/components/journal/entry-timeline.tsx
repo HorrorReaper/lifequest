@@ -1,10 +1,9 @@
-'use client'
-
 import Link from 'next/link'
-import { motion } from 'framer-motion'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
+import { IconTile } from '@/components/ui/icon-tile'
+import { formatDateOnly } from '@/lib/dates'
 import { JournalEntry, JournalResponse } from '@/lib/types'
-import { ArrowRight, BookOpenText } from 'lucide-react'
+import { BookOpenText, ChevronRight } from 'lucide-react'
 import { insightTypeLabel, isInsightType } from '@/lib/insights'
 
 interface EntryTimelineProps {
@@ -52,76 +51,56 @@ export function EntryTimeline({ entries }: EntryTimelineProps) {
   }
 
   return (
-    <div className="grid gap-3">
-      {entries.map((entry, index) => {
-        const template = entry.journal_templates
-        const date = new Date(entry.entry_date)
-        const preview = entryPreview(entry)
-        const insightTypes = [
-          ...new Set(
-            (entry.journal_responses ?? [])
-              .map((response) => response.insight_type)
-              .filter(isInsightType)
-          ),
-        ].slice(0, 2)
+    <Card className="gap-0 py-0 shadow-sm">
+      {/* role="list": Safari drops the list semantics once the markers are gone. */}
+      <ul role="list" className="divide-y">
+        {entries.map((entry) => {
+          const template = entry.journal_templates
+          const insightTypes = [
+            ...new Set(
+              (entry.journal_responses ?? [])
+                .map((response) => response.insight_type)
+                .filter(isInsightType)
+            ),
+          ].slice(0, 2)
 
-        return (
-          <motion.div
-            key={entry.id}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: index * 0.03 }}
-          >
-            <Link
-              href={`/journal/${entry.id}`}
-              className="block rounded-xl focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-            >
-              <Card className="border-border/60 bg-card/80 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/25 hover:bg-card">
-                <CardContent className="flex items-start gap-3 p-4">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-muted text-xl">
-                  {template?.icon ?? '📓'}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate text-sm font-semibold">
+          return (
+            <li key={entry.id}>
+              <Link
+                href={`/journal/${entry.id}`}
+                className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50"
+              >
+                <IconTile size="sm">{template?.icon ?? '📓'}</IconTile>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <span className="truncate font-semibold">
                       {template?.name ?? 'Journal Entry'}
-                    </p>
-                    {entry.xp_earned > 0 && (
-                      <span className="rounded-full bg-primary/8 px-2 py-0.5 text-[10px] font-medium text-primary">
-                        +{entry.xp_earned} XP
+                    </span>
+                    {insightTypes.map((insightType) => (
+                      <span
+                        key={insightType}
+                        className="shrink-0 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary"
+                      >
+                        {insightTypeLabel(insightType)}
                       </span>
-                    )}
-                  </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {date.toLocaleDateString('en-US', {
+                    ))}
+                  </span>
+                  <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                    {formatDateOnly(entry.entry_date, {
                       weekday: 'short',
                       month: 'short',
                       day: 'numeric',
                     })}
-                  </p>
-                  <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted-foreground">
-                    {preview ?? 'A quiet reflection saved for this day.'}
-                  </p>
-                  {insightTypes.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {insightTypes.map((insightType) => (
-                        <span
-                          key={insightType}
-                          className="rounded-full bg-primary/8 px-2 py-0.5 text-[10px] font-medium text-primary"
-                        >
-                          {insightTypeLabel(insightType)}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <ArrowRight className="mt-1 size-4 shrink-0 text-muted-foreground" />
-                </CardContent>
-              </Card>
-            </Link>
-          </motion.div>
-        )
-      })}
-    </div>
+                    {' · '}
+                    {entryPreview(entry) ?? 'A quiet reflection saved for this day.'}
+                  </span>
+                </span>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </Card>
   )
 }

@@ -15,12 +15,12 @@ Primary implementation areas:
 
 ## Journal home
 
-`/journal` shows:
+`/journal` (`src/app/(app)/journal/page.tsx`) shows, from top to bottom:
 
-- A recommended template for the current part of the day.
-- All active system and user templates available to the user.
-- The five most recent entries.
-- Links to the archive, insights, and template management.
+- The recommended template for the current part of the day as a large card (`src/components/journal/recommended-reflection.tsx`) with a "Start · +N XP" button. The line above the name reads "Recommended now", or "Reflect again" when that kind of reflection was already written today. The card also says how many kinds of reflection are saved today, and is left out when there is no active template.
+- Four tiles for the sub-pages (`src/components/journal/journal-section-nav.tsx`): Diary, Insights, Metrics and Templates.
+- All other active system and user templates as tiles (`src/components/journal/template-picker.tsx`), then "New template". The recommended template is not repeated here. Descriptions show from the `sm` breakpoint up.
+- The five most recent entries as rows (`src/components/journal/entry-timeline.tsx`) with the entry's date, its first answer and up to two insight labels. "View all" opens the archive.
 
 The current recommendation rule prefers a morning template before noon and an evening template after 17:00, with free writing as the middle-of-day fallback. If the preferred template has already been completed, the UI can indicate that it is a repeat.
 

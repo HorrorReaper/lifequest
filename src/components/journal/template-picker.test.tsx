@@ -32,7 +32,7 @@ describe('TemplatePicker', () => {
       />
     )
 
-    const create = screen.getByRole('link', { name: /or create a new template/i })
+    const create = screen.getByRole('link', { name: 'New template' })
     expect(create.getAttribute('href')).toBe('/journal/templates/new')
   })
 
@@ -52,6 +52,27 @@ describe('TemplatePicker', () => {
       '/journal/new/template-2',
       '/journal/templates/new',
     ])
+  })
+
+  it('leaves out the template the page already recommends', () => {
+    render(
+      <TemplatePicker
+        templates={[template(), template({ id: 'template-2', name: 'Evening Review' })]}
+        recommendedTemplateId="template-2"
+      />
+    )
+
+    expect(screen.getByText('Morning Review')).toBeTruthy()
+    expect(screen.queryByText('Evening Review')).toBeNull()
+  })
+
+  it('still offers a new template when the recommended one is the only one', () => {
+    render(<TemplatePicker templates={[template()]} recommendedTemplateId="template-1" />)
+
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/journal/templates/new',
+    ])
+    expect(screen.queryByText('No templates yet')).toBeNull()
   })
 
   it('does not dead-end when there are no templates yet', () => {
