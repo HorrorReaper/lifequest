@@ -1,11 +1,13 @@
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { TemplatePicker } from '@/components/journal/template-picker'
 import { EntryTimeline } from '@/components/journal/entry-timeline'
+import { JournalSectionNav } from '@/components/journal/journal-section-nav'
+import { RecommendedReflection } from '@/components/journal/recommended-reflection'
+import { TemplatePicker } from '@/components/journal/template-picker'
+import { PageHeader } from '@/components/ui/page-header'
 import { JournalTemplate, JournalEntry } from '@/lib/types'
 import { dateInTimezone, formatDateOnly, hourInTimezone } from '@/lib/dates'
-import { ArrowRight, BookHeart, BookOpen, BookOpenCheck, LayoutList, LayoutTemplate, LineChart } from 'lucide-react'
 
 type EntryTypeJoin = { entry_type: string } | { entry_type: string }[] | null
 
@@ -124,127 +126,38 @@ export default async function JournalPage() {
   return (
     <div className="min-h-svh bg-background px-4 pb-24 pt-5 sm:px-8 sm:pt-8">
       <div className="mx-auto max-w-4xl space-y-7">
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="mt-1 font-heading text-3xl font-semibold tracking-tight">Journal</h1>
-          </div>
-          <nav className="flex shrink-0 flex-wrap gap-2">
-            <Link
-              href="/journal/diary"
-              className="flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-            >
-              <BookHeart className="size-3.5" />
-              Diary
-            </Link>
-            <Link
-              href="/journal/insights"
-              className="flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-            >
-              <BookOpenCheck className="size-3.5" />
-              Insights
-            </Link>
-            <Link
-              href="/journal/templates"
-              className="flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-            >
-              <LayoutTemplate className="size-3.5" />
-              Templates
-            </Link>
-            <Link
-              href="/journal/metrics"
-              className="flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
-            >
-              <LineChart className="size-3.5" />
-              Metrics
-            </Link>
-          </nav>
-        </header>
+        <PageHeader eyebrow={todayLabel} title="Journal" />
 
-        <section className="overflow-hidden rounded-[2rem] border bg-card shadow-sm">
-          <div className="relative p-5 sm:p-7">
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-primary/8 to-transparent" />
-            <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
-              <div className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-2xl">
-                    {recommendedTemplate?.icon ?? '📓'}
-                  </span>
-                  <div>
-                    <p className="text-sm font-medium text-muted-foreground">{todayLabel}</p>
-                    <h2 className="font-heading text-2xl font-semibold tracking-tight">
-                      Today&apos;s Reflection
-                    </h2>
-                  </div>
-                </div>
-                <p className="max-w-2xl text-sm leading-6 text-muted-foreground">
-                  Take five quiet minutes. Write what is true, mark one useful insight, and leave with a clearer next move.
-                </p>
-                {completedTodayCount > 0 && (
-                  <p className="inline-flex rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-                    {completedTodayCount} reflection{completedTodayCount === 1 ? '' : 's'} already saved today
-                  </p>
-                )}
-              </div>
+        <div className="space-y-3">
+          {recommendedTemplate && (
+            <RecommendedReflection
+              template={recommendedTemplate}
+              isRepeat={recommendation.isRepeat}
+              completedToday={completedTodayCount}
+            />
+          )}
+          <JournalSectionNav />
+        </div>
 
-              {recommendedTemplate ? (
-                <Link
-                  href={`/journal/new/${recommendedTemplate.id}`}
-                  className="group flex min-w-0 items-center justify-between gap-4 rounded-2xl border bg-background/85 p-4 text-left shadow-sm transition hover:border-primary/30 hover:bg-background lg:w-80"
-                >
-                  <span className="min-w-0">
-                    <span className="block text-xs font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                      {recommendation.isRepeat ? 'Reflect again' : 'Recommended'}
-                    </span>
-                    <span className="mt-1 block truncate text-base font-semibold">
-                      {recommendedTemplate.name}
-                    </span>
-                    <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">
-                      {recommendedTemplate.description ?? 'Begin a focused reflection for today.'}
-                    </span>
-                  </span>
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition group-hover:scale-105">
-                    <ArrowRight className="size-4" />
-                  </span>
-                </Link>
-              ) : (
-                <div className="rounded-2xl border border-dashed p-4 text-sm text-muted-foreground lg:w-80">
-                  No active journal templates found.
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        <section className="space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                Journaling templates
-              </h2>
-            </div>
-            <BookOpen className="hidden size-5 text-muted-foreground sm:block" />
-          </div>
+        <section aria-labelledby="journal-templates" className="space-y-3">
+          <h2 id="journal-templates" className="font-heading text-lg font-semibold tracking-tight">
+            Templates
+          </h2>
           <TemplatePicker
             templates={activeTemplates}
             recommendedTemplateId={recommendedTemplate?.id ?? null}
           />
         </section>
 
-        <section className="space-y-3">
+        <section aria-labelledby="journal-recent" className="space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-                Recent entries
-              </h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                The latest five reflections from your journal.
-              </p>
-            </div>
+            <h2 id="journal-recent" className="font-heading text-lg font-semibold tracking-tight">
+              Recent entries
+            </h2>
             <Link
               href="/journal/entries"
-              className="flex items-center gap-1.5 rounded-full border bg-background/70 px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground"
+              className="rounded-md py-1 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
             >
-              <LayoutList className="size-3.5" />
               View all
             </Link>
           </div>

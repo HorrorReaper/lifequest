@@ -68,7 +68,7 @@ Own layout (`src/app/jarvis/layout.tsx`) without `AppShell`, top bar or bottom n
 
 | Route | Purpose |
 | --- | --- |
-| `/journal` | Template recommendation, template picker, and five recent entries |
+| `/journal` | Recommended reflection, links to the journal's sub-pages, template picker, and five recent entries |
 | `/journal/new/[templateId]` | Create a journal entry, one question per step at every width (`StepFlowShell`) |
 | `/journal/[entryId]` | View/edit an existing entry |
 | `/journal/entries` | Complete journal archive |
