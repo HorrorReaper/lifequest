@@ -1,5 +1,5 @@
 ---
-title: 10 Brutally Honest Journaling Questions That Will Change How You Live
+title: 10 Honest Journaling Questions (With Example Answers)
 description: Ten honest journaling questions for ambitious people who are tired of living on autopilot, with clear steps and an example answer for each one.
 topic: Journaling
 date: 2026-12-26

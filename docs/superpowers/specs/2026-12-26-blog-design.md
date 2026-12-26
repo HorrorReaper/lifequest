@@ -89,7 +89,7 @@ New packages: `gray-matter` (reads the block at the top of a file) and `image-si
 
 "10 Brutally Honest Journaling Questions That Will Change How You Live", first published on Substack on 2026-05-29. The author supplies the original text, and it stays a draft until approved.
 
-The same text at two addresses competes with itself on Google, and the Substack version is the older one. Decision of the author: the blog gets a revised, longer version, and the Substack post stays as it is.
+The same text at two addresses competes with itself on Google, and the Substack version is the older one. Decision of the author: the blog gets a revised, longer version, and the Substack post stays as it is. The blog version has its own title, "10 Honest Journaling Questions (With Example Answers)".
 
 ## Testing
 
