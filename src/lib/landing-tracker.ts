@@ -60,7 +60,7 @@ export function trackLandingPageview() {
 }
 
 /** Where a call to action sits on the page. Also the label in the admin view. */
-export type LandingCta = 'nav' | 'hero' | 'pricing' | 'sticky' | 'closing'
+export type LandingCta = 'nav' | 'hero' | 'pricing' | 'sticky' | 'closing' | 'blog'
 
 export function trackLandingCta(cta: LandingCta) {
   if (typeof window === 'undefined') return

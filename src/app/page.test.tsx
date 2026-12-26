@@ -220,7 +220,7 @@ describe('Marketing homepage', () => {
 
   it('links all six features, shows the three steps and keeps the daily answer separate', async () => {
     show()
-    expect(screen.getByRole('link', { name: 'Features' }).getAttribute('href')).toBe('#features')
+    expect(screen.getByRole('link', { name: 'Features' }).getAttribute('href')).toBe('/#features')
     expect(document.querySelectorAll('#features article')).toHaveLength(6)
     const how = within(document.getElementById('how')!)
     expect(how.getAllByRole('heading', { level: 3 }).map((node) => node.textContent)).toEqual([

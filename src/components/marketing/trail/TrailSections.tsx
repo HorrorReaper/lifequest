@@ -8,22 +8,36 @@ import styles from './trail.module.css'
 
 function Brand() {
   return (
-    <a className={styles.brand} href="#start">
+    <Link className={styles.brand} href="/#start">
       LifeQuest
-    </a>
+    </Link>
   )
 }
 
-export function TrailHeader({ live }: { live: boolean }) {
+/** The founder's figure in a small circle, next to their name. */
+export function FounderAvatar() {
+  return (
+    <span
+      aria-hidden="true"
+      className="grid size-9 shrink-0 place-items-center overflow-hidden rounded-full bg-[#fff3dc]"
+    >
+      <AvatarHead equippedItems={STARTER_OUTFIT} className="size-6" />
+    </span>
+  )
+}
+
+export function TrailHeader({ live, blog }: { live: boolean; blog: boolean }) {
   return (
     <header className="border-b border-border/50">
       <div className={styles.top}>
         <Brand />
         <nav className="ml-auto hidden items-center gap-[clamp(18px,2.5vw,36px)] text-sm font-medium min-[901px]:flex lg:text-base">
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#roadmap">Roadmap</a>
-          <a href="#faq">FAQ</a>
+          {/* With the slash, so they also lead back from the blog. */}
+          <Link href="/#how">How it works</Link>
+          <Link href="/#features">Features</Link>
+          <Link href="/#roadmap">Roadmap</Link>
+          <Link href="/#faq">FAQ</Link>
+          {blog && <Link href="/blog">Blog</Link>}
         </nav>
         {live && (
           <Link className="ml-auto text-sm font-medium min-[901px]:ml-0" href="/login">
@@ -82,12 +96,7 @@ export function TrailDetails({ live }: { live: boolean }) {
             to the tasks, habits and daily plans they are meant to change.”
           </blockquote>
           <p className="mt-8 flex flex-wrap items-center justify-center gap-2 text-sm">
-            <span
-              aria-hidden="true"
-              className="grid size-9 place-items-center overflow-hidden rounded-full bg-[#fff3dc]"
-            >
-              <AvatarHead equippedItems={STARTER_OUTFIT} className="size-6" />
-            </span>
+            <FounderAvatar />
             <strong>Patrick Eger</strong>
             <span className="text-[#d4dfca]">Founder of LifeQuest</span>
           </p>
@@ -148,14 +157,17 @@ export function TrailDetails({ live }: { live: boolean }) {
   )
 }
 
-export function TrailFooter() {
+export function TrailFooter({ blog }: { blog: boolean }) {
   return (
     <footer className={styles.footer}>
       <Brand />
       <span className="mr-auto">© 2026</span>
-      <Link href="/privacy">Privacy</Link>
-      <Link href="/terms">Terms</Link>
-      <a href="mailto:legal@lifequest.app">Contact</a>
+      <div className="flex flex-wrap gap-x-4 gap-y-2 md:gap-x-6">
+        {blog && <Link href="/blog">Blog</Link>}
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/terms">Terms</Link>
+        <a href="mailto:legal@lifequest.app">Contact</a>
+      </div>
     </footer>
   )
 }

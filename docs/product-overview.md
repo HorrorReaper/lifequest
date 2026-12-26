@@ -19,6 +19,7 @@ The core loop is:
 The public surface contains:
 
 - The interactive marketing page at `/`. Visitors can earn gear, explore the three steps and six feature previews, schedule a walk, finish a task, answer a daily question and complete a six-step Evening Review. The sample day stays in memory.
+- A [blog](./features/blog.md) at `/blog` with articles on journaling, habits and planning.
 - Login and registration at `/login`.
 - Supabase OAuth/email confirmation callback handling.
 - Terms and privacy pages.
