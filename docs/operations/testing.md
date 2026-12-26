@@ -96,6 +96,7 @@ The repository currently contains 32 test files.
 - Journaling streak: the transition on a new entry, milestone bonuses and the celebration (`src/lib/streak.test.ts`); counting a day outside the entry form, once per day, with a bonus pointing at its source (`src/lib/streak-day.test.ts`); the displayed streak, shown as stored while the next entry would continue it and as 0 once a missed day has broken it, with "today" in the profile timezone (`displayedStreak`, `streakFromProfile` in the same file); the top bar's streak (`src/lib/shell-stats.test.ts`) and `fetchProfileStreak` (`src/lib/profile-streak.test.ts`). That an edited entry earns no XP and leaves the streak alone is in the submit handler of `entry-form.tsx` and is not covered by an automated test.
 - Step construction/navigation, step validation and state preservation, and `journalAnswerHint` (the description, `Required.`, the full stop added before `Required.` except after closing punctuation such as `:`, `)` or a quote, and no hint for an optional field without a description) (`src/components/journal/journal-wizard.test.tsx`, and the step layout tests in `src/components/journal/entry-form.test.tsx` below).
 - Journal home: `src/components/journal/recommended-reflection.test.tsx` (start link and XP, "Reflect again", fallback description, the saved-today line); `src/components/journal/journal-section-nav.test.tsx` (the four sub-page links); `src/components/journal/template-picker.test.tsx` (the recommended template left out, the create link last, no templates); `src/components/journal/entry-timeline.test.tsx` (row links, the entry's date west of UTC, at most two insight labels, the empty list).
+- Theme default: `src/lib/theme.test.ts` (the script that runs before the first paint: Trail without a choice or with blocked storage, a chosen theme in step with the provider, the browser's theme colour); `src/components/providers/theme-default.test.tsx` (Trail without a choice on a dark device, "system" still following the device).
 - Dirty close/discard behavior (`src/components/journal/journal-discard-dialog.test.tsx` and the close and discard tests in `entry-form.test.tsx`).
 - `src/components/ui/step-flow-shell.test.tsx`: the shared step frame (`StepFlowShell`): title, subtitle, icon, status, body and footer, the close button and its label, the progress segments, `hideProgress`, omitted parts and the `main` or `div` root.
 - `src/components/ui/celebration-overlay.test.tsx`: the shared celebration (`CelebrationOverlay`): eyebrow, badge, title, subtitle and continue hint; the glow, the 16-particle burst and the ring pulse, all left out under reduced motion, and only the pulse in white mode; the exported `CelebrationRing` (badge, `pulse={false}`), `CelebrationGlow` and `CelebrationParticles` on their own.
@@ -202,7 +203,7 @@ Minimum viewport matrix:
 | 768px | Tablet breakpoint (the journal and planning step layout is the same at every width) |
 | 1440px | Desktop density and admin sidebar |
 
-Test in white, system, and dark themes.
+Test in the Trail, white, system, and dark themes.
 
 ### Critical user flows
 

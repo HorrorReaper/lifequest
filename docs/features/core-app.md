@@ -251,7 +251,7 @@ The top bar (level, XP, coins, streak) sits above the page on the same routes. T
 
 - Profile name.
 - Profile timezone (same grouped, runtime-derived picker as onboarding).
-- White, system, or dark appearance.
+- Trail, white, system, or dark appearance. A device without a choice shows Trail, whatever its own light or dark setting.
 - AI assistant consent.
 - Routine management where authorized.
 - Sign-out.
