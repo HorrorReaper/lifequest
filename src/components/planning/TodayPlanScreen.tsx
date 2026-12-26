@@ -3,24 +3,27 @@ import { TodayPlanner } from "@/components/planning/TodayPlanner";
 import { showAdminUi } from "@/lib/admin";
 import { calendarSyncEnabled } from "@/lib/integrations/google-calendar/enabled";
 import { createClient } from "@/lib/supabase/server";
-import { dateInTimezone } from "@/lib/dates";
+import { dateInTimezone, tomorrowInTimezone } from "@/lib/dates";
+import { plannerEntryFor, type PlanDay } from "@/components/planning/planner-steps";
+import { parseTodayPlanNotes } from "@/lib/today-plan";
 import type { DayPlanBlock } from "@/lib/types";
 
-function dateLabel(timezone: string) {
+/** "Sunday, December 20" for a date key, read as that calendar day. */
+function formatPlanDate(planDate: string) {
   return new Intl.DateTimeFormat("en-US", {
-    timeZone: timezone,
+    timeZone: "UTC",
     weekday: "long",
     month: "long",
     day: "numeric",
-  }).format(new Date());
+  }).format(new Date(`${planDate}T12:00:00Z`));
 }
 
 const priorityRank = { high: 0, medium: 1, low: 2 };
 
 export async function TodayPlanScreen({
-  requestedStep, embedded = false, returnHref = "/dashboard",
+  requestedStep, day = "today", embedded = false, returnHref = "/dashboard",
 }: {
-  requestedStep?: string; embedded?: boolean; returnHref?: string;
+  requestedStep?: string; day?: PlanDay; embedded?: boolean; returnHref?: string;
 }) {
 
   const supabase = await createClient();
@@ -43,7 +46,10 @@ export async function TodayPlanScreen({
   if (!profile?.onboarding_complete) redirect("/onboarding");
 
   const timezone = profile.timezone ?? "UTC";
-  const today = dateInTimezone(new Date(), timezone);
+  // The day being planned: today, or tomorrow from the evening flow. Every
+  // date-bound read below uses it.
+  const calendarToday = dateInTimezone(new Date(), timezone);
+  const planDate = day === "tomorrow" ? tomorrowInTimezone(timezone) : calendarToday;
 
   const [
     tasksResult,
@@ -76,7 +82,7 @@ export async function TodayPlanScreen({
       .from("habit_logs")
       .select("habit_id")
       .eq("user_id", user.id)
-      .eq("log_date", today)
+      .eq("log_date", planDate)
       .eq("completed", true),
     supabase
       .from("journal_templates")
@@ -89,13 +95,13 @@ export async function TodayPlanScreen({
       .from("journal_entries")
       .select("template_id")
       .eq("user_id", user.id)
-      .eq("entry_date", today)
+      .eq("entry_date", planDate)
       .eq("is_complete", true),
     supabase
       .from("day_plans")
       .select("blocks,notes")
       .eq("user_id", user.id)
-      .eq("plan_date", today)
+      .eq("plan_date", planDate)
       .maybeSingle(),
   ]);
 
@@ -129,11 +135,17 @@ export async function TodayPlanScreen({
       title: task.title,
       dueDate: task.due_date,
       priority: task.priority ?? ("medium" as const),
-      isOverdue: task.due_date !== null && task.due_date < today,
+      isOverdue: task.due_date !== null && task.due_date < planDate,
       estimateMinutes: task.estimate_minutes,
     }))
     .sort((a, b) => {
       if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+      // Planning tomorrow: what falls due that day comes next.
+      if (day === "tomorrow") {
+        const aDue = a.dueDate === planDate;
+        const bDue = b.dueDate === planDate;
+        if (aDue !== bDue) return aDue ? -1 : 1;
+      }
       return priorityRank[a.priority] - priorityRank[b.priority];
     });
   const habits = (
@@ -168,6 +180,12 @@ export async function TodayPlanScreen({
   } | null;
 
   const blocks: DayPlanBlock[] = Array.isArray(plan?.blocks) ? plan.blocks : [];
+  const entry = plannerEntryFor({
+    day,
+    metadata: parseTodayPlanNotes(plan?.notes ?? null).metadata,
+    blocks,
+    requestedStep,
+  });
 
   // The same switch as the after-save sync: a trusted admin with a
   // connected Google Calendar. Never fails; any doubt is false.
@@ -181,8 +199,9 @@ export async function TodayPlanScreen({
       embedded={embedded}
       returnHref={returnHref}
       userId={user.id}
-      date={today}
-      dateLabel={dateLabel(timezone)}
+      date={planDate}
+      calendarToday={calendarToday}
+      dateLabel={day === "tomorrow" ? `Tomorrow · ${formatPlanDate(planDate)}` : formatPlanDate(planDate)}
       initialBlocks={blocks}
       initialNotes={plan?.notes ?? null}
       tasks={tasks}
@@ -190,13 +209,12 @@ export async function TodayPlanScreen({
       journals={journals}
       workoutsEnabled={workoutsEnabled}
       calendarEventsEnabled={calendarEventsEnabled}
-      // A day that already has blocks opens straight in the editor: fixing
-      // one time should not mean answering mood and priorities again. The
-      // full ritual is `?step=ritual`, linked from the editor. Without
-      // blocks there is nothing to edit, so the ritual runs from the start.
-      startAt={
-        blocks.length > 0 && requestedStep !== "ritual" ? "timeline" : undefined
-      }
+      flow={entry.flow}
+      // Tomorrow: the evening flow, on the timeline once it has a plan.
+      // Today: the check-in for a plan made the evening before, the editor
+      // for a day with blocks (the full ritual is `?step=ritual`), otherwise
+      // the ritual from the start. See plannerEntryFor.
+      startAt={entry.startAt}
 
     />
   );

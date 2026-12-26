@@ -199,4 +199,21 @@ describe('JournalComplete', () => {
     settle()
     expect(screen.getByRole('status').textContent).toBe('Reflection saved. +25 XP')
   })
+
+  it('leads with the next action after a new entry, keeping the other ways on', () => {
+    renderPage({ nextAction: { href: '/plan?day=tomorrow', label: 'Plan tomorrow' } })
+    const buttons = screen.getAllByRole('button').map((button) => button.textContent)
+    expect(buttons.indexOf('Plan tomorrow')).toBeLessThan(buttons.indexOf('Back to Journal'))
+    expect(screen.getByRole('button', { name: 'Dashboard' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Plan tomorrow' }))
+    expect(nav.push).toHaveBeenLastCalledWith('/plan?day=tomorrow')
+  })
+
+  it('offers no next action after an edit or a first entry', () => {
+    renderPage({ mode: 'edit', nextAction: { href: '/plan?day=tomorrow', label: 'Plan tomorrow' } })
+    expect(screen.queryByRole('button', { name: 'Plan tomorrow' })).toBeNull()
+    cleanup()
+    renderPage({ mode: 'first', nextAction: { href: '/plan?day=tomorrow', label: 'Plan tomorrow' } })
+    expect(screen.queryByRole('button', { name: 'Plan tomorrow' })).toBeNull()
+  })
 })

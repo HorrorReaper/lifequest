@@ -1718,6 +1718,204 @@ describe("TodayPlanner", () => {
   });
 });
 
+describe("TodayPlanner flows", () => {
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  const planMainText = (title: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /Choose your main task/ }));
+    fireEvent.change(screen.getByRole("combobox", { name: "Search your tasks" }), {
+      target: { value: title },
+    });
+    fireEvent.click(screen.getByRole("option", { name: /without a task/ }));
+  };
+  const plannedAhead = (extra: Partial<ReturnType<typeof createDefaultTodayPlanMetadata>> = {}) =>
+    serializeTodayPlanNotes({
+      ...createDefaultTodayPlanMetadata(),
+      intention: "Calm and focused",
+      outcomes: [
+        { id: "o1", role: "must_win", title: "Write launch brief", task_id: "task-1", duration_minutes: 90 },
+      ],
+      planned_ahead_at: "2026-07-24T20:00:00.000Z",
+      ...extra,
+    });
+  const aheadBlock = {
+    id: "block-1",
+    start_time: "09:00",
+    end_time: "10:30",
+    title: "Write launch brief",
+    category: "deep_work" as const,
+  };
+  const savedMetadata = (call = 0) => {
+    const notes = upsertDayPlan.mock.calls[call][2].notes as string;
+    return JSON.parse(notes.slice(notes.indexOf(":") + 1)).metadata;
+  };
+
+  describe("tomorrow", () => {
+    const tomorrowProps = { ...defaultProps, date: "2026-07-26", dateLabel: "Tomorrow · Sunday, July 26", flow: "tomorrow" as const };
+
+    it("asks for intention, priorities and the timeline in three steps", () => {
+      render(<TodayPlanner {...tomorrowProps} />);
+      expect(screen.getByRole("heading", { name: "What should guide tomorrow?" })).toBeTruthy();
+      expect(screen.getByText(/Step 1 of 3/)).toBeTruthy();
+      expect(screen.getByText("Tomorrow · Sunday, July 26")).toBeTruthy();
+      next();
+      expect(screen.getByRole("heading", { name: "What matters most tomorrow?" })).toBeTruthy();
+      next();
+      expect(screen.getByRole("alert").textContent).toContain("Choose your main focus");
+      planMainText("Ship the release");
+      next();
+      expect(screen.getByRole("heading", { name: "Shape tomorrow" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Save plan for tomorrow" })).toBeTruthy();
+    });
+
+    it("describes due dates against the real today and words the hint for tomorrow", () => {
+      render(
+        <TodayPlanner
+          {...tomorrowProps}
+          calendarToday="2026-07-25"
+          tasks={[
+            { ...defaultProps.tasks[0], dueDate: "2026-07-25" },
+            {
+              id: "task-2",
+              title: "Review pull request",
+              dueDate: "2026-07-26",
+              priority: "medium" as const,
+              isOverdue: false,
+              estimateMinutes: null,
+            },
+          ]}
+        />
+      );
+      next();
+      expect(screen.getByText(/If you finish one thing tomorrow, make it this\./)).toBeTruthy();
+
+      fireEvent.click(screen.getByRole("button", { name: /Choose your main task/ }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByRole("option", { name: /Review pull request.*Due tomorrow/ })).toBeTruthy();
+      expect(within(dialog).getByRole("option", { name: /Write launch brief.*Due today/ })).toBeTruthy();
+    });
+
+    it("saves tomorrow's plan as planned ahead, not done, without a streak day", async () => {
+      render(<TodayPlanner {...tomorrowProps} />);
+      next();
+      planMainText("Ship the release");
+      next();
+      fireEvent.click(screen.getByRole("button", { name: "Save plan for tomorrow" }));
+
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+      expect(upsertDayPlan.mock.calls[0][2].plan_date).toBe("2026-07-26");
+      const metadata = savedMetadata();
+      expect(typeof metadata.planned_ahead_at).toBe("string");
+      expect(metadata.ritual_completed_at).toBeNull();
+      expect(metadata.outcomes[0].title).toBe("Ship the release");
+      expect(recordStreakDay).not.toHaveBeenCalled();
+      expect(requestCalendarSync).toHaveBeenCalledTimes(1);
+    });
+
+    it("edits a planned tomorrow without confirming it", async () => {
+      render(
+        <TodayPlanner
+          {...tomorrowProps}
+          startAt="timeline"
+          initialBlocks={[aheadBlock]}
+          initialNotes={plannedAhead()}
+        />
+      );
+      expect(screen.getByRole("heading", { name: "Your plan for tomorrow" })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: /start the full daily ritual/i })).toBeNull();
+
+      // A keyboard nudge is a real change, so Save wakes up.
+      fireEvent.keyDown(screen.getByLabelText("Write launch brief, 09:00 to 10:30"), {
+        key: "ArrowDown",
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+
+      await waitFor(() => expect(upsertDayPlan).toHaveBeenCalled());
+      const metadata = savedMetadata();
+      expect(metadata.ritual_completed_at).toBeNull();
+      expect(metadata.planned_ahead_at).toBe("2026-07-24T20:00:00.000Z");
+    });
+  });
+
+  describe("check-in", () => {
+    const checkinProps = {
+      ...defaultProps,
+      flow: "checkin" as const,
+      initialBlocks: [aheadBlock],
+      initialNotes: plannedAhead(),
+    };
+
+    const answerMoodAndGratitude = () => {
+      fireEvent.click(screen.getByRole("button", { name: /good/i }));
+      next();
+      fireEvent.change(screen.getByLabelText("I'm grateful for…"), { target: { value: "Sunshine" } });
+      next();
+    };
+
+    it("asks mood and gratitude, then shows the plan made last night", () => {
+      render(<TodayPlanner {...checkinProps} />);
+      expect(screen.getByText(/Step 1 of 3/)).toBeTruthy();
+      answerMoodAndGratitude();
+      expect(screen.getByRole("heading", { name: "Your day" })).toBeTruthy();
+      expect(screen.getByText("Planned last night. Start your day with it, or adjust it first.")).toBeTruthy();
+      expect(screen.getByText("Calm and focused")).toBeTruthy();
+      expect(within(screen.getByRole("list", { name: "Timeline" })).getByText("Write launch brief")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Start my day" })).toBeTruthy();
+    });
+
+    it("Start my day confirms the plan with the new mood and gratitude and counts the streak", async () => {
+      render(<TodayPlanner {...checkinProps} />);
+      answerMoodAndGratitude();
+      fireEvent.click(screen.getByRole("button", { name: "Start my day" }));
+
+      await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
+      expect(upsertDayPlan.mock.calls[0][2].plan_date).toBe("2026-07-25");
+      expect(upsertDayPlan.mock.calls[0][2].blocks).toEqual([aheadBlock]);
+      const metadata = savedMetadata();
+      expect(metadata.mood).toBe("good");
+      expect(metadata.gratitude).toEqual(["Sunshine"]);
+      expect(typeof metadata.ritual_completed_at).toBe("string");
+      expect(metadata.planned_ahead_at).toBe("2026-07-24T20:00:00.000Z");
+      expect(recordStreakDay).toHaveBeenCalledTimes(1);
+    });
+
+    it("Adjust plan continues in the full ritual at the priorities and saves from the timeline", async () => {
+      render(<TodayPlanner {...checkinProps} />);
+      answerMoodAndGratitude();
+      fireEvent.click(screen.getByRole("button", { name: "Adjust plan" }));
+
+      expect(screen.getByRole("heading", { name: "Set your priorities" })).toBeTruthy();
+      expect(screen.getByText(/Step 4 of 5/)).toBeTruthy();
+      next();
+      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+
+      await waitFor(() => expect(recordStreakDay).toHaveBeenCalledTimes(1));
+      expect(typeof savedMetadata().ritual_completed_at).toBe("string");
+    });
+
+    it("opens an evening draft at the mood, keeping its priorities", () => {
+      sessionStorage.setItem(
+        "lifequest:today-plan:user-1:2026-07-25",
+        JSON.stringify({
+          metadata: {
+            ...createDefaultTodayPlanMetadata(),
+            outcomes: [
+              { id: "o9", role: "must_win", title: "Draft focus", task_id: null, duration_minutes: 90 },
+            ],
+            planned_ahead_at: "2026-07-24T20:00:00.000Z",
+          },
+          blocks: [aheadBlock],
+          step: "timeline",
+          flow: "tomorrow",
+        })
+      );
+      render(<TodayPlanner {...checkinProps} />);
+      expect(screen.getByRole("heading", { name: "How are you feeling right now?" })).toBeTruthy();
+      answerMoodAndGratitude();
+      expect(within(screen.getByRole("list", { name: "Priorities" })).getByText("Draft focus")).toBeTruthy();
+    });
+  });
+});
+
 describe("journalAnchorTitles", () => {
   it("tells copies with the same name apart and leaves unique names alone", () => {
     const titles = journalAnchorTitles([

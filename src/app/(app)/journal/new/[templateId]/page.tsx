@@ -8,8 +8,10 @@ import type { Database } from '@/lib/supabase/database.types'
 import { fetchInsightTagSuggestions } from '@/lib/insights'
 import { findReflectionPrompt } from '@/lib/daily-reflection'
 import { fetchChallengeContext } from '@/lib/challenge-context'
-import { dateInTimezone } from '@/lib/dates'
+import { dateInTimezone, tomorrowInTimezone } from '@/lib/dates'
 import { fetchJournalMetrics } from '@/lib/metrics'
+import { normalizeRitualSettings } from '@/lib/rituals'
+import { isPlanDateStarted } from '@/lib/day-plans'
 import { CHALLENGE_REFLECTION_TEMPLATE_ID } from '@/lib/challenge-rules'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DIARY_PATH, DIARY_TEMPLATE_ID, findDiaryEntryForDay } from '@/lib/diary'
@@ -65,6 +67,23 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
   const templateFields = (fields as TemplateField[]) ?? []
   const today = dateInTimezone(new Date(), timezone)
 
+  // After a new Evening Review, the completion page leads to planning
+  // tomorrow, unless the Daily Plan ritual is switched off.
+  const { data: ritualRows } = await supabase.from('ritual_settings').select('*')
+  const rituals = normalizeRitualSettings(ritualRows)
+  let nextAction: { href: string; label: string } | null = null
+  if (rituals.evening_review.templateId === templateId && rituals.daily_plan.enabled) {
+    const tomorrowPlanned = await isPlanDateStarted(
+      supabase as unknown as SupabaseClient,
+      user.id,
+      tomorrowInTimezone(timezone)
+    ).catch(() => false)
+    nextAction = {
+      href: '/plan?day=tomorrow',
+      label: tomorrowPlanned ? "Open tomorrow's plan" : 'Plan tomorrow',
+    }
+  }
+
   // One diary entry a day: opening the Diary again continues today's.
   const isDiary = templateId === DIARY_TEMPLATE_ID
   if (isDiary) {
@@ -96,6 +115,7 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
       linkedMetrics={linkedMetrics}
       firstEntry={firstEntry === '1'}
       prompt={challengePrompt ?? findReflectionPrompt(prompt)?.text ?? null}
+      nextAction={nextAction}
       returnTo={
         challenge
           ? { href: `/challenges/${challenge.templateId}`, label: 'Back to the challenge' }

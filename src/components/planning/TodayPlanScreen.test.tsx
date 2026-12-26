@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TodayPlanScreen } from './TodayPlanScreen'
+import { createDefaultTodayPlanMetadata, serializeTodayPlanNotes } from '@/lib/today-plan'
 
-const mocks = vi.hoisted(() => ({ calendarSyncEnabled: vi.fn(async () => true), from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '' }))
+const mocks = vi.hoisted(() => ({ calendarSyncEnabled: vi.fn(async () => true), from: vi.fn(), profile: { timezone: 'UTC', onboarding_complete: true }, failedTable: '',
+  eqCalls: [] as Array<[string, string, unknown]>, planRow: { blocks: [{ id: 'block-1' }], notes: 'Keep these notes' } as unknown }))
 vi.mock('next/navigation', () => ({ redirect: (path: string) => { throw new Error(`redirect:${path}`) } }))
 vi.mock('@/lib/admin', () => ({ showAdminUi: async () => true }))
 vi.mock('@/lib/integrations/google-calendar/enabled', () => ({ calendarSyncEnabled: mocks.calendarSyncEnabled }))
@@ -14,13 +16,17 @@ const savedBlock = { id: 'block-1', title: 'Existing task', start_time: '09:00',
 
 beforeEach(() => {
   mocks.failedTable = ''
+  mocks.eqCalls.length = 0
+  mocks.planRow = { blocks: [savedBlock], notes: 'Keep these notes' }
   mocks.from.mockImplementation((table: string) => {
     const data = table === 'profiles' ? mocks.profile
-      : table === 'day_plans' ? { blocks: [savedBlock], notes: 'Keep these notes' }
+      : table === 'day_plans' ? mocks.planRow
         : table === 'tasks' ? [{ id: 'task-1', title: 'Existing task', priority: 'high', due_date: null, estimate_minutes: 60 }]
           : []
     const builder = {
-      select: () => builder, eq: () => builder, order: () => builder,
+      select: () => builder,
+      eq: (column: string, value: unknown) => { mocks.eqCalls.push([table, column, value]); return builder },
+      order: () => builder,
       is: () => builder, neq: () => builder,
       limit: () => builder, or: () => builder, maybeSingle: () => builder,
       then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: table === mocks.failedTable ? { message: 'offline' } : null }).then(resolve),
@@ -30,6 +36,8 @@ beforeEach(() => {
 })
 
 describe('shared Daily Planner screen', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('loads the same tasks, plan, notes and task links in public and Work views', async () => {
     const publicScreen = await TodayPlanScreen({ requestedStep: 'timeline' })
     const workScreen = await TodayPlanScreen({ requestedStep: 'timeline', embedded: true, returnHref: '/admin/work' })
@@ -52,6 +60,66 @@ describe('shared Daily Planner screen', () => {
     expect((await TodayPlanScreen({})).props.calendarEventsEnabled).toBe(true)
     mocks.calendarSyncEnabled.mockResolvedValueOnce(false)
     expect((await TodayPlanScreen({})).props.calendarEventsEnabled).toBe(false)
+  })
+
+  it('plans tomorrow in the profile timezone and reads that day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T21:00:00Z') })
+    mocks.planRow = null
+    const screen = await TodayPlanScreen({ day: 'tomorrow' })
+
+    expect(screen.props.date).toBe('2026-12-21')
+    expect(screen.props.dateLabel).toBe('Tomorrow · Monday, December 21')
+    expect(screen.props.flow).toBe('tomorrow')
+    // Due labels read against the real today, not the planned day.
+    expect(screen.props.calendarToday).toBe('2026-12-20')
+    expect(screen.props.startAt).toBeUndefined()
+    expect(mocks.eqCalls).toContainEqual(['day_plans', 'plan_date', '2026-12-21'])
+    expect(mocks.eqCalls).toContainEqual(['habit_logs', 'log_date', '2026-12-21'])
+    expect(mocks.eqCalls).toContainEqual(['journal_entries', 'entry_date', '2026-12-21'])
+  })
+
+  it('opens a planned tomorrow on the timeline', async () => {
+    const screen = await TodayPlanScreen({ day: 'tomorrow' })
+    expect(screen.props.flow).toBe('tomorrow')
+    expect(screen.props.startAt).toBe('timeline')
+  })
+
+  it('opens the check-in for a plan made the evening before', async () => {
+    mocks.planRow = {
+      blocks: [savedBlock],
+      notes: serializeTodayPlanNotes({ ...createDefaultTodayPlanMetadata(), planned_ahead_at: '2026-12-19T20:00:00Z' }),
+    }
+    const screen = await TodayPlanScreen({})
+    expect(screen.props.flow).toBe('checkin')
+    expect(screen.props.startAt).toBeUndefined()
+  })
+
+  it('sorts tasks overdue for tomorrow first, then those due tomorrow', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T10:00:00Z') })
+    mocks.from.mockImplementation((table: string) => {
+      const data = table === 'profiles' ? mocks.profile
+        : table === 'tasks' ? [
+          { id: 'later', title: 'Later', priority: 'high', due_date: '2026-12-25', estimate_minutes: null },
+          { id: 'due', title: 'Due tomorrow', priority: 'low', due_date: '2026-12-21', estimate_minutes: null },
+          { id: 'over', title: 'Due today', priority: 'low', due_date: '2026-12-20', estimate_minutes: null },
+        ]
+          : table === 'day_plans' ? null : []
+      const builder = {
+        select: () => builder, eq: () => builder, order: () => builder, is: () => builder, neq: () => builder,
+        limit: () => builder, or: () => builder, maybeSingle: () => builder,
+        then: (resolve: (value: unknown) => unknown) => Promise.resolve({ data, error: null }).then(resolve),
+      }
+      return builder
+    })
+    const screen = await TodayPlanScreen({ day: 'tomorrow' })
+    expect(screen.props.tasks.map((task: { id: string }) => task.id)).toEqual(['over', 'due', 'later'])
+    expect(screen.props.tasks[0].isOverdue).toBe(true)
+  })
+
+  it('keeps today as it was without a day', async () => {
+    const screen = await TodayPlanScreen({})
+    expect(screen.props.flow).toBe('today')
+    expect(screen.props.startAt).toBe('timeline')
   })
 
   it.each(['day_plans', 'tasks', 'profiles'])('refuses to offer an empty replacement when %s fails to load', async (table) => {

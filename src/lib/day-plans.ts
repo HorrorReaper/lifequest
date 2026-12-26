@@ -1,6 +1,7 @@
 import { SupabaseClient } from "@supabase/supabase-js";
 import { DayPlan, DayPlanBlock } from "./types";
 import { format, addDays } from "date-fns";
+import { isPlanStarted, parseTodayPlanNotes } from "./today-plan";
 
 export function tomorrowDate(): string {
   return format(addDays(new Date(), 1), "yyyy-MM-dd");
@@ -73,4 +74,25 @@ export function plannedTaskIds(blocks: readonly DayPlanBlock[] | null | undefine
     }
   }
   return ids;
+}
+
+/** Whether the user's plan for `planDate` is started (see isPlanStarted). Throws when the read fails. */
+export async function isPlanDateStarted(
+  supabase: SupabaseClient,
+  userId: string,
+  planDate: string
+): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("day_plans")
+    .select("blocks,notes")
+    .eq("user_id", userId)
+    .eq("plan_date", planDate)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return false;
+  const row = data as { blocks?: unknown; notes?: string | null };
+  return isPlanStarted(
+    Array.isArray(row.blocks) ? row.blocks : [],
+    parseTodayPlanNotes(row.notes ?? null).metadata
+  );
 }

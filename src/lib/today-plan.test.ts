@@ -37,6 +37,7 @@ import {
   timelineSegments,
   TIMELINE_PX_PER_MINUTE,
   type TodayPlanAnchor,
+  isPlanStarted,
 } from "@/lib/today-plan";
 
 describe("today plan notes", () => {
@@ -1207,5 +1208,40 @@ describe("fixed spans (calendar events)", () => {
       startMinutes: 420,
       endMinutes: 1020,
     });
+  });
+});
+
+describe("planned_ahead_at", () => {
+  it("defaults to null and survives a round trip", () => {
+    const metadata = createDefaultTodayPlanMetadata();
+    expect(metadata.planned_ahead_at).toBeNull();
+    const stamped = { ...metadata, planned_ahead_at: "2026-12-20T20:15:00.000Z" };
+    expect(parseTodayPlanNotes(serializeTodayPlanNotes(stamped)).metadata?.planned_ahead_at).toBe(
+      "2026-12-20T20:15:00.000Z"
+    );
+  });
+
+  it("reads anything but a string as null", () => {
+    const notes = serializeTodayPlanNotes({
+      ...createDefaultTodayPlanMetadata(),
+      planned_ahead_at: 42 as unknown as string,
+    });
+    expect(parseTodayPlanNotes(notes).metadata?.planned_ahead_at).toBeNull();
+  });
+});
+
+describe("isPlanStarted", () => {
+  const empty = createDefaultTodayPlanMetadata();
+  const block = { id: "b1", start_time: "09:00", end_time: "10:00", title: "Write", category: "deep_work" };
+
+  it("is false for no row and for an empty plan", () => {
+    expect(isPlanStarted([], null)).toBe(false);
+    expect(isPlanStarted([], empty)).toBe(false);
+  });
+
+  it("is true with a block, a planned-ahead stamp or a confirmed ritual", () => {
+    expect(isPlanStarted([block], null)).toBe(true);
+    expect(isPlanStarted([], { ...empty, planned_ahead_at: "2026-12-20T20:00:00Z" })).toBe(true);
+    expect(isPlanStarted([], { ...empty, ritual_completed_at: "2026-12-21T07:00:00Z" })).toBe(true);
   });
 });

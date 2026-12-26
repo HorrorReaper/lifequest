@@ -222,3 +222,25 @@ describe('formatRelativeMinutes', () => {
     expect(formatRelativeMinutes(-3)).toBe('0 min')
   })
 })
+
+describe('nextUpFor, plan tomorrow', () => {
+  const base = { nowMinutes: at('21:00'), openTaskCount: 0, openHabits: 0 }
+
+  it('comes after a due evening review and before the rest, without blocks', () => {
+    expect(nextUpFor({ ...base, blocks: [], eveningReviewDue: true, planTomorrowDue: true }).kind).toBe('evening-review')
+    expect(nextUpFor({ ...base, blocks: [], planTomorrowDue: true }).kind).toBe('plan-tomorrow')
+    expect(nextUpFor({ ...base, blocks: [], openTaskCount: 3, dueTodayCount: 2, planTomorrowDue: true }).kind).toBe('plan-tomorrow')
+  })
+
+  it('waits for a running or upcoming block, then comes before what the day left open', () => {
+    const evening = block('read', '21:30', '22:00')
+    expect(nextUpFor({ ...base, blocks: [evening], planTomorrowDue: true }).kind).toBe('next')
+    const open = block('write', '09:00', '10:00', { taskId: 't1', taskCompleted: false })
+    expect(nextUpFor({ ...base, blocks: [open], openHabits: 2 }).kind).toBe('open-after-plan')
+    expect(nextUpFor({ ...base, blocks: [open], openHabits: 2, planTomorrowDue: true }).kind).toBe('plan-tomorrow')
+  })
+
+  it('is not offered when not due', () => {
+    expect(nextUpFor({ ...base, blocks: [] }).kind).not.toBe('plan-tomorrow')
+  })
+})

@@ -23,6 +23,12 @@ interface JournalCompleteProps {
   xpEarned: number
   mode: JournalCompleteMode
   returnTo?: { href: string; label: string } | null
+  /**
+   * The step that naturally follows this journal, shown first after a new
+   * entry (the Evening Review leads to planning tomorrow). It does not
+   * change where closing the form goes; that stays `returnTo`.
+   */
+  nextAction?: { href: string; label: string } | null
 }
 
 const FIRST_ENTRY_STEPS = [
@@ -94,7 +100,14 @@ function enter(delay: number, reduceMotion: boolean | null, rise = 8): MotionPro
  * latched, so a later celebration never hides it again), announces itself and
  * moves focus to the title.
  */
-export function JournalComplete({ icon, templateName, xpEarned, mode, returnTo = null }: JournalCompleteProps) {
+export function JournalComplete({
+  icon,
+  templateName,
+  xpEarned,
+  mode,
+  returnTo = null,
+  nextAction = null,
+}: JournalCompleteProps) {
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const celebrationOpen = useUserStore(
@@ -192,24 +205,41 @@ export function JournalComplete({ icon, templateName, xpEarned, mode, returnTo =
 
         <motion.div
           {...enter(1.4, reduceMotion, 0)}
-          className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row"
+          className="mt-8 flex w-full flex-col gap-3 sm:w-auto"
         >
-          {mode === 'first' ? (
-            <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
-              See your dashboard
+          {mode === 'new' && nextAction && (
+            <Button className="w-full" onClick={() => router.push(nextAction.href)}>
+              {nextAction.label}
             </Button>
-          ) : (
-            <>
-              <Button variant="outline" onClick={() => router.push('/journal')}>
-                Back to Journal
-              </Button>
-              {returnTo ? (
-                <Button onClick={() => router.push(returnTo.href)}>{returnTo.label}</Button>
-              ) : (
-                <Button onClick={() => router.push('/dashboard')}>Dashboard</Button>
-              )}
-            </>
           )}
+          <div className="flex w-full flex-col gap-3 sm:flex-row">
+            {mode === 'first' ? (
+              <Button className="w-full" onClick={() => router.push('/dashboard?welcome=1')}>
+                See your dashboard
+              </Button>
+            ) : (
+              <>
+                <Button variant="outline" onClick={() => router.push('/journal')}>
+                  Back to Journal
+                </Button>
+                {returnTo ? (
+                  <Button
+                    variant={mode === 'new' && nextAction ? 'outline' : 'default'}
+                    onClick={() => router.push(returnTo.href)}
+                  >
+                    {returnTo.label}
+                  </Button>
+                ) : (
+                  <Button
+                    variant={mode === 'new' && nextAction ? 'outline' : 'default'}
+                    onClick={() => router.push('/dashboard')}
+                  >
+                    Dashboard
+                  </Button>
+                )}
+              </>
+            )}
+          </div>
         </motion.div>
       </div>
     </div>

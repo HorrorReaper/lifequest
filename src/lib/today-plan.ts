@@ -116,6 +116,11 @@ export interface TodayPlanMetadata {
    */
   shutdown_time: string;
   ritual_completed_at: string | null;
+  /**
+   * When the plan was saved from the evening flow (`/plan?day=tomorrow`).
+   * The morning check-in confirms such a plan; see planner-steps.ts.
+   */
+  planned_ahead_at: string | null;
 }
 
 export interface ParsedTodayPlanNotes {
@@ -164,6 +169,7 @@ export function createDefaultTodayPlanMetadata(): TodayPlanMetadata {
     day_end: "18:00",
     shutdown_time: "18:00",
     ritual_completed_at: null,
+    planned_ahead_at: null,
   };
 }
 
@@ -310,6 +316,8 @@ function normalizeMetadata(value: unknown): TodayPlanMetadata | null {
       typeof value.ritual_completed_at === "string"
         ? value.ritual_completed_at
         : null,
+    planned_ahead_at:
+      typeof value.planned_ahead_at === "string" ? value.planned_ahead_at : null,
   };
 }
 
@@ -1452,4 +1460,19 @@ export function formatPlanMinutes(minutes: number): string {
   if (hours === 0) return `${remainder}m`;
   if (remainder === 0) return `${hours}h`;
   return `${hours}h ${remainder}m`;
+}
+
+/**
+ * Whether a day already has a plan worth editing rather than starting:
+ * a block, a plan saved the evening before, or a confirmed ritual.
+ */
+export function isPlanStarted(
+  blocks: readonly unknown[],
+  metadata: TodayPlanMetadata | null
+): boolean {
+  return (
+    blocks.length > 0 ||
+    Boolean(metadata?.planned_ahead_at) ||
+    Boolean(metadata?.ritual_completed_at)
+  );
 }

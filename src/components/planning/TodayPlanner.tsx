@@ -47,10 +47,13 @@ import { useCalendarEvents } from "@/components/planning/useCalendarEvents";
 import {
   earlierStep,
   furthestStepFor,
-  PLANNER_STEP_IDS,
+  isPlannerFlow,
+  plannerStepsFor,
   resolvePlannerStep,
+  type PlannerFlow,
   type PlannerStepId,
 } from "@/components/planning/planner-steps";
+import { PlanOverview } from "@/components/planning/PlanOverview";
 import type {
   DayPlanBlock,
   DayPlanCategory,
@@ -105,6 +108,11 @@ export interface TodayPlannerJournal {
 interface TodayPlannerProps {
   userId: string;
   date: string;
+  /**
+   * Today's date in the user's timezone; due labels are described against
+   * it. Defaults to `date`.
+   */
+  calendarToday?: string;
   dateLabel: string;
   initialBlocks: DayPlanBlock[];
   initialNotes: string | null;
@@ -127,6 +135,12 @@ interface TodayPlannerProps {
    * ritual stays one link away.
    */
   startAt?: PlannerEntryPoint;
+  /**
+   * Which steps run: the full ritual for today (default), the evening's
+   * planning of tomorrow, or the morning check-in confirming a plan made
+   * the evening before. Chosen by the route (plannerEntryFor).
+   */
+  flow?: PlannerFlow;
   /** Embed the same planner inside Work without a second main landmark. */
   embedded?: boolean;
   returnHref?: string;
@@ -140,6 +154,8 @@ interface PlannerDraft {
 /** What sessionStorage holds: the plan, and the step it was left on. */
 interface StoredDraft extends PlannerDraft {
   step: PlannerStepId | null;
+  /** The flow the draft was left in; drafts from before flows existed have none. */
+  flow: PlannerFlow | null;
 }
 
 const STEP_COPY: Record<
@@ -171,21 +187,25 @@ const STEP_COPY: Record<
     title: "Schedule your day",
     description: "",
   },
+  overview: {
+    label: "Your day",
+    title: "Your day",
+    description: "Planned last night. Start your day with it, or adjust it first.",
+  },
 };
 
-const STEPS = PLANNER_STEP_IDS.map((id) => ({ id, ...STEP_COPY[id] }));
+/** Titles the evening's planning of tomorrow asks instead of today's. */
+const TOMORROW_TITLES: Partial<Record<PlannerStepId, string>> = {
+  intention: "What should guide tomorrow?",
+  priorities: "What matters most tomorrow?",
+  timeline: "Shape tomorrow",
+};
 
-/**
- * Where each step sits in STEPS.
- *
- * Steps have been inserted into and taken out of this flow; naming them
- * keeps every check below to the step it means rather than a number.
- */
-const MOOD_STEP = PLANNER_STEP_IDS.indexOf("mood");
-const GRATITUDE_STEP = PLANNER_STEP_IDS.indexOf("gratitude");
-const INTENTION_STEP = PLANNER_STEP_IDS.indexOf("intention");
-const OUTCOMES_STEP = PLANNER_STEP_IDS.indexOf("priorities");
-const TIMELINE_STEP = PLANNER_STEP_IDS.indexOf("timeline");
+function stepCopy(flow: PlannerFlow, id: PlannerStepId) {
+  const copy = STEP_COPY[id];
+  const title = flow === "tomorrow" ? TOMORROW_TITLES[id] ?? copy.title : copy.title;
+  return { ...copy, title };
+}
 
 /**
  * The timeline always shows the whole day. The planner used to ask for day
@@ -267,7 +287,7 @@ function draftKey(userId: string, date: string) {
  */
 export function normalizeDraft(value: unknown): StoredDraft | null {
   if (typeof value !== "object" || value === null) return null;
-  const candidate = value as Partial<PlannerDraft> & { step?: unknown };
+  const candidate = value as Partial<PlannerDraft> & { step?: unknown; flow?: unknown };
   if (!Array.isArray(candidate.blocks) || !candidate.metadata) return null;
 
   const metadata = parseTodayPlanNotes(
@@ -286,7 +306,12 @@ export function normalizeDraft(value: unknown): StoredDraft | null {
   });
 
   return metadata
-    ? { metadata, blocks, step: resolvePlannerStep(candidate.step) }
+    ? {
+        metadata,
+        blocks,
+        step: resolvePlannerStep(candidate.step),
+        flow: isPlannerFlow(candidate.flow) ? candidate.flow : null,
+      }
     : null;
 }
 
@@ -316,6 +341,7 @@ function taskBlock(
 export function TodayPlanner({
   userId,
   date,
+  calendarToday,
   dateLabel,
   initialBlocks,
   initialNotes,
@@ -325,6 +351,7 @@ export function TodayPlanner({
   workoutsEnabled,
   calendarEventsEnabled = false,
   startAt,
+  flow: initialFlow = "today",
   embedded = false,
   returnHref = "/dashboard",
 }: TodayPlannerProps) {
@@ -349,9 +376,13 @@ export function TodayPlanner({
   const [metadata, setMetadata] =
     useState<TodayPlanMetadata>(initialMetadata);
   const [blocks, setBlocks] = useState<DayPlanBlock[]>(initialBlocks);
-  const [step, setStep] = useState(
-    startAt === "timeline" ? TIMELINE_STEP : MOOD_STEP
+  const [flow, setFlow] = useState<PlannerFlow>(initialFlow);
+  const steps = plannerStepsFor(flow);
+  const [step, setStep] = useState(() =>
+    startAt === "timeline" ? plannerStepsFor(initialFlow).indexOf("timeline") : 0
   );
+  const stepId = steps[step];
+  const copy = stepCopy(flow, stepId);
   // Editing an existing plan: the timeline with a Save button, no steps.
   const editMode = startAt === "timeline";
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -409,11 +440,16 @@ export function TodayPlanner({
           // Back where it was left, but never past a step whose answer
           // the draft is missing. The editor has no steps to return to.
           if (!editMode) {
+            const mountSteps = plannerStepsFor(initialFlow);
+            // A draft left in another flow keeps its answers but starts this
+            // flow from the top; drafts from before flows count as today's.
+            const sameFlow = (recovered.flow ?? "today") === initialFlow;
             const resumeAt = earlierStep(
-              recovered.step ?? "mood",
-              furthestStepFor(recovered.metadata)
+              (sameFlow ? recovered.step : null) ?? mountSteps[0],
+              furthestStepFor(recovered.metadata, initialFlow),
+              initialFlow
             );
-            setStep(PLANNER_STEP_IDS.indexOf(resumeAt));
+            setStep(mountSteps.indexOf(resumeAt));
           }
         } else {
           sessionStorage.removeItem(draftKey(userId, date));
@@ -424,20 +460,19 @@ export function TodayPlanner({
     } finally {
       setDraftReady(true);
     }
-    // Restores once per user and day; editMode is fixed for the mount.
+    // Restores once per user and day; editMode and initialFlow are fixed for the mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, userId]);
 
-  const stepId = PLANNER_STEP_IDS[step];
   useEffect(() => {
     if (!draftReady) return;
     if (!isDirty) {
       sessionStorage.removeItem(draftKey(userId, date));
       return;
     }
-    const stored: StoredDraft = { ...currentDraft, step: stepId };
+    const stored: StoredDraft = { ...currentDraft, step: stepId, flow };
     sessionStorage.setItem(draftKey(userId, date), JSON.stringify(stored));
-  }, [currentDraft, date, draftReady, isDirty, stepId, userId]);
+  }, [currentDraft, date, draftReady, flow, isDirty, stepId, userId]);
 
   useEffect(() => {
     if (!isDirty) return;
@@ -705,22 +740,22 @@ export function TodayPlanner({
   }
 
   function validateCurrentStep() {
-    if (step === MOOD_STEP && !metadata.mood) {
+    if (stepId === "mood" && !metadata.mood) {
       return "Pick how you are feeling before moving on.";
     }
-    if (step === GRATITUDE_STEP && gratitudeToSave(metadata.gratitude).length === 0) {
+    if (stepId === "gratitude" && gratitudeToSave(metadata.gratitude).length === 0) {
       return "Write down one thing you are grateful for before moving on.";
     }
-    if (step === OUTCOMES_STEP && !mainOutcome?.title.trim()) {
+    if (stepId === "priorities" && !mainOutcome?.title.trim()) {
       return "Choose your main focus before moving on.";
     }
-    if (step === TIMELINE_STEP && problems.invalidBlockIds.length > 0) {
+    if (stepId === "timeline" && problems.invalidBlockIds.length > 0) {
       return "A block needs attention: every block needs a title and an end time after its start. Tap the red block to fix it.";
     }
-    if (step === TIMELINE_STEP && problems.overlappingBlockIds.length > 0) {
+    if (stepId === "timeline" && problems.overlappingBlockIds.length > 0) {
       return "Two blocks overlap. Choose “Space them out”, or change a start or end time.";
     }
-    if (step === TIMELINE_STEP && problems.fixedOverlapBlockIds.length > 0) {
+    if (stepId === "timeline" && problems.fixedOverlapBlockIds.length > 0) {
       return "A block overlaps a calendar event. Choose “Space them out”, or move the block.";
     }
     return null;
@@ -735,13 +770,13 @@ export function TodayPlanner({
     // The priorities become blocks on the way into the timeline. Safe to
     // repeat on every pass: a priority that already has a block keeps its
     // times and only follows a changed choice.
-    if (step === OUTCOMES_STEP) {
+    if (stepId === "priorities") {
       setBlocks((current) =>
         buildTodayPlanSchedule({ blocks: current, metadata })
       );
     }
     setStepError(null);
-    setStep((current) => Math.min(current + 1, STEPS.length - 1));
+    setStep((current) => Math.min(current + 1, steps.length - 1));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -769,7 +804,8 @@ export function TodayPlanner({
    * moving a block in a plan that predates the priorities step must not be
    * refused for a reason the editor never shows. The ritual timestamp is
    * kept, or set now if the plan never had one, since a saved plan is a
-   * planned day either way.
+   * planned day either way. For tomorrow's plan the ritual timestamp is left
+   * alone and the planned-ahead stamp is kept or set.
    */
   async function savePlanEdits() {
     if (savingRef.current) return;
@@ -782,11 +818,18 @@ export function TodayPlanner({
     setSaving(true);
     setSaveError(null);
     setStepError(null);
+    const now = new Date().toISOString();
+    // Tomorrow's plan is confirmed only by the morning check-in, so editing
+    // it never marks the ritual done; it stays a plan made ahead.
     const savedMetadata: TodayPlanMetadata = {
       ...metadata,
       outcomes: metadata.outcomes.filter((outcome) => outcome.title.trim()),
       ritual_completed_at:
-        metadata.ritual_completed_at ?? new Date().toISOString(),
+        flow === "tomorrow"
+          ? metadata.ritual_completed_at
+          : metadata.ritual_completed_at ?? now,
+      planned_ahead_at:
+        flow === "tomorrow" ? metadata.planned_ahead_at ?? now : metadata.planned_ahead_at,
     };
     try {
       await upsertDayPlan(supabase, userId, {
@@ -830,30 +873,15 @@ export function TodayPlanner({
     }
   }
 
-  async function commitPlan() {
-    if (savingRef.current) return;
-    // The timeline is the last step, so its checks run here instead of on
-    // the way to a review step.
-    const error = validateCurrentStep();
-    if (error) {
-      setStepError(error);
-      return;
-    }
-    if (!canCommit) {
-      setStepError(
-        "Resolve the highlighted plan issues before committing the day."
-      );
-      return;
-    }
+  /**
+   * Stores a confirmed plan: writes it, counts the day for the streak,
+   * syncs the calendar and leaves. Shared by the ritual's last step and the
+   * check-in's "Start my day"; the caller has run its own checks.
+   */
+  async function persistCommittedPlan(committedMetadata: TodayPlanMetadata) {
     savingRef.current = true;
     setSaving(true);
     setSaveError(null);
-    const committedMetadata: TodayPlanMetadata = {
-      ...metadata,
-      gratitude: gratitudeToSave(metadata.gratitude),
-      outcomes: metadata.outcomes.filter((outcome) => outcome.title.trim()),
-      ritual_completed_at: new Date().toISOString(),
-    };
 
     try {
       const saved = await upsertDayPlan(supabase, userId, {
@@ -906,6 +934,99 @@ export function TodayPlanner({
     } finally {
       setSaving(false);
     }
+  }
+
+  async function commitPlan() {
+    if (savingRef.current) return;
+    // The timeline is the last step, so its checks run here instead of on
+    // the way to a review step.
+    const error = validateCurrentStep();
+    if (error) {
+      setStepError(error);
+      return;
+    }
+    if (!canCommit) {
+      setStepError(
+        "Resolve the highlighted plan issues before committing the day."
+      );
+      return;
+    }
+    await persistCommittedPlan({
+      ...metadata,
+      gratitude: gratitudeToSave(metadata.gratitude),
+      outcomes: metadata.outcomes.filter((outcome) => outcome.title.trim()),
+      ritual_completed_at: new Date().toISOString(),
+    });
+  }
+
+  /** The check-in's "Start my day": confirms the plan made the evening before, as it is. */
+  async function startMyDay() {
+    if (savingRef.current) return;
+    await persistCommittedPlan({
+      ...metadata,
+      gratitude: gratitudeToSave(metadata.gratitude),
+      outcomes: metadata.outcomes.filter((outcome) => outcome.title.trim()),
+      ritual_completed_at: new Date().toISOString(),
+    });
+  }
+
+  /**
+   * The evening flow's last step: stores tomorrow's plan as planned ahead.
+   * Not a confirmed day, so no ritual timestamp, no streak and no XP; the
+   * morning check-in confirms it.
+   */
+  async function saveTomorrowPlan() {
+    if (savingRef.current) return;
+    const error = validateCurrentStep();
+    if (error) {
+      setStepError(error);
+      return;
+    }
+    if (!canCommit) {
+      setStepError("Resolve the highlighted plan issues before saving tomorrow's plan.");
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    setSaveError(null);
+    const plannedMetadata: TodayPlanMetadata = {
+      ...metadata,
+      outcomes: metadata.outcomes.filter((outcome) => outcome.title.trim()),
+      planned_ahead_at: metadata.planned_ahead_at ?? new Date().toISOString(),
+    };
+    try {
+      await upsertDayPlan(supabase, userId, {
+        plan_date: date,
+        blocks,
+        notes: serializeTodayPlanNotes(plannedMetadata, parsedNotes.legacyNotes),
+      });
+      sessionStorage.removeItem(draftKey(userId, date));
+      requestCalendarSync();
+      window.dispatchEvent(new CustomEvent("lifequest-data-updated"));
+      router.push(returnHref);
+      router.refresh();
+    } catch (error) {
+      console.error("Failed to save tomorrow's plan", error);
+      setSaveError(
+        "Your plan is still safe in this tab, but it could not be saved. Check your connection and retry."
+      );
+      requestAnimationFrame(() =>
+        document
+          .getElementById("plan-save-error")
+          ?.scrollIntoView?.({ block: "center", behavior: "smooth" })
+      );
+      savingRef.current = false;
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /** The check-in's "Adjust plan": the full ritual from the priorities, answers kept. */
+  function adjustPlan() {
+    setStepError(null);
+    setFlow("today");
+    setStep(plannerStepsFor("today").indexOf("priorities"));
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   const journalTitles = journalAnchorTitles(journals);
@@ -992,8 +1113,8 @@ export function TodayPlanner({
     </span>
   ) : (
     <span className="text-right text-sm font-medium text-muted-foreground">
-      <span className="hidden sm:inline">{STEPS[step].label} · </span>
-      Step {step + 1} of {STEPS.length}
+      <span className="hidden sm:inline">{copy.label} · </span>
+      Step {step + 1} of {steps.length}
     </span>
   );
 
@@ -1003,10 +1124,10 @@ export function TodayPlanner({
         type="button"
         variant="ghost"
         size="lg"
-        onClick={step === MOOD_STEP || editMode ? requestClose : goBack}
+        onClick={step === 0 || editMode ? requestClose : goBack}
       >
         <ArrowLeft className="mr-1.5 size-4" />
-        {step === MOOD_STEP || editMode ? "Dashboard" : "Back"}
+        {step === 0 || editMode ? "Dashboard" : "Back"}
       </Button>
 
       {editMode ? (
@@ -1020,19 +1141,23 @@ export function TodayPlanner({
           <Check className="mr-1.5 size-4" />
           {saving ? "Saving…" : isDirty ? "Save plan" : "Saved"}
         </Button>
-      ) : step < STEPS.length - 1 ? (
+      ) : step < steps.length - 1 ? (
         <Button type="button" size="lg" onClick={goNext} className="h-12">
           Next
           <ArrowRight className="ml-1.5 size-4" />
         </Button>
+      ) : flow === "tomorrow" ? (
+        <Button type="button" size="lg" onClick={() => void saveTomorrowPlan()} disabled={saving} className="h-12">
+          <Check className="mr-1.5 size-4" />
+          {saving ? "Saving…" : saveError ? "Retry save" : "Save plan for tomorrow"}
+        </Button>
+      ) : flow === "checkin" ? (
+        <Button type="button" size="lg" onClick={() => void startMyDay()} disabled={saving} className="h-12">
+          <Check className="mr-1.5 size-4" />
+          {saving ? "Saving…" : saveError ? "Retry save" : "Start my day"}
+        </Button>
       ) : (
-        <Button
-          type="button"
-          size="lg"
-          onClick={() => void commitPlan()}
-          disabled={saving}
-          className="h-12"
-        >
+        <Button type="button" size="lg" onClick={() => void commitPlan()} disabled={saving} className="h-12">
           <Check className="mr-1.5 size-4" />
           {saving ? "Saving…" : saveError ? "Retry save" : "Save plan"}
         </Button>
@@ -1045,10 +1170,14 @@ export function TodayPlanner({
       embedded={embedded}
       closeLabel="Close daily planning"
       onClose={requestClose}
-      title={editMode ? "Edit today's plan" : "Today's Plan"}
+      title={
+        editMode
+          ? flow === "tomorrow" ? "Edit tomorrow's plan" : "Edit today's plan"
+          : flow === "tomorrow" ? "Tomorrow's Plan" : "Today's Plan"
+      }
       subtitle={dateLabel}
       status={headerStatus}
-      stepCount={STEPS.length}
+      stepCount={steps.length}
       activeStep={step}
       hideProgress={editMode}
       footer={footerActions}
@@ -1078,16 +1207,18 @@ export function TodayPlanner({
             id={`planner-step-${step}`}
             className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]"
           >
-            {editMode ? "Your plan for today" : STEPS[step].title}
+            {editMode
+              ? flow === "tomorrow" ? "Your plan for tomorrow" : "Your plan for today"
+              : copy.title}
           </h1>
-          {(editMode || STEPS[step].description) && (
+          {(editMode || copy.description) && (
             <p className="mt-2 text-base leading-relaxed text-muted-foreground">
               {editMode
                 ? "Move, lengthen or add blocks, then save. Tap a block for exact times."
-                : STEPS[step].description}
+                : copy.description}
             </p>
           )}
-          {editMode && (
+          {editMode && flow !== "tomorrow" && (
             <p className="mt-2 text-sm">
               <Link
                 href="?step=ritual"
@@ -1103,7 +1234,7 @@ export function TodayPlanner({
           )}
         </div>
 
-        {step === MOOD_STEP && (
+        {stepId === "mood" && (
           <div className="mx-auto grid w-full max-w-2xl gap-5">
             <Card className="rounded-3xl">
               <CardContent className="space-y-4 p-5 sm:p-6">
@@ -1177,7 +1308,7 @@ export function TodayPlanner({
           </div>
         )}
 
-        {step === GRATITUDE_STEP && (
+        {stepId === "gratitude" && (
           <PlanGratitude
             lines={metadata.gratitude}
             onChange={(gratitude) => updateMetadata({ gratitude })}
@@ -1187,7 +1318,7 @@ export function TodayPlanner({
           />
         )}
 
-        {step === INTENTION_STEP && (
+        {stepId === "intention" && (
           <div className="mx-auto grid w-full max-w-2xl gap-5">
             <Card className="rounded-3xl">
               <CardContent className="space-y-3 p-5 sm:p-6">
@@ -1195,7 +1326,7 @@ export function TodayPlanner({
                     it on screen would be noise -- but the field still needs
                     a name for anyone not reading the heading. */}
                 <label htmlFor="plan-intention" className="sr-only">
-                  What should guide today?
+                  {copy.title}
                 </label>
                 <Textarea
                   id="plan-intention"
@@ -1215,11 +1346,12 @@ export function TodayPlanner({
           </div>
         )}
 
-        {step === OUTCOMES_STEP && (
+        {stepId === "priorities" && (
           <TodayPriorities
             outcomes={metadata.outcomes}
             tasks={taskList}
-            today={date}
+            today={calendarToday ?? date}
+            day={flow === "tomorrow" ? "tomorrow" : "today"}
             mainMissing={Boolean(stepError) && !mainOutcome?.title.trim()}
             creatingRole={creatingRole}
             createError={createTaskError}
@@ -1235,7 +1367,7 @@ export function TodayPlanner({
           />
         )}
 
-        {step === TIMELINE_STEP && (
+        {stepId === "timeline" && (
           <div className="w-full max-w-3xl space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
               <Button
@@ -1354,6 +1486,16 @@ export function TodayPlanner({
           </div>
         )}
 
+        {stepId === "overview" && (
+          <PlanOverview
+            intention={metadata.intention}
+            outcomes={metadata.outcomes}
+            blocks={blocks}
+            onAdjust={adjustPlan}
+            disabled={saving}
+          />
+        )}
+
       </section>
 
       {stepError && (
@@ -1404,7 +1546,7 @@ export function TodayPlanner({
         dayEnd={FULL_DAY_END}
         fixedEvents={fixedEvents}
         allowFlexible={false}
-        today={date}
+        today={calendarToday ?? date}
         tasks={taskList}
         habits={habits}
         journals={journals}

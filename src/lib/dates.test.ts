@@ -8,6 +8,7 @@ import {
   hourInTimezone,
   localDateKey,
   parseLocalDate,
+  tomorrowInTimezone,
   weekStart,
   weekdayOf,
 } from '@/lib/dates'
@@ -113,5 +114,18 @@ describe('weekStart', () => {
 
   it('crosses month and year boundaries on day numbers', () => {
     expect(weekStart('2026-01-01')).toBe('2025-12-29')
+  })
+})
+
+describe('tomorrowInTimezone', () => {
+  it('is the calendar day after today in the given zone', () => {
+    // 23:30 UTC on Dec 20 is already Dec 21 in Berlin, so tomorrow there is Dec 22.
+    const now = new Date('2026-12-20T23:30:00Z')
+    expect(tomorrowInTimezone('UTC', now)).toBe('2026-12-21')
+    expect(tomorrowInTimezone('Europe/Berlin', now)).toBe('2026-12-22')
+  })
+
+  it('crosses a month and a year', () => {
+    expect(tomorrowInTimezone('UTC', new Date('2026-12-31T12:00:00Z'))).toBe('2027-01-01')
   })
 })

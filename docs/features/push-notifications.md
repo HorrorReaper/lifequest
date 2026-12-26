@@ -51,6 +51,8 @@ A user is due when all of these hold:
 - Today's plan is not committed: no `day_plans` row for their local today whose planner metadata has `ritual_completed_at` set, the same test as the dashboard prompt. A plan note that cannot be read counts as not committed.
 - They were not reminded for that local day yet.
 
+A plan saved the evening before (`/plan?day=tomorrow`) is not confirmed until the morning check-in, so it still gets the morning reminder, and `/plan` then opens the check-in.
+
 The dashboard holds the Daily Plan prompt back on Mondays while the Weekly Plan is open; the push does not, and reminds about the daily plan regardless.
 
 ### Evening: the evening review

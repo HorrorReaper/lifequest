@@ -16,8 +16,10 @@ import { cn } from "@/lib/utils";
 interface TodayPrioritiesProps {
   outcomes: TodayPlanOutcome[];
   tasks: TodayPlannerTask[];
-  /** The day being planned, as a date key; due dates are described against it. */
+  /** Today's date key; due dates are described against it. */
   today: string;
+  /** Which day is being planned; only the main-focus hint changes. */
+  day?: "today" | "tomorrow";
   /** Set while "Next" was refused for want of a main focus. */
   mainMissing: boolean;
   creatingRole: DayPlanOutcomeRole | null;
@@ -49,6 +51,7 @@ export function TodayPriorities({
   outcomes,
   tasks,
   today,
+  day = "today",
   mainMissing,
   creatingRole,
   createError,
@@ -164,7 +167,7 @@ export function TodayPriorities({
                 Choose your main task
               </span>
               <span className="mt-1.5 block text-sm text-muted-foreground">
-                Required. If you finish one thing today, make it this.
+                Required. If you finish one thing {day}, make it this.
               </span>
             </span>
           )}
