@@ -18,7 +18,7 @@ export default function PrivacyPage() {
             LifeQuest
           </Link>
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Privacy Policy</h1>
-          <p className="text-sm text-muted-foreground">Last updated: July 11, 2026</p>
+          <p className="text-sm text-muted-foreground">Last updated: December 26, 2026</p>
           <p className="text-base leading-7 text-muted-foreground">
             This policy explains what LifeQuest processes when you use the application, why it is needed, and which choices you have. LifeQuest is operated by Patrick Eger in Germany.
           </p>
