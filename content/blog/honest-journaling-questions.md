@@ -5,7 +5,6 @@ topic: Journaling
 date: 2026-12-26
 cover: cover.png
 coverAlt: An open journal with a question mark on its page, in front of hills and a rising sun
-draft: true
 ---
 
 If you have ever come across journaling, you probably thought it was like writing a diary: "Dear diary, today I did X and then Y…"

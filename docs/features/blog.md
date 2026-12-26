@@ -41,7 +41,7 @@ The text starts here.
 
 The text is GitHub-flavoured Markdown. Headings start at `##`; a `#` is shown as `##` because the title is the page's only `h1`. HTML is dropped. An image names its file only, without a folder, and gets a description in the square brackets. Links to our own pages are written as `/blog/other-article`; `http(s)` links open in a new tab.
 
-For a text that was published elsewhere first, search engines may prefer the older copy. Publish a revised, fuller version here and shorten the other one to a teaser with a link.
+For a text that was published elsewhere first, search engines may prefer the older copy. Publish a revised, fuller version here. Shortening the other one to a teaser with a link helps further but is optional: `honest-journaling-questions.md` is a revised version of a Substack post that stays online in full.
 
 ## Drafts
 

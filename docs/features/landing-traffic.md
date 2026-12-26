@@ -4,7 +4,7 @@ Anonymous traffic numbers for the public landing page (`/`): visits, where they 
 
 There is no third-party tracker, no cookie and nothing in local or session storage, so the landing page needs no consent banner for it.
 
-The privacy policy (`src/app/privacy/page.tsx`, section 7) describes the counting in plain words for visitors.
+The privacy policy (`src/app/privacy/page.tsx`, section 7) describes the counting on the landing page and the blog in plain words for visitors.
 
 ## Trail landing page
 
