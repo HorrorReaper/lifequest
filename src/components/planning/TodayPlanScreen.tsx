@@ -238,6 +238,7 @@ export async function TodayPlanScreen({
       userId={user.id}
       date={planDate}
       calendarToday={calendarToday}
+      timezone={timezone}
       dateLabel={day === "tomorrow" ? `Tomorrow · ${formatPlanDate(planDate)}` : formatPlanDate(planDate)}
       initialBlocks={blocks}
       initialNotes={plan?.notes ?? null}
