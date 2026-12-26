@@ -53,7 +53,7 @@ The dashboard server page loads the initial authenticated snapshot. Client widge
 
 ### Greeting and progression
 
-The dashboard is ordered by the day's work (`src/app/(app)/dashboard/page.tsx`): greeting and date, Next up, Today's Plan, Habits, Tasks, and only then the journal nudge, challenge cards, goals, scorecard, reflection and quests. Challenge cards used to sit above the plan and push the first work action off a phone screen.
+The dashboard is ordered by the day's work (`src/app/(app)/dashboard/page.tsx`): greeting and date, Next up, This week, Today's Plan, Habits, Tasks, and only then the journal nudge, challenge cards, goals, scorecard, reflection and quests. Challenge cards used to sit above the plan and push the first work action off a phone screen.
 
 The top is `DashboardGreeting` (`src/components/dashboard/DashboardGreeting.tsx`): a hero 160px tall (176px from `sm`) with a small landscape (`DashboardHeroScene`), the avatar (`AvatarFigure`, see [Avatar](#avatar)) walking on its path in the gear the user wears, and over the sky today's date with, below it, the greeting for the time of day in a speech bubble the hiker says (`SpeechBubble` in `src/components/ui/speech-bubble.tsx`: a card-coloured box whose tail points right at the hiker), both in the profile timezone. The heading inside the bubble stays the page's h1. The bubble's column reaches up to the hiker's left edge (58% of the hero), so "Good afternoon, {name}" fits on two lines on a 375px phone. `greetingFor` picks "Good morning" from 05:00, "Good afternoon" from 12:00 and "Good evening" from 18:00 and through the night, from the minutes the dashboard reads on the server (`currentMinutesInTimezone`); without them it says "Welcome back". The greeting deliberately carries no status chips: the day's state is the next-up card's job.
 
@@ -118,6 +118,7 @@ The sections with a page of their own have no "Manage …" / "Open …" / "All �
 
 | Section | Opens |
 | --- | --- |
+| This week | `/journal/[entryId]` (the week's Weekly Plan entry) |
 | Today's Plan | `/plan` (or the Work planner when embedded there) |
 | Habits | `/habits` |
 | Tasks | `/tasks` |
@@ -132,6 +133,14 @@ A click on one of the section's own controls does not navigate: check-offs, the 
 The Scorecard (`src/components/dashboard/ScorecardSection.tsx`) lists every metric, with or without a target ("Your metrics: log a number, see where you stand."). A row's name and value are one link to `/journal/metrics/[metricId]?from=home`; the round "+" (`aria-label="Log {name}"`) opens `MetricLogDialog` for that metric, which writes today's value (`today` from the profile time zone, passed down by `src/app/(app)/dashboard/page.tsx`) and refreshes the page. A row with a target shows `value of target unit` (`1 of at most 2 cups` for limits), a progress bar and a green/red colour; a row without one shows only the value and its date, and a metric with no value yet reads "No value yet" in neutral colours, never as a miss. The header count "N of M met" counts only rows with a target and is hidden when none has one. With no metrics at all the section shows the "Track a number over time" empty state (`MetricCreateLauncher`, `empty` variant) instead of disappearing; hiding it stays possible through the section switches. The dashboard no longer reads `metric_targets` or the old field-based metrics.
 
 The single "Metric" chart section (`MetricDashboardWidget`) charts the last 180 days of the first metric that has a value in that window (otherwise the first metric) and links to that metric's page. The log dialog's "Open {name} ›" link also closes the dialog, because the dashboard keeps it mounted during client navigation.
+
+### This week
+
+`ThisWeekSection` (`src/components/dashboard/ThisWeekSection.tsx`) keeps the Weekly Plan in sight from Monday to Sunday: the theme of the week and, numbered below it, up to three outcomes. The dashboard reads them with `fetchWeeklyPlan` (`src/lib/weekly-plan.ts`) from the user's latest complete Weekly Plan entry of the week, in the profile timezone. Which answers count is marked on the template's fields (`config.weeklyRole`, see [Data model](../backend/data-model.md)). Each answer shows as one line of at most 160 characters. Outcomes cannot be checked off here; clicking the section opens the entry.
+
+- **No plan yet:** "No plan for this week yet." with a "Plan the week" button. It shows from Monday to Saturday, because the Weekly Plan prompt only opens on its configured weekday. On Sunday it is hidden (`weeklyPlanHref`): an entry counts for the week it is dated in, so a plan written then would belong to the week that ends that night. With the Weekly Plan ritual switched off at `/admin/rituals`, the section is hidden instead; an existing plan still shows.
+- **Hidden:** when the template has no marked fields (for example before the migration ran), the entry has no marked answers, or a read failed. A failed read logs "Weekly plan could not be loaded".
+- **Setting:** `this_week` in `DASHBOARD_SECTIONS`. While it is off, the plan is not read.
 
 ### Section headers with a figure
 

@@ -2056,6 +2056,45 @@ describe("TodayPlanner carry-over", () => {
   });
 });
 
+describe("TodayPlanner weekly outcomes", () => {
+  const tomorrowProps = {
+    ...defaultProps,
+    date: "2026-07-26",
+    calendarToday: "2026-07-25",
+    dateLabel: "Tomorrow · Sunday, July 26",
+    flow: "tomorrow" as const,
+    weeklyOutcomes: ["Launch the beta", "Three workouts"],
+  };
+  const next = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  const tap = (name: string) =>
+    fireEvent.click(within(screen.getByRole("region", { name: "This week" })).getByRole("button", { name }));
+
+  it("saves tapped outcomes as text priorities with the slot's default length", async () => {
+    render(<TodayPlanner {...tomorrowProps} />);
+    next();
+    tap("Launch the beta");
+    tap("Three workouts");
+    expect(screen.queryByRole("region", { name: "This week" })).toBeNull();
+    next();
+    fireEvent.click(screen.getByRole("button", { name: "Save plan for tomorrow" }));
+
+    await waitFor(() => expect(upsertDayPlan).toHaveBeenCalled());
+    const notes = upsertDayPlan.mock.calls[0][2].notes as string;
+    const { outcomes } = JSON.parse(notes.slice(notes.indexOf(":") + 1)).metadata;
+    expect(outcomes).toContainEqual(expect.objectContaining({ role: "must_win", title: "Launch the beta", task_id: null, duration_minutes: 90 }));
+    expect(outcomes).toContainEqual(expect.objectContaining({ role: "progress", title: "Three workouts", task_id: null, duration_minutes: 60 }));
+  });
+
+  it("does not count the offer itself as an unsaved change", () => {
+    render(<TodayPlanner {...tomorrowProps} />);
+    next();
+    expect(screen.getByRole("region", { name: "This week" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close daily planning" }));
+    expect(screen.queryByText("Leave daily planning?")).toBeNull();
+    expect(push).toHaveBeenCalledWith("/dashboard");
+  });
+});
+
 describe("journalAnchorTitles", () => {
   it("tells copies with the same name apart and leaves unique names alone", () => {
     const titles = journalAnchorTitles([

@@ -24,11 +24,12 @@ Each outcome can include a duration and a linked existing task. The plan metadat
 
 ### Priorities step
 
-`src/components/planning/TodayPriorities.tsx` renders the step as an overview with no form on it. There are three rows, plus the carry-over suggestions and hint when the planner carries a day over (see [Carry-over](#carry-over)). They are separated by hairlines rather than boxed in cards, so the main focus visibly outweighs the rest:
+`src/components/planning/TodayPriorities.tsx` renders the step as an overview with no form on it. There are three rows, plus the carry-over suggestions and hint when the planner carries a day over (see [Carry-over](#carry-over)) and the week's outcomes (see [Weekly outcomes](#weekly-outcomes)). They are separated by hairlines rather than boxed in cards, so the main focus visibly outweighs the rest:
 
 - **Your main focus** (`must_win`). It has a thin primary-coloured accent on the left. The chosen title is set larger than the line under it, which shows the block length and, for a linked task, its due date (`describeTaskDue` in `src/lib/today-plan.ts`: "Due today", "Due tomorrow", "Due Aug 3", "Overdue since Jul 20"). A plain-text focus shows "Not saved as a task" instead. Empty, the row reads "Choose your main task", with "Required. If you finish one thing today, make it this." under it. "Next" without a main focus shows "Choose your main focus before moving on." and turns the accent to the destructive colour. The main focus can be changed but not removed.
 - **Also worth doing** · Optional (`progress`). Less weight: base-size title, muted empty state "Choose a second task". When filled it has a "Remove second task" button beside the row.
 - **Suggestions** (`carryOverTasks`, `carryOverLabel`; see [Carry-over](#carry-over)). Under the second task, when a slot is still free and the day carried over open tasks, a small row under the heading the caller passes in `carryOverLabel`, with one outline chip per task, its title as the whole label. A tap fills the main focus first, or the second task once the main focus is set, through `onSelectTask`. Tasks already chosen for a role are left out, and the row disappears when both slots are filled or nothing is left. Recharging is never filled from here.
+- **This week** (`weeklyOutcomes`; see [Weekly outcomes](#weekly-outcomes)). Below the suggestions and in the same style, one chip per outcome of the Weekly Plan. A tap fills the same slots, through `onUseText`.
 - **"From your Evening Review"** (`focusHint`; see [Carry-over](#carry-over)). A small primary-coloured line under a main focus the planner pre-filled from the Evening Review. It is shown only when the caller sets `focusHint`.
 - **A moment to recharge** (`health`). Its own section under a second hairline, with a leaf icon and "Make room for yourself, too.". The action button reads "Add", or the chosen activity once there is one, with "Remove recharge moment" beside it. Recovery is not a third priority level.
 
@@ -163,7 +164,15 @@ When a plan is started, `TodayPlanScreen` carries over from the day before it (`
 - **No writes and no blocks:**
   - Nothing is written before the user saves.
   - Blocks and times are not carried over.
-  - Any failed read means no carry-over, and the planner works as without it. The one exception is the `ritual_settings` read: if it fails, the planner logs "Carry-over settings could not be loaded" and still carries the open tasks, but no focus, because the Evening Review template is unknown.
+  - Any failed read means no carry-over, and the planner works as without it. The one exception is the `ritual_settings` read: if it fails, the planner logs "Planner settings could not be loaded" and still carries the open tasks, but no focus, because the Evening Review template is unknown.
+
+### Weekly outcomes
+
+The priorities step offers the outcomes of the Weekly Plan in a "This week" row. `TodayPlanScreen` reads them with `fetchWeeklyPlan` (`src/lib/weekly-plan.ts`) for the week of the planned day, so planning Monday on Sunday evening reads the new week. Unlike carry-over, they are also read for the check-in ("Adjust plan" leads to the priorities) and for the ritual over a plan made ahead. The timeline editor has no priorities step, so nothing is read for it.
+
+- A tap makes the outcome the main focus, or the second task once the main focus is set, as a text priority with the slot's default length (90 or 60 minutes). No task is created. Recharge is never filled from here, and keyboard focus moves to the filled row.
+- An outcome that is already the title of one of the day's priorities is left out. The row disappears when nothing is left or both slots are filled.
+- Without a plan for the week, or when it could not be read, there is no row. The theme is only shown on the dashboard (see [This week](./core-app.md#this-week)).
 
 ## Task manager
 
