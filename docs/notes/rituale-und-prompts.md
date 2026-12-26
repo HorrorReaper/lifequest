@@ -13,14 +13,14 @@ Die vier „automatischen“ Rituale sind Dialoge, die sich auf `/dashboard` sel
 | Daily Plan („Morning Briefing“) | `DailyPlanPrompt` | täglich ab 00:00 | `/plan` → `TodayPlanner` (5-Schritte-Wizard: Mood → Intention → Priorities → Shape your day (Timeline mit Habits und Reflexionen) → Review) | `day_plans.notes` enthält `ritual_completed_at` |
 | Evening Review („Daily Review“) | `EveningReviewPrompt` | täglich ab 20:00 | `/journal/new/<template>` | fertiger Journal-Eintrag mit dem Ziel-Template **heute** |
 | Weekly Review | `WeeklyReviewPrompt` | Sonntag ab 18:00 | `/journal/new/<template>` | fertiger Eintrag mit dem Ziel-Template in **dieser Woche** (Mo–So) |
-| Weekly Plan | `WeeklyPlanPrompt` | Montag ab 00:00 | `/journal/new/<template>` | wie Weekly Review |
+| Weekly Plan | `WeeklyPlanPrompt` | Montag ab 00:00 | `/journal/new/<template>` | fertiger Eintrag mit dem Ziel-Template für **die zu planende Woche**: Mo–Sa die laufende, am Sonntag die kommende (`weeklyPlanExists`) |
 
 Alle vier liegen in `src/components/dashboard/`, verdrahtet in `src/app/(app)/dashboard/page.tsx` (Server Component, berechnet Fenster, Erledigt-Status und Copy).
 
 ## Mechanik
 
 - **Fenster:** eine Regel für alle vier — `isRitualWindow(setting, today, nowMinutes)` = `enabled && (weekday === null || weekdayOf(today) === weekday) && nowMinutes >= fromMinutes`. Wochentag Mo = 0 … So = 6 (`weekdayOf()` in `src/lib/dates.ts`, **nie** `Date.getDay()`). Zeiten sind Minuten nach Mitternacht in der **Profil-Zeitzone**.
-- **„Not now“** wird in localStorage gemerkt: `lifequest-ritual-<ritual>-dismissed-<period>`; `period` = Datum bei den Tages-Ritualen, **Montag der Woche** bei den Wochen-Ritualen. Der Key läuft mit der nächsten Periode von selbst ab.
+- **„Not now“** wird in localStorage gemerkt: `lifequest-ritual-<ritual>-dismissed-<period>`; `period` = Datum bei den Tages-Ritualen, **Montag der Woche** bei den Wochen-Ritualen (beim Weekly Plan der geplanten Woche, am Sonntag also der nächste Montag). Der Key läuft mit der nächsten Periode von selbst ab.
 - **Abend beendet das Morning Briefing:** Der Daily Plan hat nur einen Start, kein Ende. Ab dem Start des Evening-Review-Fensters wird er nicht mehr angeboten (`isDailyPlanWindow` in `src/lib/rituals.ts`), egal ob es der erste Besuch des Tages ist oder der Plan seit dem Morgen offen war. Am Abend erscheint so nur das Evening Review. Ist das Evening Review ausgeschaltet, bleibt das Briefing den ganzen Tag.
 - **Vorrang-Regel („hold-back“):** Weekly Review hält das Evening Review zurück, Weekly Plan den Daily Plan — solange das Wochen-Fenster offen ist, kein Wochen-Eintrag existiert und ein Ziel-Template gesetzt ist. Erst nach „Not now“ oder Erledigen kommt der Tages-Prompt. Sonst würden am Sonntagabend zwei Dialoge übereinander liegen.
 - **Kein Ziel-Template** (`template_id = null`, z. B. Template gelöscht) → Prompt bleibt unsichtbar statt auf 404 zu führen.
@@ -82,7 +82,6 @@ Dateien umbenannt: `mobile-journal-*` → `journal-wizard.tsx`, `journal-navigat
 - **Spec 2:** User-Overrides für Zeiten (`profiles.ritual_overrides jsonb`, Merge in TS, Abschnitt in `/settings`).
 - **Spec 3:** Trusted Admins editieren `is_system`-Templates im Builder in place (heute nur Kopie); braucht RLS + Schutz für Felder mit bestehenden Einträgen.
 - Im Hub: deaktiviertes Template driftet im Select; Karte synct nach Fremd-Änderung nicht; leerer `.in()`-Roundtrip wenn beide Weekly-Templates null.
-- Wochen-Scoping: legt ein Admin das Weekly Plan auf Sonntag, zählt „erledigt“ gegen die *endende* Woche.
 - `TaskEditorDialog.test.tsx > … date-only due date` war einmal flaky in der vollen Suite (isoliert grün).
 
 ## Specs & Pläne im Repo

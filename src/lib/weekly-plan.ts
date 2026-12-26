@@ -33,8 +33,8 @@ export function weeklyRole(field: { field_type: string; config: unknown }): 'the
 /**
  * Where the dashboard sends someone whose week has no plan yet, or null when
  * it should not offer one: with the ritual off or without a template, and on
- * Sunday. An entry counts for the week it is dated in, so a plan written on
- * Sunday would belong to the week ending that night and be gone on Monday.
+ * Sunday. A plan written then is for the coming week (`plannedWeekStart`), so
+ * it would not fill the section about the week that ends that night.
  */
 export function weeklyPlanHref(
   setting: { enabled: boolean; templateId: string | null },
@@ -62,6 +62,8 @@ async function readWeeklyPlan(
     .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
   if (fields.length === 0) return UNAVAILABLE
 
+  // A plan written on Sunday is for the coming week (`plannedWeekStart`), so
+  // the week's plan is dated from the Sunday before it to its Saturday.
   const monday = weekStart(day)
   const { data: entry, error: entryError } = await supabase
     .from('journal_entries')
@@ -69,8 +71,8 @@ async function readWeeklyPlan(
     .eq('user_id', userId)
     .eq('template_id', templateId)
     .eq('is_complete', true)
-    .gte('entry_date', monday)
-    .lte('entry_date', addDays(monday, 6))
+    .gte('entry_date', addDays(monday, -1))
+    .lte('entry_date', addDays(monday, 5))
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle<{ id: string }>()
@@ -102,7 +104,8 @@ async function readWeeklyPlan(
 
 /**
  * The plan of the week `day` falls in (Monday through Sunday), from the
- * user's latest complete entry of the Weekly Plan template. Never throws: a
+ * user's latest complete entry of the Weekly Plan template. A plan written on
+ * Sunday counts for the week that starts the next day. Never throws: a
  * failed read only hides the week's plan.
  */
 export async function fetchWeeklyPlan(

@@ -53,7 +53,7 @@ import { WeeklyReviewPrompt } from '@/components/dashboard/WeeklyReviewPrompt'
 import { WeeklyPlanPrompt } from '@/components/dashboard/WeeklyPlanPrompt'
 import { ThisWeekSection } from '@/components/dashboard/ThisWeekSection'
 import { fetchWeeklyPlan, weeklyPlanHref } from '@/lib/weekly-plan'
-import { weeklyEntryExists } from '@/lib/weekly-rituals'
+import { plannedWeekStart, weeklyEntryExists, weeklyPlanExists } from '@/lib/weekly-rituals'
 import {
   fillName,
   isDailyPlanWindow,
@@ -312,8 +312,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       .gte('completed_at', `${thisWeekStart}T00:00:00`)
       .lt('completed_at', `${addDays(today, 1)}T00:00:00`),
     // Both weekly rituals at once: the review closes the week that is
-    // ending, the plan opens the one that is starting, and on any given day
-    // "this week" means the same Monday-to-Sunday span for both.
+    // ending, the plan opens the one that is starting. From the Sunday before
+    // the week, because a plan written then is for this week.
     supabase
       .from('journal_entries')
       .select('template_id, entry_date')
@@ -325,7 +325,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           (id): id is string => id !== null
         )
       )
-      .gte('entry_date', thisWeekStart)
+      .gte('entry_date', addDays(thisWeekStart, -1))
       .lte('entry_date', addDays(thisWeekStart, 6)),
     // A failed read leaves the section empty rather than taking the whole
     // dashboard down with it; the widget can still add a goal.
@@ -385,7 +385,9 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     entry_date: string
   }[]
   const weeklyReviewDone = weeklyEntryExists(weeklyEntries, rituals.weekly_review.templateId, today)
-  const weeklyPlanDone = weeklyEntryExists(weeklyEntries, rituals.weekly_plan.templateId, today)
+  // The week a plan written today would be for: the coming one on Sunday.
+  const planWeekStart = plannedWeekStart(today)
+  const weeklyPlanDone = weeklyPlanExists(weeklyEntries, rituals.weekly_plan.templateId, today)
   // Ends where the evening review begins, so an evening visit gets only the
   // evening review; see isDailyPlanWindow.
   const dailyPlanWindow = isDailyPlanWindow(rituals, today, nowMinutes)
@@ -403,7 +405,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       : null
   const dailyPlanHeldBackBy =
     weeklyPlanWindow && !weeklyPlanDone && rituals.weekly_plan.templateId !== null
-      ? ritualDismissKey('weekly_plan', thisWeekStart)
+      ? ritualDismissKey('weekly_plan', planWeekStart)
       : null
   const dayPlan = dayPlanRes.data as {
     blocks?: DayPlanBlock[]
@@ -603,7 +605,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           heldBackBy={eveningReviewHeldBackBy}
         />
         <WeeklyPlanPrompt
-          weekStart={thisWeekStart}
+          weekStart={planWeekStart}
           isWindow={weeklyPlanWindow}
           planDone={weeklyPlanDone}
           href={rituals.weekly_plan.templateId ? `/journal/new/${rituals.weekly_plan.templateId}` : null}
