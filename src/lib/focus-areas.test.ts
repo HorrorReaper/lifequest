@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   FOCUS_AREAS,
   focusAreaOf,
-  MAX_FOCUS_AREAS,
   parseFocusAnswers,
   suggestHabits,
   toggleFocusArea,
@@ -29,11 +28,12 @@ describe('FOCUS_AREAS', () => {
 })
 
 describe('parseFocusAnswers', () => {
-  it('keeps known areas once, in order, up to the limit, with their known answers', () => {
+  it('keeps known areas once, in order, with their known answers', () => {
     expect(
       parseFocusAnswers(['stress', 'gone', 'stress', 'focus'], { stress: ['night', 'old'], focus: 'phone', routine: ['day'] })
     ).toEqual([answer('stress', 'night'), answer('focus')])
-    expect(parseFocusAnswers(['stress', 'focus', 'people', 'routine'], {})).toHaveLength(MAX_FOCUS_AREAS)
+    const all = FOCUS_AREAS.map((area) => area.id)
+    expect(parseFocusAnswers(all, {}).map((item) => item.area)).toEqual(all)
   })
 
   it('reads anything else as no answer', () => {
@@ -45,11 +45,11 @@ describe('parseFocusAnswers', () => {
 })
 
 describe('toggleFocusArea and toggleFocusOption', () => {
-  it('adds and removes areas, and ignores one more than the limit', () => {
+  it('adds and removes areas, as many as there are', () => {
     expect(toggleFocusArea([answer('stress', 'night')], 'focus')).toEqual([answer('stress', 'night'), answer('focus')])
     expect(toggleFocusArea([answer('stress', 'night'), answer('focus')], 'stress')).toEqual([answer('focus')])
-    const full = [answer('stress'), answer('focus'), answer('people')]
-    expect(toggleFocusArea(full, 'routine')).toEqual(full)
+    const all = FOCUS_AREAS.reduce<FocusAnswer[]>((answers, area) => toggleFocusArea(answers, area.id), [])
+    expect(all).toHaveLength(FOCUS_AREAS.length)
   })
 
   it('takes several answers for one area and leaves the others alone', () => {
@@ -90,6 +90,13 @@ describe('suggestHabits', () => {
     const wider = names([answer('movement', 'time')], [first, second])
     expect(wider).toHaveLength(3)
     expect(wider).not.toContain(first)
+  })
+
+  it('has a habit for every area, however many are chosen', () => {
+    const suggested = suggestHabits(FOCUS_AREAS.map((area) => answer(area.id)))
+    expect(suggested.map((habit) => habit.id)).toEqual(
+      FOCUS_AREAS.map((area) => area.options[0].habits[0].id)
+    )
   })
 
   it('offers a general start without any area', () => {

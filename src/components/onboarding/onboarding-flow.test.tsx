@@ -179,7 +179,6 @@ describe('OnboardingFlow', () => {
     for (const name of ['Manage stress and anxiety', 'Boost focus and productivity', 'Keep a routine']) {
       fireEvent.click(screen.getByRole('button', { name }))
     }
-    expect((screen.getByRole('button', { name: 'Become more fit' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('Step 4 of 7')).toBeTruthy()
     fireEvent.click(primary())
 
@@ -209,6 +208,37 @@ describe('OnboardingFlow', () => {
     expect([...names].map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true'])
     expect(screen.getByRole('button', { name: 'Take a 5-minute break without screens' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Plan tomorrow in the evening' })).toBeTruthy()
+  })
+
+  it('takes every area, offers a habit for each and switches on the first three', async () => {
+    pushSupport.mockReturnValue('unsupported')
+    render(<OnboardingFlow {...props} />)
+    await settle()
+    fireEvent.click(primary())
+    fireEvent.click(primary())
+    fireEvent.click(primary())
+    fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
+    fireEvent.click(primary())
+    const areas = screen.getByRole('group', { name: 'Focus areas' }).querySelectorAll('button')
+    for (const area of areas) fireEvent.click(area)
+    for (let taps = 0; taps <= areas.length; taps += 1) fireEvent.click(primary())
+
+    expect(heading()).toBe('Start small')
+    const habits = [...screen.getByRole('group', { name: 'Suggested habits' }).querySelectorAll('button')]
+    const on = () => habits.map((habit) => habit.getAttribute('aria-pressed') === 'true')
+    expect(on()).toEqual(habits.map((_, index) => index < 3))
+    expect(habits).toHaveLength(areas.length)
+
+    // Swap the first for the last.
+    fireEvent.click(habits[0])
+    fireEvent.click(habits[habits.length - 1])
+    fireEvent.click(primary())
+    fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
+    await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
+    expect(createHabit.mock.calls.map((call) => call[2].name)).toEqual(
+      [habits[1], habits[2], habits[habits.length - 1]].map((habit) => habit.querySelector('.font-semibold')?.textContent)
+    )
+    expect(saveFocusAnswers.mock.calls[0][2]).toHaveLength(areas.length)
   })
 
   it('shows the chosen look on the avatar at once and saves it with the gear kept', async () => {

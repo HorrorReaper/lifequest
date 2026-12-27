@@ -14,7 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { focusAreaOf, MAX_FOCUS_AREAS, type FocusAnswer } from '@/lib/focus-areas'
+import { focusAreaOf, type FocusAnswer } from '@/lib/focus-areas'
 import { saveFocusAnswers } from '@/lib/personalization'
 import { createClient } from '@/lib/supabase/client'
 
@@ -98,7 +98,7 @@ export function FocusAreasCard({ userId, initial }: FocusAreasCardProps) {
             <DialogDescription>
               {asked
                 ? `${focusAreaOf(asked.area).label}. Pick all that fit.`
-                : `Pick up to ${MAX_FOCUS_AREAS}, or none to delete your answer.`}
+                : 'Pick as many as you like, or none to delete your answer.'}
             </DialogDescription>
           </DialogHeader>
           {asked ? (

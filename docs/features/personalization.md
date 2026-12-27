@@ -4,7 +4,7 @@ LifeQuest asks what a user wants help with and adapts to the answer. This is the
 
 ## What is asked
 
-"What do you want help with?" offers eight areas, up to three at once (`FOCUS_AREAS` in `src/lib/focus-areas.ts`). Each chosen area then asks one question of its own, with five answers of which any number can be picked:
+"What do you want help with?" offers eight areas, any number at once (`FOCUS_AREAS` in `src/lib/focus-areas.ts`). Each chosen area then asks one question of its own, with five answers of which any number can be picked:
 
 | Area | Question |
 | --- | --- |
@@ -28,14 +28,14 @@ Both use `FocusAreaPicker` for the areas and `FocusOptionPicker` for an area's a
 
 | Where | What happens |
 | --- | --- |
-| Onboarding, "Start small" | Up to three habits that fit the answers, all switched on; the ones kept are created with the account. Without an answer a general start is offered |
-| "Create a daily habit" on `/habits` | "Ideas for you": up to three habits that fit the answers and that the user does not have. A tap fills in the form; nothing is created until "Create habit". Without an answer there are no ideas |
+| Onboarding, "Start small" | Habits that fit the answers, the first three switched on (`FIRST_HABITS`); the ones kept are created with the account. Without an answer a general start is offered |
+| "Create a daily habit" on `/habits` | "Ideas for you": habits that fit the answers and that the user does not have. A tap fills in the form; nothing is created until "Create habit". Without an answer there are no ideas |
 
-Each answer has two habits. `suggestHabits(answers, { limit, exclude })` takes turns between the areas, and within an area between its answers, so each one is represented. An area with answers suggests only the habits that fit them; without an answer, or once the user has all of those, it suggests from the whole area. Names the user already has are left out (archived habits included on `/habits`). The habits are a fixed list; no AI is involved.
+Each answer has two habits. `suggestHabits(answers, { exclude })` takes turns between the areas, and within an area between its answers, so each one is represented: there are as many suggestions as areas, and at least three where there are enough. An area with answers suggests only the habits that fit them; without an answer, or once the user has all of those, it suggests from the whole area. Names the user already has are left out (archived habits included on `/habits`). The habits are a fixed list; no AI is involved.
 
 ## Storage
 
-One row per user in `user_personalization`: `focus_areas` (area ids in the order chosen, migration `supabase/migrations/20261227120000_user_personalization.sql`) and `focus_details` (`{ "<area>": ["<answer>", ...] }`, migration `supabase/migrations/20261227130000_focus_details.sql`), read and written through `src/lib/personalization.ts`. It is separate from `profiles`, which is loaded in full on most pages, because an answer such as "Manage stress and anxiety" is more private than a display name. Users can only read and write their own row, and it is deleted with the account. The answer is not sent to the AI assistant and not counted anywhere.
+One row per user in `user_personalization`: `focus_areas` (area ids in the order chosen, migrations `supabase/migrations/20261227120000_user_personalization.sql` and `supabase/migrations/20261227140000_focus_areas_no_limit.sql`) and `focus_details` (`{ "<area>": ["<answer>", ...] }`, migration `supabase/migrations/20261227130000_focus_details.sql`), read and written through `src/lib/personalization.ts`. It is separate from `profiles`, which is loaded in full on most pages, because an answer such as "Manage stress and anxiety" is more private than a display name. Users can only read and write their own row, and it is deleted with the account. The answer is not sent to the AI assistant and not counted anywhere.
 
 A failed read counts as "no answer", so pages work without the table or the second column. In onboarding a failed write is logged and does not stop the flow; in Settings it is shown.
 

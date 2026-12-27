@@ -22,7 +22,7 @@ import { supabaseFrom } from '@/lib/supabase/helpers'
 import { saveAvatarLook, type EquippedItems } from '@/lib/avatar'
 import { parseAvatarLook, sameLook } from '@/lib/avatar-look'
 import { fetchCityState } from '@/lib/city/city'
-import { focusAreaOf, suggestHabits, type FocusAnswer } from '@/lib/focus-areas'
+import { FIRST_HABITS, focusAreaOf, suggestHabits, type FocusAnswer } from '@/lib/focus-areas'
 import { createHabit, DuplicateHabitError } from '@/lib/habits'
 import { saveFocusAnswers } from '@/lib/personalization'
 import { enablePush, pushSupport, vapidPublicKey } from '@/lib/push-client'
@@ -157,9 +157,10 @@ export function OnboardingFlow({
   const [focusAnswers, setFocusAnswers] = useState<FocusAnswer[]>([])
   // Which chosen area the `detail` step is asking about.
   const [detailIndex, setDetailIndex] = useState(0)
-  // Suggestions start switched on; this holds the ones turned off, so a
-  // changed answer brings its own suggestions in without resetting anything.
-  const [declined, setDeclined] = useState<string[]>([])
+  // The first few suggestions start switched on, the rest are offered. This
+  // holds what was tapped, by habit id, so a changed answer brings its own
+  // suggestions in without resetting anything.
+  const [habitChoices, setHabitChoices] = useState<Record<string, boolean>>({})
   const offeredReminders = REMINDERS.filter((reminder) => reminderTimes[reminder.kind] !== null)
   const [reminders, setReminders] = useState<Record<ReminderKind, boolean>>({
     daily_plan: true,
@@ -199,7 +200,8 @@ export function OnboardingFlow({
   const timezoneGroups = useMemo(() => groupedTimezoneOptions(timezone), [timezone])
   const firstName = name.trim().split(/\s+/)[0] ?? ''
   const suggestions = useMemo(() => suggestHabits(focusAnswers), [focusAnswers])
-  const chosenHabits = suggestions.filter((habit) => !declined.includes(habit.id))
+  const isHabitOn = (id: string, index: number) => habitChoices[id] ?? index < FIRST_HABITS
+  const chosenHabits = suggestions.filter((habit, index) => isHabitOn(habit.id, index))
 
   /** On a small phone the button is below the fold; the next question starts at the top. */
   function scrollToTop() {
@@ -463,7 +465,7 @@ export function OnboardingFlow({
 
     focus: (
       <div className="space-y-5">
-        <StepTitle hint="Pick up to 3. We save this to fit LifeQuest to you. Change it anytime in Settings.">
+        <StepTitle hint="Pick as many as you like. We save this to fit LifeQuest to you. Change it anytime in Settings.">
           What do you want help with?
         </StepTitle>
         <FocusAreaPicker value={focusAnswers} onChange={setFocusAnswers} />
@@ -479,20 +481,24 @@ export function OnboardingFlow({
 
     habits: (
       <div className="space-y-5">
-        <StepTitle hint="Small daily habits to begin with. Keep the ones that fit.">Start small</StepTitle>
+        <StepTitle
+          hint={
+            suggestions.length > FIRST_HABITS
+              ? 'Three small daily habits are enough to begin with. Swap or add what fits.'
+              : 'Small daily habits to begin with. Keep the ones that fit.'
+          }
+        >
+          Start small
+        </StepTitle>
         <div role="group" aria-label="Suggested habits" className="space-y-2.5">
-          {suggestions.map((habit) => {
-            const on = !declined.includes(habit.id)
+          {suggestions.map((habit, index) => {
+            const on = isHabitOn(habit.id, index)
             return (
               <button
                 key={habit.id}
                 type="button"
                 aria-pressed={on}
-                onClick={() =>
-                  setDeclined((current) =>
-                    on ? [...current, habit.id] : current.filter((id) => id !== habit.id)
-                  )
-                }
+                onClick={() => setHabitChoices((current) => ({ ...current, [habit.id]: !on }))}
                 className={cn(
                   'flex min-h-16 w-full items-center gap-3.5 rounded-2xl border bg-card px-3.5 py-3 text-left transition-colors',
                   'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',

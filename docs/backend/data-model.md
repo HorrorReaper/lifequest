@@ -29,7 +29,7 @@ Application filters such as `.eq('user_id', user.id)` improve clarity and perfor
 | Table | Purpose and important relationships |
 | --- | --- |
 | `profiles` | One row per Auth user; name, onboarding, timezone, XP, streak, AI consent |
-| `user_personalization` | One row per user: `focus_areas`, up to three ids of what they want help with, and `focus_details`, the ids of their answers to each area's question (`src/lib/focus-areas.ts`). Own row only, deleted with the account. See [Personalization](../features/personalization.md) |
+| `user_personalization` | One row per user: `focus_areas`, the ids of what they want help with, and `focus_details`, the ids of their answers to each area's question (`src/lib/focus-areas.ts`). Own row only, deleted with the account. See [Personalization](../features/personalization.md) |
 | `journal_templates` | System or user-owned reflection templates |
 | `template_fields` | Ordered field definitions belonging to a template |
 | `journal_entries` | User entry, template, entry date, completion and XP; `is_diary` marks a diary entry (set by the `journal_entries_mark_diary` trigger for the Diary template), and `journal_entries_one_diary_per_day` allows one per user and day |
@@ -262,7 +262,7 @@ Migrations currently cover:
 14. Standalone metrics: `metrics`, `metric_values`, the migration-only `metric_legacy_fields`, the one-time conversion of tracked journal fields and the re-runnable `backfill_metric_values()` (`20261101120000_create_standalone_metrics.sql`, `20261101120100_migrate_tracked_metrics.sql`).
 15. Carry-over flag: `20261220120000_evening_review_tomorrow_focus.sql` sets `config.tomorrowFocus` on the Evening Review's focus field.
 16. Weekly Plan roles: `20261225120000_weekly_plan_field_roles.sql` sets `config.weeklyRole` on the seeded Weekly Plan's theme and outcome fields.
-17. Personalization: `20261227120000_user_personalization.sql` creates `user_personalization` with own-row policies; `20261227130000_focus_details.sql` adds `focus_details`.
+17. Personalization: `20261227120000_user_personalization.sql` creates `user_personalization` with own-row policies; `20261227130000_focus_details.sql` adds `focus_details`, and `20261227140000_focus_areas_no_limit.sql` lifts the limit of three areas.
 
 
 Apply migrations strictly in filename timestamp order.

@@ -51,7 +51,8 @@ export interface FocusAnswer {
   options: string[]
 }
 
-export const MAX_FOCUS_AREAS = 3
+/** How many habits are suggested at least, and switched on in onboarding. */
+export const FIRST_HABITS = 3
 
 export const FOCUS_AREAS: readonly FocusArea[] = [
   {
@@ -495,25 +496,24 @@ function knownOptions(area: FocusAreaId, value: unknown): string[] {
 }
 
 /**
- * A stored answer: the known areas, each once and in order up to the limit,
- * with their follow-up answers (`details` maps an area id to option ids).
+ * A stored answer: the known areas, each once and in order, with their follow-up answers (`details` maps an area id to option ids).
  */
 export function parseFocusAnswers(areas: unknown, details: unknown): FocusAnswer[] {
   if (!Array.isArray(areas)) return []
   const known = areas.filter((id): id is FocusAreaId => typeof id === 'string' && AREAS_BY_ID.has(id))
   const chosen = (details && typeof details === 'object' ? details : {}) as Record<string, unknown>
-  return [...new Set(known)].slice(0, MAX_FOCUS_AREAS).map((area) => ({
+  return [...new Set(known)].map((area) => ({
     area,
     options: knownOptions(area, chosen[area]),
   }))
 }
 
-/** Adds or removes an area; one more than the limit changes nothing. */
+/** Adds or removes an area. */
 export function toggleFocusArea(answers: readonly FocusAnswer[], area: FocusAreaId): FocusAnswer[] {
   if (answers.some((answer) => answer.area === area)) {
     return answers.filter((answer) => answer.area !== area)
   }
-  return answers.length >= MAX_FOCUS_AREAS ? [...answers] : [...answers, { area, options: [] }]
+  return [...answers, { area, options: [] }]
 }
 
 /** Adds or removes one answer to an area's follow-up question. */
@@ -547,12 +547,12 @@ const habitsOf = (options: readonly FocusOption[]) => takeTurns(options.map((opt
 /**
  * Small habits for the chosen areas, taking turns between them so each area is
  * heard. An answered follow-up question narrows its area to the habits that
- * fit, until the user has them all. `exclude` holds names of habits the user
- * already has.
+ * fit, until the user has them all. There are as many habits as areas, and at
+ * least `FIRST_HABITS`. `exclude` holds names of habits the user already has.
  */
 export function suggestHabits(
   answers: readonly FocusAnswer[],
-  { limit = 3, exclude = [] }: { limit?: number; exclude?: readonly string[] } = {}
+  { exclude = [] }: { exclude?: readonly string[] } = {}
 ): HabitSuggestion[] {
   const taken = new Set(exclude.map(normalizeHabitName))
   const free = (habits: readonly HabitSuggestion[]) =>
@@ -566,5 +566,5 @@ export function suggestHabits(
       })
     : [free(GENERAL_START.flatMap((id) => FOCUS_AREAS.flatMap((area) => habitsOf(area.options)).filter((habit) => habit.id === id)))]
 
-  return takeTurns(pools).slice(0, limit)
+  return takeTurns(pools).slice(0, Math.max(FIRST_HABITS, answers.length))
 }
