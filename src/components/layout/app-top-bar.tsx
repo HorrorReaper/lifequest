@@ -6,6 +6,7 @@ import { Coins, Flame } from 'lucide-react'
 import { getLevel, getXpProgress } from '@/lib/gamification'
 import type { ShellStats } from '@/lib/shell-stats'
 import { cn } from '@/lib/utils'
+import { LevelBar } from '@/components/ui/level-bar'
 import { useGains, type Gain } from '@/components/layout/use-gains'
 
 /**
@@ -31,9 +32,6 @@ export function AppTopBar({ stats }: { stats: ShellStats }) {
 
   const level = getLevel(stats.totalXp)
   const progress = getXpProgress(stats.totalXp)
-  // Below zero for a brand-new account: level 1 starts above 0 XP, so the
-  // raw figure is negative until the first level-up threshold is crossed.
-  const pct = Math.min(100, Math.max(0, progress.pct))
 
   return (
     <div
@@ -45,19 +43,7 @@ export function AppTopBar({ stats }: { stats: ShellStats }) {
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <span className="shrink-0 text-sm font-semibold tabular-nums">Lv {level}</span>
           <div className="relative min-w-0 flex-1">
-            <div
-              role="progressbar"
-              aria-label={`XP progress to level ${level + 1}`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-              className="h-1.5 overflow-hidden rounded-full bg-muted"
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
+            <LevelBar level={level} pct={progress.pct} />
             <p className="mt-0.5 truncate text-[10px] leading-none tabular-nums text-muted-foreground">
               <Pulse gains={xpGains.gains}>{stats.totalXp}</Pulse> / {progress.next} XP
             </p>

@@ -23,7 +23,7 @@ round(25 × level² + 25 × level)
 
 `src/lib/gamification.ts` contains the level helpers. UI code should use the shared helpers rather than reimplementing thresholds.
 
-City tiers are:
+City tiers belong to the hidden City. They are not shown on `/profile`; the level-up overlay (`src/components/ui/level-up-overlay.tsx`) still names the tier. They are:
 
 | Level | Tier |
 | --- | --- |
