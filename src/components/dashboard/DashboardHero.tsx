@@ -8,7 +8,6 @@ import { XpRing } from "./XpRing";
 interface DashboardHeroProps {
   username: string | null;
   level: number;
-  cityTierLabel: string;
   xpNext: number;
   totalXp: number;
   pct: number;
@@ -19,7 +18,6 @@ interface DashboardHeroProps {
 export function DashboardHero({
   username,
   level,
-  cityTierLabel,
   xpNext,
   totalXp,
   pct,
@@ -41,9 +39,6 @@ export function DashboardHero({
             Welcome back, {username ?? "Adventurer"} 👋
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="gap-1">
-              {cityTierLabel}
-            </Badge>
             <Badge variant="outline" className="gap-1 border-yellow-500/30 text-yellow-600 dark:text-yellow-400">
               <Coins className="size-3.5" />
               {coins}

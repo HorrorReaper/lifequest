@@ -96,7 +96,7 @@ The dashboard has no journal suggestion of its own. The "Next best move" row (`J
 
 At the bottom, "Something unclear or not working? Send feedback" opens `FeedbackDialog`; see [Feedback](#feedback).
 
-Level, XP progress, coins and streak are in the top bar that every page with the standard shell shows, so they are not repeated on the dashboard (`/profile` keeps its own `DashboardHero` card).
+Level, XP progress, coins and streak are in the top bar that every page with the standard shell shows, so they are not repeated on the dashboard (`/profile` keeps its own `DashboardHero` card with level, coins and streak, and below it best streak and member since). The profile does not show the City tier, because the City is hidden from users.
 
 #### Top bar
 

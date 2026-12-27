@@ -3,7 +3,7 @@ import { FeedbackDialog } from '@/components/feedback/FeedbackDialog'
 import { redirect } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
-import { getLevel, getCityTier, getXpProgress, CITY_TIER_LABELS } from '@/lib/gamification'
+import { getLevel, getXpProgress } from '@/lib/gamification'
 import { streakFromProfile } from '@/lib/streak'
 import { fetchSkillXpTotals } from '@/lib/skill-categories'
 import { fetchAvatarState } from '@/lib/avatar'
@@ -13,7 +13,7 @@ import { SkillLevels } from '@/components/analytics/SkillLevels'
 import { AvatarPicker } from '@/components/profile/AvatarPicker'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Flame, Trophy, CalendarDays, Settings as SettingsIcon } from 'lucide-react'
+import { Flame, CalendarDays, Settings as SettingsIcon } from 'lucide-react'
 
 export default async function ProfilePage() {
   const supabase = await createClient()
@@ -34,7 +34,6 @@ export default async function ProfilePage() {
   if (!profile?.onboarding_complete) redirect('/onboarding')
 
   const level = getLevel(profile.total_xp)
-  const cityTier = getCityTier(level)
   const progress = getXpProgress(profile.total_xp)
 
   const [{ data: cityRowData }, skillTotals, avatarState] = await Promise.all([
@@ -74,7 +73,6 @@ export default async function ProfilePage() {
         <DashboardHero
           username={profile.username}
           level={level}
-          cityTierLabel={CITY_TIER_LABELS[cityTier]}
           xpNext={progress.next}
           totalXp={profile.total_xp}
           pct={progress.pct}
@@ -82,7 +80,7 @@ export default async function ProfilePage() {
           streak={streakFromProfile(profile, new Date())}
         />
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3">
           <Card>
             <CardContent className="flex items-center gap-3 pt-6">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-600 dark:text-orange-400">
@@ -98,18 +96,6 @@ export default async function ProfilePage() {
           </Card>
 
           <Card>
-            <CardContent className="flex items-center gap-3 pt-6">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Trophy className="size-4" />
-              </span>
-              <div className="min-w-0">
-                <p className="text-xs text-muted-foreground">City tier</p>
-                <p className="text-sm font-semibold">{CITY_TIER_LABELS[cityTier]}</p>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="col-span-2 sm:col-span-1">
             <CardContent className="flex items-center gap-3 pt-6">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground">
                 <CalendarDays className="size-4" />
