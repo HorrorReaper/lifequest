@@ -33,7 +33,7 @@ Application filters such as `.eq('user_id', user.id)` improve clarity and perfor
 | `template_fields` | Ordered field definitions belonging to a template |
 | `journal_entries` | User entry, template, entry date, completion and XP; `is_diary` marks a diary entry (set by the `journal_entries_mark_diary` trigger for the Diary template), and `journal_entries_one_diary_per_day` allows one per user and day |
 | `journal_responses` | Typed values for an entry and template field |
-| `journal_prompts` | Prompt library used by `prompt` template fields, drawn at random |
+| `journal_prompts` | Prompts drawn at random by `prompt` template fields. Not the [prompt library](../features/prompt-library.md), whose texts are in the code |
 | `ritual_settings` | One row per dashboard ritual prompt (Daily Plan, Evening Review, Weekly Review, Weekly Plan): enabled, window, target template, copy, and `reminder_minutes` (when the push reminder goes out; only the Daily Plan reads it, 08:00 by default, null for no push). Read by all users, updated by trusted admins |
 | `journal_learnings` | Durable user learning/insight records |
 | `metrics` | A number a user tracks over time (name, optional unit, optional target value and `at_least`/`at_most` direction). `template_id` and `source_field_id` optionally link it to the journal template field that feeds it; both are `on delete set null` |
@@ -48,6 +48,8 @@ The key `tomorrowFocus: true` on a `text` or `textarea` field marks the answer t
 The key `weeklyRole` (`"theme"` or `"outcome"`) on a `text` or `textarea` field marks the Weekly Plan answers shown all week on the dashboard and in the day planner. `src/lib/weekly-plan.ts` reads it from the template set as `ritual_settings.weekly_plan`. Migration `20261225120000_weekly_plan_field_roles.sql` sets it by field id on the seeded Weekly Plan's theme and three outcomes. It is idempotent and, like `tomorrowFocus`, has no switch in the builder. Another template set as the Weekly Plan shows nothing until its fields carry the key.
 
 The dashboard's Daily Reflection is a separate mechanism from `journal_prompts`: its questions are authored in `src/lib/daily-reflection.ts` and picked by calendar day, and it writes into a seeded system template whose id is a constant in that same module. Nothing about the day's question is stored per entry; it is derived from the entry's date.
+
+`journal_entries.prompt_text` (`20261228120000_prompt_library.sql`, 1 to 500 characters) keeps the prompt-library question an entry answers, as it was worded then; null for every other entry. The same migration seeds the "Journal Prompt" system template with fixed ids. See [Prompt library](../features/prompt-library.md).
 
 Responses support text, numeric, boolean, and JSON value columns. The field definition determines which representation is meaningful.
 

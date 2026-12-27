@@ -122,6 +122,8 @@ The morning reminder adds `20261118120000_daily_plan_reminders.sql`. Apply it be
 The Notion export adds `supabase/migrations/20261210120000_integration_connections.sql` (`integration_connections` and `notion_synced_insights`). It is additive. Apply it and set `INTEGRATIONS_ENCRYPTION_KEY` before deploying, and make sure `NEXT_PUBLIC_APP_URL` is the public URL, since the "Link back" column in Notion is built from it (otherwise from the origin of the sync request). Without the key the Settings card for admins says the integration is not configured; without the migration the routes fail with a `500` and the card says "Notion is unavailable right now." In both cases `notionSyncEnabled` returns false and nothing else is affected.
 
 The Google Calendar sync adds `supabase/migrations/20261211120000_google_calendar_sync.sql`: it widens the `integration_connections` provider check to `google_calendar` and adds `calendar_synced_blocks`. It is additive and needs the Notion migration first. Without it, connecting fails at the callback (`reason=failed`) and `calendarSyncEnabled` returns false; nothing else is affected.
+The prompt library adds `supabase/migrations/20261228120000_prompt_library.sql` (a column on `journal_entries` and a system template). It is additive. Apply it before deploying: without it the prompts can be read, but opening one leads back to `/journal`. Everything else, including "Need a prompt?" and the public pages, works without it.
+
 ## Supabase Auth email setup
 
 Sign-up confirmation and password reset depend on settings in the Supabase dashboard that are not in the repository. Do them in this order, so no email ever points at a route that is not deployed yet:

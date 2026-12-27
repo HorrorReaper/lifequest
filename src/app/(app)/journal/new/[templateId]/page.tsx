@@ -15,6 +15,8 @@ import { isPlanDateStarted } from '@/lib/day-plans'
 import { CHALLENGE_REFLECTION_TEMPLATE_ID } from '@/lib/challenge-rules'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { DIARY_PATH, DIARY_TEMPLATE_ID, findDiaryEntryForDay } from '@/lib/diary'
+import { promptCategory, promptCategoryPath, PROMPT_TEMPLATE_ID, PROMPTS_PATH } from '@/lib/prompts/categories'
+import { findLibraryPrompt } from '@/lib/prompts/library'
 
 interface PageProps {
   params: Promise<{ templateId: string }>
@@ -31,6 +33,12 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
   } = await supabase.auth.getUser()
 
   if (!user) redirect('/login')
+
+  // The Journal Prompt template is only a frame for a question from the
+  // prompt library; without one, choose it there.
+  const libraryPrompt = templateId === PROMPT_TEMPLATE_ID ? findLibraryPrompt(prompt) : null
+  if (templateId === PROMPT_TEMPLATE_ID && !libraryPrompt) redirect(PROMPTS_PATH)
+  const libraryCategory = libraryPrompt ? promptCategory(libraryPrompt.category) : null
 
   // Fetch template
   const { data } = await supabase
@@ -115,13 +123,20 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
       linkedMetrics={linkedMetrics}
       firstEntry={firstEntry === '1'}
       prompt={challengePrompt ?? findReflectionPrompt(prompt)?.text ?? null}
+      question={
+        libraryPrompt && libraryCategory
+          ? { text: libraryPrompt.text, topic: libraryCategory.title }
+          : null
+      }
       nextAction={nextAction}
       returnTo={
         challenge
           ? { href: `/challenges/${challenge.templateId}`, label: 'Back to the challenge' }
           : isDiary
             ? { href: DIARY_PATH, label: 'Open your diary' }
-            : null
+            : libraryCategory
+              ? { href: promptCategoryPath(libraryCategory), label: 'More prompts' }
+              : null
       }
     />
   )

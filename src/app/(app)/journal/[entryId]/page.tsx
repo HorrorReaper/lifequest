@@ -118,6 +118,7 @@ export default async function ViewEntryPage({ params }: PageProps) {
       suggestedInsightTags={suggestedInsightTags}
       timezone={timezone}
       prompt={prompt}
+      question={entry.prompt_text ? { text: entry.prompt_text, topic: 'Journal prompt' } : null}
       entryDate={entry.entry_date}
       today={dateInTimezone(new Date(), timezone)}
       linkedMetrics={linkedMetrics}

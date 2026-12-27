@@ -37,6 +37,7 @@ export function TrailHeader({ live, blog }: { live: boolean; blog: boolean }) {
           <Link href="/#features">Features</Link>
           <Link href="/#roadmap">Roadmap</Link>
           <Link href="/#faq">FAQ</Link>
+          <Link href="/prompts">Prompts</Link>
           {blog && <Link href="/blog">Blog</Link>}
         </nav>
         {live && (
@@ -163,6 +164,7 @@ export function TrailFooter({ blog }: { blog: boolean }) {
       <Brand />
       <span className="mr-auto">© 2026</span>
       <div className="flex flex-wrap gap-x-4 gap-y-2 md:gap-x-6">
+        <Link href="/prompts">Prompts</Link>
         {blog && <Link href="/blog">Blog</Link>}
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>

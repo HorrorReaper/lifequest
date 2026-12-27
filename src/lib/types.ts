@@ -86,6 +86,8 @@ export interface JournalEntry {
   entry_date: string
   is_complete: boolean
   xp_earned: number
+  /** The prompt-library question the entry answers; missing before its migration. */
+  prompt_text?: string | null
   created_at: string
   updated_at: string
   journal_templates?: JournalTemplate //welches Template wurde verwendet

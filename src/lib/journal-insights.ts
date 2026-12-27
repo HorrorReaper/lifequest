@@ -40,6 +40,8 @@ type MaybeArray<T> = T | T[] | null
 
 interface JournalEntryJoin {
   entry_date: string
+  /** The prompt-library question the entry answers. */
+  prompt_text?: string | null
   journal_templates: MaybeArray<{
     id: string | null
     name: string | null
@@ -115,7 +117,7 @@ export function mapInsightRows(
       type: response.insight_type,
       title: typeof valueJson?.title === 'string' ? valueJson.title : null,
       answer,
-      prompt: one(response.template_fields)?.label ?? null,
+      prompt: entry.prompt_text ?? one(response.template_fields)?.label ?? null,
       tags: response.topic_tags ?? [],
       actionText: typeof valueJson?.action_text === 'string' ? valueJson.action_text : null,
       isFavorite: response.insight_is_favorite,
@@ -177,7 +179,7 @@ export async function fetchJournalInsights(
           created_at,
           template_fields(label),
           journal_entries!inner(
-            entry_date,
+            *,
             journal_templates(id, name, icon)
           )
         `)

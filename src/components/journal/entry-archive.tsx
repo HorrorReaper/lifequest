@@ -29,6 +29,7 @@ export interface JournalArchiveEntry {
   id: string
   entry_date: string
   xp_earned: number
+  prompt_text?: string | null
   journal_templates?: JournalArchiveTemplate | null
   journal_responses?: JournalArchiveResponse[]
 }
@@ -82,6 +83,7 @@ export function EntryArchive({ entries, templates }: EntryArchiveProps) {
 
         const searchable = [
           entry.journal_templates?.name,
+          entry.prompt_text,
           entry.entry_date,
           formatEntryDate(entry.entry_date),
           entry.xp_earned.toString(),
@@ -235,7 +237,7 @@ export function EntryArchive({ entries, templates }: EntryArchiveProps) {
                     <span className="text-xl">{template?.icon ?? '📓'}</span>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium">
-                        {template?.name ?? 'Journal Entry'}
+                        {entry.prompt_text ?? template?.name ?? 'Journal Entry'}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {formatEntryDate(entry.entry_date)}

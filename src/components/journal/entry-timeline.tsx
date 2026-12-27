@@ -74,7 +74,7 @@ export function EntryTimeline({ entries }: EntryTimelineProps) {
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate font-semibold">
-                      {template?.name ?? 'Journal Entry'}
+                      {entry.prompt_text ?? template?.name ?? 'Journal Entry'}
                     </span>
                     {insightTypes.map((insightType) => (
                       <span

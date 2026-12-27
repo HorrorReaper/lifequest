@@ -22,9 +22,7 @@ export default async function JournalEntriesPage() {
       .from('journal_entries')
       .select(
         `
-        id,
-        entry_date,
-        xp_earned,
+        *,
         journal_templates(id, name, icon),
         journal_responses(
           value_text,

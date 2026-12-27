@@ -15,7 +15,9 @@
 | `/landing2` | Public | Temporary redirect to `/` in `next.config.ts` (307). Preserves query parameters. |
 | `/blog` | Public | [Blog](features/blog.md): all published articles, newest first |
 | `/blog/[slug]` | Public | One article from `content/blog/<slug>.md`; an unknown address answers 404 |
-| `/sitemap.xml` | Public | Public pages and published articles for search engines (`src/app/sitemap.ts`) |
+| `/prompts` | Public | [Prompt library](features/prompt-library.md#for-visitors): its topics |
+| `/prompts/[category]` | Public | The first ten prompts of a topic; an unknown topic answers 404 |
+| `/sitemap.xml` | Public | Public pages, prompt topics and published articles for search engines (`src/app/sitemap.ts`) |
 | `/robots.txt` | Public | Allows crawling except `/api/` and names the sitemap (`src/app/robots.ts`) |
 | `/login` | Public | Email/password login, sign-up, Google OAuth, and password reset request |
 | `/auth/callback` | Public callback | Exchanges the Supabase PKCE code (Google sign-in, links from Supabase's default email templates), creates profile, redirects to onboarding/dashboard/reset-password. An expired email link (`error_code=otp_expired`) goes to `/login?error=link_expired` |
@@ -77,6 +79,8 @@ Own layout (`src/app/jarvis/layout.tsx`) without `AppShell`, top bar or bottom n
 | `/journal/[entryId]` | View/edit an existing entry |
 | `/journal/entries` | Complete journal archive |
 | `/journal/diary` | Diary entries with a month overview (`?month=YYYY-MM`) |
+| `/journal/prompts` | [Prompt library](features/prompt-library.md): ten topics |
+| `/journal/prompts/[category]` | Every prompt of a topic; a tap opens it for writing |
 | `/journal/diary/[entryId]` | One diary entry, rendered from Markdown, with previous/next day |
 | `/journal/insights` | Marked insights and durable learning library |
 | `/journal/templates` | System and custom template list |
