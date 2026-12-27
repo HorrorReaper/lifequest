@@ -7,7 +7,6 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarClockIcon,
-  CalendarRangeIcon,
   CheckIcon,
   ChevronRightIcon,
   FlameIcon,
@@ -16,8 +15,6 @@ import {
   NotebookPenIcon,
   PenLineIcon,
   SunIcon,
-  TrendingUpIcon,
-  ZapIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
@@ -47,7 +44,6 @@ import {
   formatTimezoneLabel,
   groupedTimezoneOptions,
 } from '@/lib/timezones'
-import { WEEKLY_PLAN_TEMPLATE_ID } from '@/lib/weekly-rituals'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -60,7 +56,7 @@ import { OnboardingScene } from '@/components/onboarding/OnboardingScene'
 interface OnboardingFlowProps {
   userId: string
   currentName: string
-  /** Active system journal templates, offered as a first step. */
+  /** Active system journal templates; `startOptions` picks the few offered as a first step. */
   templates: OnboardingTemplate[]
   /** When each reminder goes out ("08:00"), or null where it is not offered. */
   reminderTimes: Record<ReminderKind, string | null>
@@ -99,9 +95,6 @@ const REMINDERS: Array<{ kind: ReminderKind; label: string; icon: LucideIcon; ti
 /** An icon and tint for each way to start, so the list reads at a glance. */
 function optionLook(option: StartOption): { icon: LucideIcon; tint: string } {
   if (option.kind === 'plan') return { icon: CalendarClockIcon, tint: 'bg-primary/12 text-primary' }
-  if (option.id === WEEKLY_PLAN_TEMPLATE_ID) {
-    return { icon: CalendarRangeIcon, tint: 'bg-lime-600/12 text-lime-800 dark:text-lime-200' }
-  }
   switch (option.entryType) {
     case 'morning':
       return { icon: SunIcon, tint: 'bg-amber-500/15 text-amber-800 dark:text-amber-200' }
@@ -109,10 +102,6 @@ function optionLook(option: StartOption): { icon: LucideIcon; tint: string } {
       return { icon: MoonIcon, tint: 'bg-indigo-500/12 text-indigo-800 dark:text-indigo-200' }
     case 'free_write':
       return { icon: PenLineIcon, tint: 'bg-fuchsia-500/12 text-fuchsia-800 dark:text-fuchsia-200' }
-    case 'weekly':
-      return { icon: TrendingUpIcon, tint: 'bg-primary/12 text-primary' }
-    case 'custom':
-      return { icon: ZapIcon, tint: 'bg-rose-500/12 text-rose-800 dark:text-rose-200' }
     default:
       return { icon: NotebookPenIcon, tint: 'bg-muted text-foreground' }
   }

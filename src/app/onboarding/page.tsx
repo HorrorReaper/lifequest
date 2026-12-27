@@ -19,7 +19,7 @@ export default async function OnboardingPage() {
     supabase.from('profiles').select('*').eq('id', user.id).single(),
     supabase
       .from('journal_templates')
-      .select('id, name, description, entry_type, xp_reward, sort_order')
+      .select('id, name, description, entry_type, xp_reward')
       .eq('is_system', true)
       .eq('is_active', true)
       .order('sort_order', { ascending: true }),

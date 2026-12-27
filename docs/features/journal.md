@@ -255,7 +255,7 @@ Slider and rating fields are intentionally not metrics: their bounded scales don
 
 One diary entry a day, with a title and Markdown, read back on its own page.
 
-**Template.** The system template "Diary" (`DIARY_TEMPLATE_ID` and its field ids in `src/lib/diary.ts`, seeded by `supabase/migrations/20261119150000_diary.sql`): "Title" (short text, optional, "Give the day a name") and "What happened today?" (`markdown`, required, up to 20,000 characters). Entry type `diary`, 15 XP, sort order 103. It is an ordinary journal entry, so it earns XP, counts for the streak and appears in the archive and the onboarding's list of first steps.
+**Template.** The system template "Diary" (`DIARY_TEMPLATE_ID` and its field ids in `src/lib/diary.ts`, seeded by `supabase/migrations/20261119150000_diary.sql`): "Title" (short text, optional, "Give the day a name") and "What happened today?" (`markdown`, required, up to 20,000 characters). Entry type `diary`, 15 XP, sort order 103. It is an ordinary journal entry, so it earns XP, counts for the streak and appears in the archive.
 
 **One a day.** `journal_entries.is_diary` marks diary entries; the trigger `journal_entries_mark_diary` sets it for the Diary template, and the unique index `journal_entries_one_diary_per_day` allows one per user and day. Opening the Diary (`/journal/new/<diary>`) when today already has an entry redirects to that entry's edit page, so writing again continues it. If two tabs save at once, the second gets "There is already a diary entry for today. Open it from your diary to keep writing." The column is not tied to the template, so a later step can mark another entry (a Free Write) as the day's diary.
 

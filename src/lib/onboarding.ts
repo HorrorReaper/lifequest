@@ -75,7 +75,6 @@ export interface OnboardingTemplate {
   description: string | null
   entry_type: string
   xp_reward: number
-  sort_order: number | null
 }
 
 export type StartOption =
@@ -94,18 +93,24 @@ export type StartOption =
 export const PLAN_START_HREF = '/plan?step=ritual'
 
 /**
- * What the last step offers: the daily plan first, then every active system
- * journal template in their sort order. Two system templates with the same
- * name (an older seed next to the one the weekly ritual uses) are shown
- * once, the later one in the sort order.
+ * The journals offered next to the daily plan, in this order. Only a few on
+ * purpose: a new user should not have to compare every template on day one.
+ * Matched by name, because these templates have no id that is the same in
+ * every environment.
+ */
+export const START_TEMPLATE_NAMES = ['Morning Reflection', 'Evening Review', 'Free Write'] as const
+
+/**
+ * What the last step offers: the daily plan first, then the journals in
+ * `START_TEMPLATE_NAMES`. One that is inactive or renamed is left out.
  */
 export function startOptions(templates: readonly OnboardingTemplate[]): StartOption[] {
-  const sorted = [...templates].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-  const byName = new Map<string, OnboardingTemplate>()
-  for (const template of sorted) byName.set(template.name.trim().toLowerCase(), template)
-  const unique = sorted.filter(
-    (template) => byName.get(template.name.trim().toLowerCase()) === template
-  )
+  const offered = START_TEMPLATE_NAMES.flatMap((name) => {
+    const match = templates.find(
+      (template) => template.name.trim().toLowerCase() === name.toLowerCase()
+    )
+    return match ? [match] : []
+  })
 
   return [
     {
@@ -115,7 +120,7 @@ export function startOptions(templates: readonly OnboardingTemplate[]): StartOpt
       detail: 'How you feel, what you are grateful for, and what matters most.',
       href: PLAN_START_HREF,
     },
-    ...unique.map((template) => ({
+    ...offered.map((template) => ({
       kind: 'template' as const,
       id: template.id,
       title: template.name,

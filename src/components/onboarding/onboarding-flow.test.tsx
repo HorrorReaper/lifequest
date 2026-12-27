@@ -52,8 +52,9 @@ vi.mock('@/lib/supabase/helpers', () => ({
 }))
 
 const templates = [
-  { id: 'morning', name: 'Morning Reflection', description: 'Start your day with gratitude.', entry_type: 'morning', xp_reward: 25, sort_order: 1 },
-  { id: 'free', name: 'Free Write', description: 'Just write.', entry_type: 'free_write', xp_reward: 10, sort_order: 4 },
+  { id: 'morning', name: 'Morning Reflection', description: 'Start your day with gratitude.', entry_type: 'morning', xp_reward: 25 },
+  { id: 'quick', name: 'Quick Insight', description: 'One thought.', entry_type: 'custom', xp_reward: 10 },
+  { id: 'free', name: 'Free Write', description: 'Just write.', entry_type: 'free_write', xp_reward: 10 },
 ]
 
 const props = {
@@ -218,7 +219,7 @@ describe('OnboardingFlow', () => {
     expect(enablePush).not.toHaveBeenCalled()
   })
 
-  it('offers the daily plan and every template, and one tap saves and shows day one', async () => {
+  it('offers the daily plan and a few journals, and one tap saves and shows day one', async () => {
     render(<OnboardingFlow {...props} />)
     await answerUpToHabits()
     fireEvent.click(primary())
@@ -226,6 +227,7 @@ describe('OnboardingFlow', () => {
 
     expect(screen.getByRole('button', { name: /Plan today/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Morning Reflection.*\+25 XP/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Quick Insight/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /continue/i })).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /Free Write/ }))
