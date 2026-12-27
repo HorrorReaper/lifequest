@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { HabitManager } from '@/components/habits/HabitManager'
 import { dateInTimezone } from '@/lib/dates'
+import { fetchFocusAreas } from '@/lib/personalization'
 
 export default async function HabitsPage({
   searchParams,
@@ -17,11 +18,10 @@ export default async function HabitsPage({
 
   if (!user) redirect('/login')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('timezone')
-    .eq('id', user.id)
-    .maybeSingle()
+  const [{ data: profile }, focusAreas] = await Promise.all([
+    supabase.from('profiles').select('timezone').eq('id', user.id).maybeSingle(),
+    fetchFocusAreas(supabase, user.id),
+  ])
   const timezone = (profile as { timezone?: string } | null)?.timezone ?? 'UTC'
   const today = dateInTimezone(new Date(), timezone)
 
@@ -35,6 +35,7 @@ export default async function HabitsPage({
           userId={user.id}
           timezone={timezone}
           today={today}
+          focusAreas={focusAreas}
           initiallyOpen={params.new === '1'}
         />
       </div>

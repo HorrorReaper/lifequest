@@ -49,8 +49,8 @@ describe('ageGreeting', () => {
 
 describe('questionSteps', () => {
   it('counts the questions, with or without the reminders step', () => {
-    expect(questionSteps(true)).toEqual(['name', 'age', 'goal', 'reminders', 'start'])
-    expect(questionSteps(false)).toEqual(['name', 'age', 'goal', 'start'])
+    expect(questionSteps(true)).toEqual(['name', 'age', 'focus', 'habits', 'reminders', 'start'])
+    expect(questionSteps(false)).toEqual(['name', 'age', 'focus', 'habits', 'start'])
   })
 })
 
@@ -59,7 +59,8 @@ describe('sceneStageFor', () => {
     expect(sceneStageFor('welcome')).toBe(0)
     expect(sceneStageFor('name')).toBe(0)
     expect(sceneStageFor('age')).toBe(1)
-    expect(sceneStageFor('goal')).toBe(1)
+    expect(sceneStageFor('focus')).toBe(1)
+    expect(sceneStageFor('habits')).toBe(1)
     expect(sceneStageFor('reminders')).toBe(2)
     expect(sceneStageFor('done')).toBe(2)
   })

@@ -1,16 +1,24 @@
-import type { GoalCategory } from '@/lib/types'
-
 /**
- * The first-run flow at /onboarding: name, age, a goal, reminders, and the
- * first step of the day. Pure helpers here; the screens are in
+ * The first-run flow at /onboarding: name, age, what the user wants
+ * help with and the habits that follow from it, reminders, and the first step
+ * of the day. Pure helpers here; the screens are in
  * `src/components/onboarding/onboarding-flow.tsx`.
  */
 
 /** The steps in order. `reminders` is left out where push is unavailable. */
-export const ONBOARDING_STEPS = ['welcome', 'name', 'age', 'goal', 'reminders', 'start', 'done'] as const
+export const ONBOARDING_STEPS = [
+  'welcome',
+  'name',
+  'age',
+  'focus',
+  'habits',
+  'reminders',
+  'start',
+  'done',
+] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
-/** The steps that ask something, for "2 / 5" in the header. */
+/** The steps that ask something, for "2 / 6" in the header. */
 export function questionSteps(withReminders: boolean): OnboardingStep[] {
   return ONBOARDING_STEPS.filter(
     (step) => step !== 'welcome' && step !== 'done' && (withReminders || step !== 'reminders')
@@ -39,11 +47,11 @@ export function birthYearFromAge(age: number, today = new Date()): number {
   return today.getFullYear() - age
 }
 
-/** From this age on, the goal step says it is never too late instead. */
+/** From this age on, the focus step says it is never too late instead. */
 export const PRIME_AGE_LIMIT = 40
 
 /**
- * What the avatar says on the goal step, once the age is known: encouragement
+ * What the avatar says on the focus step, once the age is known: encouragement
  * either way, never a remark on the age itself. Kept short, because the speech
  * bubble does not wrap.
  */
@@ -51,27 +59,13 @@ export function ageGreeting(age: number): string {
   return age < PRIME_AGE_LIMIT ? "You're in your prime!" : 'Never too late to start!'
 }
 
-/** The goal areas offered, in order, each with an example goal as placeholder. */
-export const ONBOARDING_GOAL_AREAS: ReadonlyArray<{
-  category: GoalCategory
-  label: string
-  example: string
-}> = [
-  { category: 'health', label: 'Health', example: 'Run a half marathon' },
-  { category: 'career', label: 'Career', example: 'Get the promotion' },
-  { category: 'learning', label: 'Learning', example: 'Read 12 books this year' },
-  { category: 'relationships', label: 'Relationships', example: 'Call my parents every week' },
-  { category: 'personal', label: 'Personal', example: 'Wake up before 7' },
-  { category: 'finance', label: 'Finance', example: 'Save 3 months of expenses' },
-]
-
 /**
  * How far the trail scene has grown on a step (`DashboardHeroScene` stage):
  * bare at the start, green with the first answers, in bloom by the end.
  */
 export function sceneStageFor(step: OnboardingStep): 0 | 1 | 2 {
   if (step === 'welcome' || step === 'name') return 0
-  if (step === 'age' || step === 'goal') return 1
+  if (step === 'age' || step === 'focus' || step === 'habits') return 1
   return 2
 }
 

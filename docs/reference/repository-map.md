@@ -76,6 +76,7 @@ src/app/
 | `learnings/` | User learning library |
 | `marketing/` | Marketing sections |
 | `onboarding/` | Onboarding flow |
+| `personalization/` | Picker for what users want help with (onboarding and Settings) |
 | `planning/` | Today Plan |
 | `providers/` | Theme provider |
 | `quests/` | Quest and challenge-program UI |

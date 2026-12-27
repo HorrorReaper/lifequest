@@ -1,11 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OnboardingFlow } from '@/components/onboarding/onboarding-flow'
+import { DuplicateHabitError } from '@/lib/habits'
 
 const push = vi.fn()
 const fetchCityState = vi.fn()
 const upsert = vi.fn()
-const createGoal = vi.fn()
+const createHabit = vi.fn()
+const saveFocusAreas = vi.fn()
 const enablePush = vi.fn()
 const pushSupport = vi.fn()
 const vapidPublicKey = vi.fn()
@@ -33,8 +35,12 @@ vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ client: true })
 vi.mock('@/lib/city/city', () => ({
   fetchCityState: (...a: unknown[]) => fetchCityState(...a),
 }))
-vi.mock('@/lib/goals', () => ({
-  createGoal: (...a: unknown[]) => createGoal(...a),
+vi.mock('@/lib/habits', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/habits')>()),
+  createHabit: (...a: unknown[]) => createHabit(...a),
+}))
+vi.mock('@/lib/personalization', () => ({
+  saveFocusAreas: (...a: unknown[]) => saveFocusAreas(...a),
 }))
 vi.mock('@/lib/push-client', () => ({
   enablePush: (...a: unknown[]) => enablePush(...a),
@@ -60,7 +66,8 @@ const props = {
 beforeEach(() => {
   push.mockReset()
   fetchCityState.mockReset().mockResolvedValue({})
-  createGoal.mockReset().mockResolvedValue({ id: 'goal-1' })
+  createHabit.mockReset().mockResolvedValue({ id: 'habit-1' })
+  saveFocusAreas.mockReset().mockResolvedValue(undefined)
   enablePush.mockReset().mockResolvedValue({ ok: true })
   pushSupport.mockReset().mockReturnValue('supported')
   vapidPublicKey.mockReset().mockReturnValue('public-key')
@@ -72,7 +79,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 const primary = () =>
-  screen.getByRole('button', { name: /start the adventure|continue|open the planner|start writing/i })
+  screen.getByRole('button', { name: /start the adventure|continue|^skip$|open the planner|start writing/i })
 
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent
 
@@ -81,14 +88,17 @@ async function settle() {
   await act(async () => {})
 }
 
-async function answerUpToGoal() {
+/** Name, age, two focus areas, and one of the three suggested habits turned off. */
+async function answerUpToHabits() {
   await settle()
   fireEvent.click(primary())
   fireEvent.click(primary())
   fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
   fireEvent.click(primary())
-  fireEvent.click(screen.getByRole('button', { name: 'Learning' }))
-  fireEvent.change(screen.getByLabelText('Your goal'), { target: { value: 'Read 12 books' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Sleep better' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Move more' }))
+  fireEvent.click(primary())
+  fireEvent.click(screen.getByRole('button', { name: 'Go to bed at the same time' }))
   fireEvent.click(primary())
 }
 
@@ -108,7 +118,7 @@ describe('OnboardingFlow', () => {
     fireEvent.click(primary())
     expect(heading()).toBe('What is your name?')
     expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Patrick')
-    expect(screen.getByText('Step 1 of 5')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 6')).toBeTruthy()
   })
 
   it('has the avatar greet the user by first name once there is one', () => {
@@ -120,7 +130,7 @@ describe('OnboardingFlow', () => {
     expect(screen.getByText('Hey Alex!')).toBeTruthy()
   })
 
-  it('asks for a name, an age in range and a goal before moving on', () => {
+  it('asks for a name and an age in range before moving on', () => {
     render(<OnboardingFlow {...props} currentName="" />)
     fireEvent.click(primary())
     fireEvent.click(primary())
@@ -136,19 +146,55 @@ describe('OnboardingFlow', () => {
     fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
     fireEvent.click(primary())
 
-    expect(heading()).toBe('What do you want to improve?')
+    expect(heading()).toBe('What do you want help with?')
     expect(screen.getByText("You're in your prime!")).toBeTruthy()
     expect(screen.queryByText('Hey Alex!')).toBeNull()
-    expect(screen.getByLabelText('Your goal').getAttribute('placeholder')).toBe('Run a half marathon')
-    fireEvent.click(screen.getByRole('button', { name: 'Finance' }))
-    expect(screen.getByLabelText('Your goal').getAttribute('placeholder')).toBe('Save 3 months of expenses')
+  })
+
+  it('suggests habits for the chosen areas, up to three of them', async () => {
+    render(<OnboardingFlow {...props} />)
+    await settle()
     fireEvent.click(primary())
-    expect(screen.getByRole('alert').textContent).toBe('Write down one thing you want to improve.')
+    fireEvent.click(primary())
+    fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
+    fireEvent.click(primary())
+
+    for (const name of ['Sleep better', 'Stay focused', 'Less stress']) {
+      fireEvent.click(screen.getByRole('button', { name }))
+    }
+    expect((screen.getByRole('button', { name: 'Move more' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(primary())
+
+    expect(heading()).toBe('Start small')
+    const names = screen.getByRole('group', { name: 'Suggested habits' }).querySelectorAll('button')
+    expect([...names].map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true'])
+    expect(screen.getByRole('button', { name: 'Phone away 30 minutes before bed' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Take 10 slow breaths' })).toBeTruthy()
+  })
+
+  it('lets both new questions be skipped and then saves neither', async () => {
+    pushSupport.mockReturnValue('unsupported')
+    render(<OnboardingFlow {...props} />)
+    await settle()
+    fireEvent.click(primary())
+    fireEvent.click(primary())
+    fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
+    fireEvent.click(primary())
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+    for (const button of screen.getByRole('group', { name: 'Suggested habits' }).querySelectorAll('button')) {
+      fireEvent.click(button)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Continue without habits' }))
+    fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
+
+    await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
+    expect(createHabit).not.toHaveBeenCalled()
+    expect(saveFocusAreas).not.toHaveBeenCalled()
   })
 
   it('subscribes the reminders left on, from the tap on Continue', async () => {
     render(<OnboardingFlow {...props} />)
-    await answerUpToGoal()
+    await answerUpToHabits()
 
     expect(heading()).toBe('Should we remind you?')
     expect(screen.getByText('Sounds awesome!')).toBeTruthy()
@@ -165,7 +211,7 @@ describe('OnboardingFlow', () => {
   it('skips the reminders where this browser cannot get push', async () => {
     pushSupport.mockReturnValue('ios-needs-install')
     render(<OnboardingFlow {...props} />)
-    await answerUpToGoal()
+    await answerUpToHabits()
 
     expect(heading()).toBe('How do you want to start today?')
     expect(screen.getByText('Everything set up, what do we want to start with?')).toBeTruthy()
@@ -174,7 +220,7 @@ describe('OnboardingFlow', () => {
 
   it('offers the daily plan and every template, and one tap saves and shows day one', async () => {
     render(<OnboardingFlow {...props} />)
-    await answerUpToGoal()
+    await answerUpToHabits()
     fireEvent.click(primary())
     await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
 
@@ -186,10 +232,11 @@ describe('OnboardingFlow', () => {
 
     await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
     expect(screen.getByText('Finishing your Free Write counts as day one.')).toBeTruthy()
-    expect(createGoal).toHaveBeenCalledWith({ client: true }, 'user-1', {
-      title: 'Read 12 books',
-      category: 'learning',
-    })
+    expect(createHabit.mock.calls.map((call) => [call[2].name, call[2].sortOrder])).toEqual([
+      ['Phone away 30 minutes before bed', 0],
+      ['10-minute walk', 1],
+    ])
+    expect(saveFocusAreas).toHaveBeenCalledWith({ client: true }, 'user-1', ['sleep', 'movement'])
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'user-1',
@@ -206,7 +253,7 @@ describe('OnboardingFlow', () => {
 
   it('leads the daily plan into the planner ritual', async () => {
     render(<OnboardingFlow {...props} />)
-    await answerUpToGoal()
+    await answerUpToHabits()
     fireEvent.click(primary())
     await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
     fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
@@ -216,13 +263,13 @@ describe('OnboardingFlow', () => {
     expect(push).toHaveBeenCalledWith('/plan?step=ritual')
   })
 
-  it('stays put when saving fails and does not save the goal twice on retry', async () => {
+  it('stays put when saving fails and does not save the habits twice on retry', async () => {
     upsert.mockReturnValueOnce({
       select: () => Promise.resolve({ data: null, error: { message: 'offline' } }),
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<OnboardingFlow {...props} />)
-    await answerUpToGoal()
+    await answerUpToHabits()
     fireEvent.click(primary())
     await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
 
@@ -232,24 +279,38 @@ describe('OnboardingFlow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
     await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
-    expect(createGoal).toHaveBeenCalledTimes(1)
+    expect(createHabit).toHaveBeenCalledTimes(2)
     expect(upsert).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes on when a habit exists already or the focus areas cannot be saved', async () => {
+    createHabit.mockRejectedValueOnce(new DuplicateHabitError())
+    saveFocusAreas.mockRejectedValue(new Error('no such table'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<OnboardingFlow {...props} />)
+    await answerUpToHabits()
+    fireEvent.click(primary())
+    await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
+    fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
+
+    await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
+    expect(createHabit).toHaveBeenCalledTimes(2)
   })
 
   it('saves once when an option is tapped twice quickly', async () => {
     let resolve: (value: unknown) => void = () => undefined
-    createGoal.mockReturnValue(new Promise((r) => (resolve = r)))
+    createHabit.mockReturnValueOnce(new Promise((r) => (resolve = r)))
     render(<OnboardingFlow {...props} />)
-    await answerUpToGoal()
+    await answerUpToHabits()
     fireEvent.click(primary())
     await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
 
     const option = screen.getByRole('button', { name: /Free Write/ })
     fireEvent.click(option)
     fireEvent.click(option)
-    resolve({ id: 'goal-1' })
+    resolve({ id: 'habit-1' })
 
     await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
-    expect(createGoal).toHaveBeenCalledTimes(1)
+    expect(createHabit).toHaveBeenCalledTimes(2)
   })
 })

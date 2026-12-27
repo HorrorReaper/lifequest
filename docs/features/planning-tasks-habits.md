@@ -257,6 +257,7 @@ Each habit card shows its icon, its name on up to two lines, "Daily", and either
 - Check or uncheck today.
 - Check a past, non-future day after the habit's creation date.
 - Reorder by dragging the card (on the Today tab): a long press (250 ms) on touch, so a normal swipe still scrolls, or a 6 px mouse drag. The grip handle on every card is the keyboard route (Space to pick up, arrows to move). The new order is saved as `sort_order`.
+- The create dialog on `/habits` shows "Ideas for you" when the user said what they want help with: up to three habits they do not have yet; a tap fills in the form ([Personalization](./personalization.md)).
 - Tapping a card (anywhere but the check-in circle and the grip) opens it in `HabitEditorDialog`. In edit mode the dialog also links to the habit's stats page (`/habits/[habitId]`, "Details & stats") and offers "Archive habit". Archiving hands over to the existing confirmation dialog, so it stays two steps. The cards carry no separate edit/archive icons or up/down buttons.
 - Archive with confirmation. Long names wrap in the confirmation title and are clamped to two lines in the Archived list, clear of the Restore button. On a phone the editor's Save/Cancel footer sticks to the sheet's bottom edge and covers its padding, so the form never shows underneath it.
 - Restore.

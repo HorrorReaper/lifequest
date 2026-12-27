@@ -5,6 +5,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import { supabaseUpdateWhere } from '@/lib/supabase/helpers'
+import { FocusAreasCard } from '@/components/settings/FocusAreasCard'
+import type { FocusAreaId } from '@/lib/focus-areas'
 import { DashboardSectionsCard } from '@/components/settings/DashboardSectionsCard'
 import { GoogleCalendarCard } from '@/components/settings/GoogleCalendarCard'
 import { NotionConnectionCard } from '@/components/settings/NotionConnectionCard'
@@ -61,6 +63,7 @@ interface SettingsFormProps {
   aiAccessEnabled: boolean
   isAdmin: boolean
   dashboardSections: DashboardSectionVisibility
+  focusAreas: FocusAreaId[]
 }
 
 export function SettingsForm({
@@ -73,6 +76,7 @@ export function SettingsForm({
   aiAccessEnabled,
   isAdmin,
   dashboardSections,
+  focusAreas,
 }: SettingsFormProps) {
   const router = useRouter()
   const supabase = createClient()
@@ -235,6 +239,8 @@ export function SettingsForm({
           </div>
         </CardContent>
       </Card>
+
+      <FocusAreasCard userId={userId} initial={focusAreas} />
 
       <DashboardSectionsCard
         userId={userId}

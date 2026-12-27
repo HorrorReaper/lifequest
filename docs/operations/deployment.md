@@ -114,6 +114,8 @@ The landing-page traffic release adds `supabase/migrations/20261110120000_landin
 
 The push notifications release adds `supabase/migrations/20261115120000_push_subscriptions.sql`. It is additive. Without it, turning on reminders in Settings fails with "Could not turn reminders on" and nothing else is affected. Apply it and set the three VAPID variables before deploying.
 
+The personalization release adds `supabase/migrations/20261227120000_user_personalization.sql`. It is additive and can be applied before or after the deployment. Without it onboarding still creates the chosen habits but forgets the focus areas, and saving them in Settings fails with a message.
+
 The scheduled reminder adds `20261115130000_evening_review_reminders.sql`, also additive. After applying it and setting `CRON_SECRET` and `SUPABASE_SECRET_KEY`, schedule the job once in the Supabase SQL editor as described in [Push notifications](../features/push-notifications.md#scheduler). Without the schedule nothing is sent; without the migration the route answers `500` on each run and nothing else is affected.
 
 The morning reminder adds `20261118120000_daily_plan_reminders.sql`. Apply it before deploying: the new Settings card saves with the four-argument `save_push_subscription` and reads the per-reminder columns, so without it turning a reminder on fails. Existing devices keep the evening review and get no morning reminder until the user turns it on. The existing `pg_cron` job keeps working, since `/api/push/evening-review` now runs both reminders; point it at `/api/push/reminders` when convenient ([Scheduler](../features/push-notifications.md#scheduler)).

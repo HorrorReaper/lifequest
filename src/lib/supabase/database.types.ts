@@ -656,6 +656,26 @@ export interface Database {
           created_at?: string
         }
       },
+      user_personalization: {
+        Row: {
+          user_id: string
+          focus_areas: string[]
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          focus_areas?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          focus_areas?: string[]
+          created_at?: string
+          updated_at?: string
+        }
+      },
       avatar_states: {
         Row: {
           id: string
