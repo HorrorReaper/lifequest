@@ -7,6 +7,7 @@ import {
   STARTER_OUTFIT,
 } from '@/components/profile/AvatarFigure'
 import { AVATAR_ITEM_CATALOG, getDefaultAvatarState } from '@/lib/avatar'
+import { HAIR_STYLES, type AvatarLook } from '@/lib/avatar-look'
 
 afterEach(cleanup)
 
@@ -166,6 +167,35 @@ describe('AvatarFigure', () => {
     const walking = render(<AvatarFigure equippedItems={nothing} pose="rest" walking />)
     expect(walking.container.querySelector('[data-avatar-cup]')).toBeNull()
     expect(walking.container.querySelector('svg')?.classList.contains('trail-jogger')).toBe(false)
+  })
+
+  it('draws every hairstyle in the chosen colours, from the side and the front', () => {
+    for (const { id } of HAIR_STYLES) {
+      for (const pose of ['stride', 'greet'] as const) {
+        const { container, unmount } = render(
+          <AvatarFigure equippedItems={{ ...nothing, look: { skin: 'dark', hair: id, hairColor: 'blonde' } }} pose={pose} />
+        )
+        const hair = [...container.querySelectorAll('[data-avatar-hair]')]
+        expect(hair.length > 0).toBe(id !== 'none')
+        for (const part of hair) expect(part.getAttribute('fill')).toBe('#DDB565')
+        // The face and the bare arms.
+        expect(container.querySelectorAll('[fill="#8F5D3D"]')).toHaveLength(pose === 'greet' ? 3 : 2)
+        unmount()
+      }
+    }
+  })
+
+  it('lets longer hair show under a hat, and only the longest under the hood', () => {
+    const under = (hat: string) =>
+      HAIR_STYLES.map((style) => style.id).filter((hair) => {
+        const look: AvatarLook = { skin: 'light', hair, hairColor: 'brown' }
+        const { container, unmount } = render(<AvatarFigure equippedItems={{ ...nothing, hat, look }} />)
+        const shows = container.querySelector('[data-avatar-hair]') !== null
+        unmount()
+        return shows
+      })
+    expect(under('trail-cap')).toEqual(['curly', 'afro', 'bob', 'long', 'ponytail'])
+    expect(under('winter-hood')).toEqual(['long'])
   })
 
   it('ignores an equipped id that has no art instead of crashing', () => {

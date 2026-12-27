@@ -19,6 +19,8 @@ import {
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { supabaseFrom } from '@/lib/supabase/helpers'
+import { saveAvatarLook, type EquippedItems } from '@/lib/avatar'
+import { parseAvatarLook, sameLook } from '@/lib/avatar-look'
 import { fetchCityState } from '@/lib/city/city'
 import { suggestHabits, type FocusAreaId } from '@/lib/focus-areas'
 import { createHabit, DuplicateHabitError } from '@/lib/habits'
@@ -51,11 +53,15 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { habitTintClass } from '@/components/habits/HabitEditorDialog'
 import { FocusAreaPicker } from '@/components/personalization/FocusAreaPicker'
+import { STARTER_OUTFIT } from '@/components/profile/AvatarFigure'
+import { AvatarLookPicker } from '@/components/profile/AvatarLookPicker'
 import { OnboardingScene } from '@/components/onboarding/OnboardingScene'
 
 interface OnboardingFlowProps {
   userId: string
   currentName: string
+  /** The avatar as stored: a new account's default, or what an account going through this again has. */
+  equippedItems: EquippedItems
   /** Active system journal templates; `startOptions` picks the few offered as a first step. */
   templates: OnboardingTemplate[]
   /** When each reminder goes out ("08:00"), or null where it is not offered. */
@@ -68,6 +74,7 @@ type FieldError = { field: 'name' | 'age' | 'start'; message: string } | null
 const SCENE: Record<OnboardingStep, { height: number; avatar: number }> = {
   welcome: { height: 440, avatar: 136 },
   name: { height: 280, avatar: 104 },
+  look: { height: 240, avatar: 124 },
   age: { height: 280, avatar: 104 },
   focus: { height: 240, avatar: 96 },
   habits: { height: 260, avatar: 100 },
@@ -125,7 +132,13 @@ function StepTitle({ children, hint }: { children: string; hint?: string }) {
  * on the first step of the day, the daily plan or a journal entry, either of
  * which starts the streak.
  */
-export function OnboardingFlow({ userId, currentName, templates, reminderTimes }: OnboardingFlowProps) {
+export function OnboardingFlow({
+  userId,
+  currentName,
+  equippedItems,
+  templates,
+  reminderTimes,
+}: OnboardingFlowProps) {
   const router = useRouter()
   const [supabase] = useState(() => createClient())
   const reduceMotion = useReducedMotion()
@@ -135,6 +148,8 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
   const [name, setName] = useState(currentName)
   const [timezone, setTimezone] = useState(detectTimezone)
   const [editingTimezone, setEditingTimezone] = useState(false)
+  const storedLook = parseAvatarLook(equippedItems.look)
+  const [look, setLook] = useState(storedLook)
   const [age, setAge] = useState('')
   const [focusAreas, setFocusAreas] = useState<FocusAreaId[]>([])
   // Suggestions start switched on; this holds the ones turned off, so a
@@ -220,7 +235,7 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
       }
       return nextStep()
     }
-    if (step === 'focus' || step === 'habits') return nextStep()
+    if (step === 'look' || step === 'focus' || step === 'habits') return nextStep()
     if (step === 'reminders') return saveReminders()
     if (step === 'done' && chosen) router.push(chosen.href)
   }
@@ -252,6 +267,15 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
           await saveFocusAreas(supabase, userId, focusAreas)
         } catch (focusError) {
           console.error('Focus areas were not saved during onboarding:', focusError)
+        }
+      }
+
+      // The same goes for the look, which the profile can change.
+      if (!sameLook(look, storedLook)) {
+        try {
+          await saveAvatarLook(supabase, userId, look, equippedItems)
+        } catch (lookError) {
+          console.error('The avatar look was not saved during onboarding:', lookError)
         }
       }
 
@@ -367,6 +391,15 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
             </button>
           </p>
         )}
+      </div>
+    ),
+
+    look: (
+      <div className="space-y-5">
+        <StepTitle hint="You can change this anytime on your profile.">
+          Choose your look
+        </StepTitle>
+        <AvatarLookPicker value={look} onChange={setLook} />
       </div>
     ),
 
@@ -564,22 +597,30 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
             : 'Continue'
   const scene = SCENE[step]
   // The avatar says hello on the welcome screen, and by name once there is one.
-  // On the focus step it cheers on the age just given instead, on the reminders
+  // It asks for an opinion on its look. On the focus step it cheers on the age just given instead, on the reminders
   // on the habits kept, and on the last question it hands over.
   const greeting =
     step === 'welcome'
       ? 'Hey, nice to meet you!'
-      : step === 'focus' && isValidAge(age)
-        ? ageGreeting(Number(age))
-        : step === 'habits'
-          ? 'Small steps count!'
-        : step === 'reminders' && chosenHabits.length > 0
-          ? 'Sounds awesome!'
-          : step === 'start'
-            ? 'Everything set up, what do we want to start with?'
-            : step !== 'done' && firstName.length > 0
-              ? `Hey ${firstName}!`
-              : null
+      : step === 'look'
+        ? 'How do I look?'
+        : step === 'focus' && isValidAge(age)
+          ? ageGreeting(Number(age))
+          : step === 'habits'
+            ? 'Small steps count!'
+            : step === 'reminders' && chosenHabits.length > 0
+              ? 'Sounds awesome!'
+              : step === 'start'
+                ? 'Everything set up, what do we want to start with?'
+                : step !== 'done' && firstName.length > 0
+                  ? `Hey ${firstName}!`
+                  : null
+  // The cap comes off for good once the look is chosen, so the hair shows.
+  const worn: EquippedItems = {
+    ...STARTER_OUTFIT,
+    hat: step === 'welcome' || step === 'name' ? STARTER_OUTFIT.hat : null,
+    look,
+  }
 
   return (
     <div className="flex min-h-svh w-full max-w-md flex-col overflow-hidden bg-background sm:min-h-[min(860px,calc(100svh-4rem))] sm:rounded-[2rem] sm:border sm:shadow-xl">
@@ -587,6 +628,8 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
         stage={sceneStageFor(step)}
         height={scene.height}
         avatarHeight={scene.avatar}
+        equippedItems={worn}
+        facing={step === 'look'}
         greeting={greeting}
       >
         {questionIndex >= 0 && (

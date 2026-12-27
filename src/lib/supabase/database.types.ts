@@ -681,7 +681,7 @@ export interface Database {
           id: string
           user_id: string
           unlocked_item_ids: string[]
-          equipped_items: Record<string, string | null>
+          equipped_items: Record<string, string | null | Record<string, string>>
           created_at: string
           updated_at: string
         }
@@ -689,7 +689,7 @@ export interface Database {
           id?: string
           user_id: string
           unlocked_item_ids?: string[]
-          equipped_items?: Record<string, string | null>
+          equipped_items?: Record<string, string | null | Record<string, string>>
           created_at?: string
           updated_at?: string
         }
@@ -697,7 +697,7 @@ export interface Database {
           id?: string
           user_id?: string
           unlocked_item_ids?: string[]
-          equipped_items?: Record<string, string | null>
+          equipped_items?: Record<string, string | null | Record<string, string>>
           created_at?: string
           updated_at?: string
         }

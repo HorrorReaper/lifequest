@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { OnboardingFlow } from '@/components/onboarding/onboarding-flow'
+import { fetchAvatarState, getDefaultAvatarState } from '@/lib/avatar'
 import { clockFromMinutes, type OnboardingTemplate } from '@/lib/onboarding'
 import { normalizeRitualSettings } from '@/lib/rituals'
 import type { Database } from '@/lib/supabase/database.types'
@@ -15,7 +16,7 @@ export default async function OnboardingPage() {
 
   if (!user) redirect('/login')
 
-  const [{ data }, { data: templateRows }, { data: ritualRows }] = await Promise.all([
+  const [{ data }, { data: templateRows }, { data: ritualRows }, avatarState] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).single(),
     supabase
       .from('journal_templates')
@@ -24,6 +25,11 @@ export default async function OnboardingPage() {
       .eq('is_active', true)
       .order('sort_order', { ascending: true }),
     supabase.from('ritual_settings').select('*'),
+    // The avatar's look is one optional question; it must not stop the rest.
+    fetchAvatarState(supabase, user.id).catch((error) => {
+      console.error('Failed to load the avatar for onboarding:', error)
+      return getDefaultAvatarState()
+    }),
   ])
   const profile = data as Database['public']['Tables']['profiles']['Row'] | null
 
@@ -51,6 +57,7 @@ export default async function OnboardingPage() {
       <OnboardingFlow
         userId={user.id}
         currentName={profile?.username ?? user.user_metadata?.full_name ?? ''}
+        equippedItems={avatarState.equippedItems}
         templates={(templateRows ?? []) as OnboardingTemplate[]}
         reminderTimes={reminderTimes}
       />

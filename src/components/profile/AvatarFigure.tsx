@@ -1,5 +1,13 @@
 import type { ReactNode } from 'react'
-import type { AvatarItem, AvatarSlot } from '@/lib/avatar'
+import { HAIR_ART } from '@/components/profile/avatar-hair'
+import type { AvatarItem, AvatarSlot, EquippedItems } from '@/lib/avatar'
+import {
+  DEFAULT_LOOK,
+  hairColorOf,
+  parseAvatarLook,
+  skinToneOf,
+  type AvatarLook,
+} from '@/lib/avatar-look'
 
 // The avatar: the smiling hiker from onboarding, and the gear that goes on it.
 //
@@ -10,15 +18,14 @@ import type { AvatarItem, AvatarSlot } from '@/lib/avatar'
 // so they can never drift from the figure.
 //
 // The shirt takes the text colour (`currentColor`), so `text-primary`
-// dresses it in the theme's accent. Skin, trousers and every item keep
-// literal colours, so gear stays recognisable as itself in every theme.
+// dresses it in the theme's accent. Trousers and every item keep literal
+// colours, so gear stays recognisable as itself in every theme. Skin and hair
+// come from the user's own choice (`look`, src/lib/avatar-look.ts).
 //
 // Arms and legs are their own groups, turning at the shoulder and the hip.
 // Shoes and jacket sleeves are drawn inside them, so they move with the limb
 // when the figure walks (`.trail-walker` in src/app/globals.css swings each
 // `data-limb` group).
-
-type Equipped = Record<AvatarSlot, string | null>
 
 /** The limb nearer the viewer, and the one behind the body. */
 type Side = 'back' | 'front'
@@ -28,6 +35,8 @@ interface ItemArt {
   behind?: ReactNode
   /** Over the shirt (jackets) or the head (hats). */
   front?: ReactNode
+  /** A hat that also covers the sides and the back of the head. */
+  hood?: boolean
   /** Inside each arm group: jacket sleeves. */
   sleeves?: Record<Side, ReactNode>
   /** Inside each leg group: shoes. */
@@ -100,6 +109,7 @@ const ITEM_ART: Record<string, ItemArt> = {
     ),
   },
   'winter-hood': {
+    hood: true,
     front: (
       <g fill="hsl(212 26% 48%)" stroke="hsl(212 30% 30%)" strokeWidth="0.7" strokeLinejoin="round">
         {/* Open at the face, so the eyes and smile stay visible. */}
@@ -245,9 +255,6 @@ const ITEM_ART: Record<string, ItemArt> = {
   },
 }
 
-const SKIN = '#F1C9A5'
-const INK = '#2D2924'
-
 /**
  * How the figure holds itself.
  * - `stride`: standing still, legs and arms a little apart, as mid-stride.
@@ -344,19 +351,20 @@ function Worn({ id, children }: { id: string | null; children: ReactNode }) {
 }
 
 /** The face; `focused` lowers the eyes and keeps the smile small. */
-function Face({ focused = false }: { focused?: boolean }) {
+function Face({ look, focused = false }: { look: AvatarLook; focused?: boolean }) {
   const eyeY = focused ? 13.4 : 12.6
+  const { color, cheek, ink } = skinToneOf(look)
   return (
     <>
-      <circle cx="20" cy="12" r="7.5" fill={SKIN} />
-      <circle cx="15.8" cy="14.8" r="1.2" fill="#F2A99A" opacity="0.45" />
-      <circle cx="24.2" cy="14.8" r="1.2" fill="#F2A99A" opacity="0.45" />
-      <circle cx="17.6" cy={eyeY} r="0.85" fill={INK} />
-      <circle cx="22.4" cy={eyeY} r="0.85" fill={INK} />
+      <circle cx="20" cy="12" r="7.5" fill={color} />
+      <circle cx="15.8" cy="14.8" r="1.2" fill={cheek} opacity="0.45" />
+      <circle cx="24.2" cy="14.8" r="1.2" fill={cheek} opacity="0.45" />
+      <circle cx="17.6" cy={eyeY} r="0.85" fill={ink} />
+      <circle cx="22.4" cy={eyeY} r="0.85" fill={ink} />
       <path
         d={focused ? 'M18.8 16 Q20 16.5 21.2 16' : 'M18.3 15.4 Q20 16.5 21.7 15.4'}
         fill="none"
-        stroke={INK}
+        stroke={ink}
         strokeWidth="0.9"
         strokeLinecap="round"
       />
@@ -364,38 +372,52 @@ function Face({ focused = false }: { focused?: boolean }) {
   )
 }
 
-/** Shown when no hat is worn. */
-const HAIR = (
-  <path
-    data-avatar-hair=""
-    d="M12.6 11.4 Q12.4 4.2 20 4.3 Q27.6 4.2 27.4 11.4 Q26.4 8 22.6 7.6 Q21 9.4 17.6 8.6 Q14.2 8.4 12.6 11.4 Z"
-    fill="#5A4030"
-  />
-)
+/** A part of the hairstyle, in the chosen colour. */
+function Hair({ look, children }: { look: AvatarLook; children: ReactNode }) {
+  if (!children) return null
+  return (
+    <g data-avatar-hair={look.hair} fill={hairColorOf(look)}>
+      {children}
+    </g>
+  )
+}
 
-/** The head with hair or the hat that is worn. */
+/** The head with its hair, or with the hat that is worn and the hair below it. */
 function HeadWithHat({
   hat,
+  look,
   focused = false,
   facing = false,
 }: {
   hat: string | null
+  look: AvatarLook
   focused?: boolean
   /** Use the hat's front-view art where it has one. */
   facing?: boolean
 }) {
   const hatArt = artOf(hat)
   const art = (facing && hatArt?.facing?.front) || hatArt?.front
+  const hair = HAIR_ART[look.hair]
+  if (!art) {
+    return (
+      <>
+        <Hair look={look}>{hair.behind}</Hair>
+        <Face look={look} focused={focused} />
+        <Hair look={look}>{hair.front}</Hair>
+      </>
+    )
+  }
   return (
     <>
-      <Face focused={focused} />
-      {art ? <Worn id={hat}>{art}</Worn> : HAIR}
+      <Hair look={look}>{hatArt?.hood ? hair.underHood : hair.underHat}</Hair>
+      <Face look={look} focused={focused} />
+      <Worn id={hat}>{art}</Worn>
     </>
   )
 }
 
 interface HikerProps {
-  equipped: Equipped
+  equipped: EquippedItems
   /** Swing the limbs (`.trail-walker`) instead of holding `pose`. */
   walking: boolean
   pose?: AvatarPose
@@ -408,6 +430,7 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
   const jacket = artOf(equipped.jacket)
   const pack = artOf(equipped.backpack)
   const shoes = artOf(equipped.boots)
+  const look = parseAvatarLook(equipped.look)
   const body = faintBody ? 0.25 : undefined
   const side = heldPose(pose, walking)
   const held = side === 'greet' ? 'stride' : side
@@ -470,7 +493,7 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
         {frontArm(
           <>
             <g opacity={body}>
-              <rect x="17" y="23" width="5" height="15" rx="2.5" fill={SKIN} />
+              <rect x="17" y="23" width="5" height="15" rx="2.5" fill={skinToneOf(look).color} />
               <rect x="16.6" y="22.4" width="5.8" height="5.6" rx="2.6" fill="currentColor" />
             </g>
             <Worn id={equipped.jacket}>{jacket?.sleeves?.front}</Worn>
@@ -482,12 +505,12 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
       {faintBody ? (
         <>
           <g opacity={body}>
-            <Face />
+            <Face look={DEFAULT_LOOK} />
           </g>
           <Worn id={equipped.hat}>{artOf(equipped.hat)?.front}</Worn>
         </>
       ) : (
-        <HeadWithHat hat={equipped.hat} focused={working} />
+        <HeadWithHat hat={equipped.hat} look={look} focused={working} />
       )}
     </g>
   )
@@ -521,7 +544,8 @@ const FRONT = {
  *
  * Each raised hand waves (`.avatar-waving`), outward on its own side.
  */
-function FrontHiker({ equipped }: { equipped: Equipped }) {
+function FrontHiker({ equipped }: { equipped: EquippedItems }) {
+  const look = parseAvatarLook(equipped.look)
   const jacket = artOf(equipped.jacket)
   const pack = artOf(equipped.backpack)
   const shoes = artOf(equipped.boots)
@@ -543,7 +567,7 @@ function FrontHiker({ equipped }: { equipped: Equipped }) {
   const arm = (transform: string, side: 'left' | 'right') => (
     <g transform={transform}>
       <g data-waving={side}>
-        <rect x="17" y="23" width="5" height="15" rx="2.5" fill={SKIN} />
+        <rect x="17" y="23" width="5" height="15" rx="2.5" fill={skinToneOf(look).color} />
         <rect x="16.6" y="22.4" width="5.8" height="5.6" rx="2.6" fill="currentColor" />
         <Worn id={equipped.jacket}>{jacket?.sleeves?.front}</Worn>
       </g>
@@ -566,13 +590,13 @@ function FrontHiker({ equipped }: { equipped: Equipped }) {
       {arm(FRONT.leftArm, 'left')}
       {arm(FRONT.rightArm, 'right')}
 
-      <HeadWithHat hat={equipped.hat} facing />
+      <HeadWithHat hat={equipped.hat} look={look} facing />
     </g>
   )
 }
 
 interface AvatarFigureProps {
-  equippedItems: Equipped
+  equippedItems: EquippedItems
   className?: string
   /**
    * Walk on the spot: arms and legs swing and the body bobs
@@ -621,7 +645,7 @@ export function AvatarFigure({
 const HEAD_BOX = '6.5 -3.5 27 27'
 
 interface AvatarHeadProps {
-  equippedItems: Equipped
+  equippedItems: EquippedItems
   className?: string
 }
 
@@ -639,7 +663,7 @@ export function AvatarHead({ equippedItems, className }: AvatarHeadProps) {
       aria-label="Your avatar"
       data-testid="avatar-head"
     >
-      <HeadWithHat hat={equippedItems.hat} />
+      <HeadWithHat hat={equippedItems.hat} look={parseAvatarLook(equippedItems.look)} />
     </svg>
   )
 }
@@ -652,7 +676,7 @@ const PREVIEW_BOXES: Record<AvatarSlot, string> = {
   boots: '7 40 26 26',
 }
 
-const NOTHING_WORN: Equipped = { hat: null, jacket: null, backpack: null, boots: null }
+const NOTHING_WORN: EquippedItems = { hat: null, jacket: null, backpack: null, boots: null }
 
 /**
  * One item on its own, zoomed to its slot's region of the figure, worn by a
@@ -684,7 +708,7 @@ export function AvatarItemArt({ item, className }: { item: AvatarItem; className
 }
 
 /** What the hiker wears in onboarding, before anything is bought. */
-export const STARTER_OUTFIT: Equipped = {
+export const STARTER_OUTFIT: EquippedItems = {
   hat: 'trail-cap',
   jacket: null,
   backpack: 'day-pack',

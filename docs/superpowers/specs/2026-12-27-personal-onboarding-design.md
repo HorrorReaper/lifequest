@@ -20,11 +20,13 @@ Behaviour and storage: [Personalization](../../features/personalization.md). Ste
 
 The flow has to work before the migration is applied, so a failed save of the areas is logged and skipped. Habits are saved before the profile, like the goal was, so a failure can be retried without onboarding being marked complete.
 
-## Sub-project 2: the hiker's looks (not built)
+## Sub-project 2: the hiker's looks
+
+Behaviour: [Avatar, Look](../../features/core-app.md#look).
 
 - One screen after the name: skin tone, hairstyle, hair colour, shown on the hiker at once, with a default so it can be skipped. Changeable on the profile, also for existing accounts.
 - Hairstyles need art for the side and front views and have to work under every hat, which today replaces the hair.
-- Stored next to the equipped items, with a migration.
+- Stored inside `equipped_items` next to the gear. A new column was planned, but reading it before the migration ran would have broken every page that loads the avatar; this way no migration is needed.
 
 ## Ideas for later (not planned)
 

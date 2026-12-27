@@ -1,16 +1,14 @@
 import { useId, type ReactNode } from 'react'
 import { AvatarFigure, STARTER_OUTFIT } from '@/components/profile/AvatarFigure'
 import { SpeechBubble } from '@/components/ui/speech-bubble'
-import type { AvatarSlot } from '@/lib/avatar'
+import type { EquippedItems } from '@/lib/avatar'
 import { cn } from '@/lib/utils'
-
-type Equipped = Record<AvatarSlot, string | null>
 
 interface RitualGreetingSceneProps {
   /** Sunrise over the hills, or night with a campfire. */
   time: 'morning' | 'evening'
   /** What the hiker wears; the starter outfit when left out (admin preview). */
-  equippedItems?: Equipped
+  equippedItems?: EquippedItems
   /** What the hiker says: the dialog's title. */
   children: ReactNode
 }

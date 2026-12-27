@@ -1,6 +1,6 @@
 /**
- * The first-run flow at /onboarding: name, age, what the user wants
- * help with and the habits that follow from it, reminders, and the first step
+ * The first-run flow at /onboarding: name, the avatar's look, age, what the
+ * user wants help with and the habits that follow from it, reminders, and the first step
  * of the day. Pure helpers here; the screens are in
  * `src/components/onboarding/onboarding-flow.tsx`.
  */
@@ -9,6 +9,7 @@
 export const ONBOARDING_STEPS = [
   'welcome',
   'name',
+  'look',
   'age',
   'focus',
   'habits',
@@ -18,7 +19,7 @@ export const ONBOARDING_STEPS = [
 ] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
-/** The steps that ask something, for "2 / 6" in the header. */
+/** The steps that ask something, for "2 / 7" in the header. */
 export function questionSteps(withReminders: boolean): OnboardingStep[] {
   return ONBOARDING_STEPS.filter(
     (step) => step !== 'welcome' && step !== 'done' && (withReminders || step !== 'reminders')
@@ -64,7 +65,7 @@ export function ageGreeting(age: number): string {
  * bare at the start, green with the first answers, in bloom by the end.
  */
 export function sceneStageFor(step: OnboardingStep): 0 | 1 | 2 {
-  if (step === 'welcome' || step === 'name') return 0
+  if (step === 'welcome' || step === 'name' || step === 'look') return 0
   if (step === 'age' || step === 'focus' || step === 'habits') return 1
   return 2
 }

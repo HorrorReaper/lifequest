@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OnboardingFlow } from '@/components/onboarding/onboarding-flow'
+import { getDefaultAvatarState } from '@/lib/avatar'
 import { DuplicateHabitError } from '@/lib/habits'
 
 const push = vi.fn()
@@ -8,6 +9,7 @@ const fetchCityState = vi.fn()
 const upsert = vi.fn()
 const createHabit = vi.fn()
 const saveFocusAreas = vi.fn()
+const saveAvatarLook = vi.fn()
 const enablePush = vi.fn()
 const pushSupport = vi.fn()
 const vapidPublicKey = vi.fn()
@@ -39,6 +41,10 @@ vi.mock('@/lib/habits', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/habits')>()),
   createHabit: (...a: unknown[]) => createHabit(...a),
 }))
+vi.mock('@/lib/avatar', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/avatar')>()),
+  saveAvatarLook: (...a: unknown[]) => saveAvatarLook(...a),
+}))
 vi.mock('@/lib/personalization', () => ({
   saveFocusAreas: (...a: unknown[]) => saveFocusAreas(...a),
 }))
@@ -60,6 +66,7 @@ const templates = [
 const props = {
   userId: 'user-1',
   currentName: 'Patrick',
+  equippedItems: getDefaultAvatarState().equippedItems,
   templates,
   reminderTimes: { daily_plan: '08:00', evening_review: '20:00' },
 }
@@ -69,6 +76,7 @@ beforeEach(() => {
   fetchCityState.mockReset().mockResolvedValue({})
   createHabit.mockReset().mockResolvedValue({ id: 'habit-1' })
   saveFocusAreas.mockReset().mockResolvedValue(undefined)
+  saveAvatarLook.mockReset().mockResolvedValue({})
   enablePush.mockReset().mockResolvedValue({ ok: true })
   pushSupport.mockReset().mockReturnValue('supported')
   vapidPublicKey.mockReset().mockReturnValue('public-key')
@@ -92,6 +100,7 @@ async function settle() {
 /** Name, age, two focus areas, and one of the three suggested habits turned off. */
 async function answerUpToHabits() {
   await settle()
+  fireEvent.click(primary())
   fireEvent.click(primary())
   fireEvent.click(primary())
   fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
@@ -119,7 +128,7 @@ describe('OnboardingFlow', () => {
     fireEvent.click(primary())
     expect(heading()).toBe('What is your name?')
     expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Patrick')
-    expect(screen.getByText('Step 1 of 6')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 7')).toBeTruthy()
   })
 
   it('has the avatar greet the user by first name once there is one', () => {
@@ -139,6 +148,8 @@ describe('OnboardingFlow', () => {
 
     fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Alex' } })
     fireEvent.click(primary())
+    expect(heading()).toBe('Choose your look')
+    fireEvent.click(primary())
     expect(heading()).toBe('How old are you?')
 
     fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '12' } })
@@ -157,6 +168,7 @@ describe('OnboardingFlow', () => {
     await settle()
     fireEvent.click(primary())
     fireEvent.click(primary())
+    fireEvent.click(primary())
     fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
     fireEvent.click(primary())
 
@@ -173,10 +185,48 @@ describe('OnboardingFlow', () => {
     expect(screen.getByRole('button', { name: 'Take 10 slow breaths' })).toBeTruthy()
   })
 
+  it('shows the chosen look on the avatar at once and saves it with the gear kept', async () => {
+    const equippedItems = { ...props.equippedItems, hat: 'sun-hat' }
+    pushSupport.mockReturnValue('unsupported')
+    render(<OnboardingFlow {...props} equippedItems={equippedItems} />)
+    await settle()
+    // The starter cap hides the hair until the look is asked for.
+    expect(document.querySelector('[data-slot="onboarding-scene"] [data-avatar-item="trail-cap"]')).toBeTruthy()
+    fireEvent.click(primary())
+    fireEvent.click(primary())
+
+    const scene = document.querySelector('[data-slot="onboarding-scene"]') as HTMLElement
+    expect(scene.querySelector('[data-avatar-item="trail-cap"]')).toBeNull()
+    expect(scene.querySelector('[data-pose="greet"]')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Dark' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Afro' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Black' }))
+    expect(scene.querySelector('[data-avatar-hair="afro"]')).toBeTruthy()
+
+    fireEvent.click(primary())
+    fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
+    fireEvent.click(primary())
+    fireEvent.click(primary())
+    fireEvent.click(primary())
+    saveAvatarLook.mockRejectedValueOnce(new Error('offline'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
+
+    // A look that cannot be saved does not hold up the first day.
+    await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
+    expect(saveAvatarLook).toHaveBeenCalledWith(
+      { client: true },
+      'user-1',
+      { skin: 'dark', hair: 'afro', hairColor: 'black' },
+      equippedItems
+    )
+  })
+
   it('lets both new questions be skipped and then saves neither', async () => {
     pushSupport.mockReturnValue('unsupported')
     render(<OnboardingFlow {...props} />)
     await settle()
+    fireEvent.click(primary())
     fireEvent.click(primary())
     fireEvent.click(primary())
     fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
@@ -191,6 +241,7 @@ describe('OnboardingFlow', () => {
     await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
     expect(createHabit).not.toHaveBeenCalled()
     expect(saveFocusAreas).not.toHaveBeenCalled()
+    expect(saveAvatarLook).not.toHaveBeenCalled()
   })
 
   it('subscribes the reminders left on, from the tap on Continue', async () => {

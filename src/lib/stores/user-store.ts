@@ -1,7 +1,7 @@
 
 import { create } from 'zustand'
 import { getLevel, getCityTier, xpToNextLevel } from '@/lib/gamification'
-import { getDefaultAvatarState, type AvatarSlot } from '@/lib/avatar'
+import { getDefaultAvatarState, type EquippedItems } from '@/lib/avatar'
 import type { ShellStats } from '@/lib/shell-stats'
 import type { StreakCelebration } from '@/lib/streak'
 
@@ -41,7 +41,7 @@ interface UserState {
   coins: number
 
   // Worn avatar items (the bottom nav's Avatar icon)
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: EquippedItems
 
   // True once the app shell has copied the server's stats in. Until then the
   // shell renders those props itself, so server and client markup agree.
@@ -62,7 +62,7 @@ interface UserState {
   notifyLevelUp: (level: number) => void
   updateStreak: (streak: number) => void
   setCoins: (coins: number) => void
-  setEquippedItems: (equippedItems: Record<AvatarSlot, string | null>) => void
+  setEquippedItems: (equippedItems: EquippedItems) => void
   syncShell: (stats: ShellStats) => void
   clearLevelUp: () => void
   notifyChallengeDay: (celebration: ChallengeDayCelebration) => void

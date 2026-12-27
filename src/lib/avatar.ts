@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { AvatarLook } from '@/lib/avatar-look'
 
 // Avatar customization: a small, coin-funded feature independent of City.
 // See docs/superpowers/specs/2026-08-30-avatar-nature-redesign-design.md.
@@ -39,9 +40,15 @@ export const AVATAR_ITEM_CATALOG: AvatarItem[] = [
   { id: 'expedition-boots', slot: 'boots', name: 'Expedition Boots', emoji: '🥾', cost: 55, xpRequired: 750 },
 ]
 
+/**
+ * What the avatar wears in each slot, and what it looks like. `look` is
+ * missing until one is chosen; read it with `parseAvatarLook`.
+ */
+export type EquippedItems = Record<AvatarSlot, string | null> & { look?: AvatarLook }
+
 export interface AvatarState {
   unlockedItemIds: string[]
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: EquippedItems
 }
 
 export function getDefaultAvatarState(): AvatarState {
@@ -81,7 +88,7 @@ export function getNextUnlock(currentXp: number): AvatarItem | null {
 
 interface AvatarStateRow {
   unlocked_item_ids: string[] | null
-  equipped_items: Record<string, string | null> | null
+  equipped_items: Partial<EquippedItems> | null
 }
 
 function toAvatarState(row: AvatarStateRow | null): AvatarState {
@@ -137,10 +144,27 @@ export async function equipAvatarItem(
   userId: string,
   slot: AvatarSlot,
   itemId: string | null,
-  currentEquipped: Record<AvatarSlot, string | null>
-): Promise<Record<AvatarSlot, string | null>> {
-  const nextEquipped = { ...currentEquipped, [slot]: itemId }
+  currentEquipped: EquippedItems
+): Promise<EquippedItems> {
+  return saveEquippedItems(supabase, userId, { ...currentEquipped, [slot]: itemId })
+}
 
+/** Changes what the avatar looks like and leaves its gear as it is. */
+export async function saveAvatarLook(
+  supabase: SupabaseClient,
+  userId: string,
+  look: AvatarLook,
+  currentEquipped: EquippedItems
+): Promise<EquippedItems> {
+  return saveEquippedItems(supabase, userId, { ...currentEquipped, look })
+}
+
+/** Writes the whole object, so callers pass on what they do not change. */
+async function saveEquippedItems(
+  supabase: SupabaseClient,
+  userId: string,
+  nextEquipped: EquippedItems
+): Promise<EquippedItems> {
   const { error } = await supabase
     .from('avatar_states')
     .upsert(

@@ -17,7 +17,7 @@ import {
   type PromptCopy,
 } from '@/components/dashboard/prompt-dismissal'
 import { RitualGreetingScene } from '@/components/dashboard/RitualGreetingScene'
-import type { AvatarSlot } from '@/lib/avatar'
+import type { EquippedItems } from '@/lib/avatar'
 import { ritualDismissKey } from '@/lib/rituals'
 
 interface DailyPlanPromptProps {
@@ -26,7 +26,7 @@ interface DailyPlanPromptProps {
   planCommitted: boolean
   copy: PromptCopy
   /** What the hiker who says hello wears; the starter outfit when left out. */
-  equippedItems?: Record<AvatarSlot, string | null>
+  equippedItems?: EquippedItems
   /**
    * The dismissal key of a weekly prompt that takes precedence today, or
    * null. See usePromptHeldBack.
