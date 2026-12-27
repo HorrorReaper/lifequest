@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { OnboardingFlow } from '@/components/onboarding/onboarding-flow'
 import { getDefaultAvatarState } from '@/lib/avatar'
@@ -10,9 +10,6 @@ const upsert = vi.fn()
 const createHabit = vi.fn()
 const saveFocusAnswers = vi.fn()
 const saveAvatarLook = vi.fn()
-const enablePush = vi.fn()
-const pushSupport = vi.fn()
-const vapidPublicKey = vi.fn()
 
 // AnimatePresence mode="wait" holds the next step back until the exit
 // animation finishes, which never happens in jsdom. The flow's behaviour is
@@ -48,11 +45,6 @@ vi.mock('@/lib/avatar', async (importOriginal) => ({
 vi.mock('@/lib/personalization', () => ({
   saveFocusAnswers: (...a: unknown[]) => saveFocusAnswers(...a),
 }))
-vi.mock('@/lib/push-client', () => ({
-  enablePush: (...a: unknown[]) => enablePush(...a),
-  pushSupport: () => pushSupport(),
-  vapidPublicKey: () => vapidPublicKey(),
-}))
 vi.mock('@/lib/supabase/helpers', () => ({
   supabaseFrom: () => ({ upsert: (...a: unknown[]) => upsert(...a) }),
 }))
@@ -68,7 +60,6 @@ const props = {
   currentName: 'Patrick',
   equippedItems: getDefaultAvatarState().equippedItems,
   templates,
-  reminderTimes: { daily_plan: '08:00', evening_review: '20:00' },
 }
 
 beforeEach(() => {
@@ -77,9 +68,6 @@ beforeEach(() => {
   createHabit.mockReset().mockResolvedValue({ id: 'habit-1' })
   saveFocusAnswers.mockReset().mockResolvedValue(undefined)
   saveAvatarLook.mockReset().mockResolvedValue({})
-  enablePush.mockReset().mockResolvedValue({ ok: true })
-  pushSupport.mockReset().mockReturnValue('supported')
-  vapidPublicKey.mockReset().mockReturnValue('public-key')
   upsert.mockReset().mockReturnValue({
     select: () => Promise.resolve({ data: [{ id: 'user-1' }], error: null }),
   })
@@ -92,14 +80,8 @@ const primary = () =>
 
 const heading = () => screen.getByRole('heading', { level: 1 }).textContent
 
-/** Lets the mount-time push check settle, as a browser does before any tap. */
-async function settle() {
-  await act(async () => {})
-}
-
 /** Name, age, two focus areas with their questions, and one of the three suggested habits turned off. */
-async function answerUpToHabits() {
-  await settle()
+function answerUpToHabits() {
   fireEvent.click(primary())
   fireEvent.click(primary())
   fireEvent.click(primary())
@@ -117,9 +99,8 @@ async function answerUpToHabits() {
 }
 
 describe('OnboardingFlow', () => {
-  it('opens on the adventure, then asks the name with the known one filled in', async () => {
+  it('opens on the adventure, then asks the name with the known one filled in', () => {
     render(<OnboardingFlow {...props} />)
-    await settle()
     expect(heading()).toBe('Build your life like an adventure.')
     expect(screen.getByText('Hey, nice to meet you!')).toBeTruthy()
     // The smiling traveller, not the dashboard's avatar, walks the trail.
@@ -132,7 +113,7 @@ describe('OnboardingFlow', () => {
     fireEvent.click(primary())
     expect(heading()).toBe('What is your name?')
     expect((screen.getByLabelText('Your name') as HTMLInputElement).value).toBe('Patrick')
-    expect(screen.getByText('Step 1 of 7')).toBeTruthy()
+    expect(screen.getByText('Step 1 of 6')).toBeTruthy()
   })
 
   it('has the avatar greet the user by first name once there is one', () => {
@@ -167,9 +148,8 @@ describe('OnboardingFlow', () => {
     expect(screen.queryByText('Hey Alex!')).toBeNull()
   })
 
-  it('asks one more question per chosen area and suggests habits for the answers', async () => {
+  it('asks one more question per chosen area and suggests habits for the answers', () => {
     render(<OnboardingFlow {...props} />)
-    await settle()
     fireEvent.click(primary())
     fireEvent.click(primary())
     fireEvent.click(primary())
@@ -179,12 +159,12 @@ describe('OnboardingFlow', () => {
     for (const name of ['Manage stress and anxiety', 'Boost focus and productivity', 'Keep a routine']) {
       fireEvent.click(screen.getByRole('button', { name }))
     }
-    expect(screen.getByText('Step 4 of 7')).toBeTruthy()
+    expect(screen.getByText('Step 4 of 6')).toBeTruthy()
     fireEvent.click(primary())
 
     // The questions belong to the same step, so the count stays.
     expect(heading()).toBe('What weighs on you the most?')
-    expect(screen.getByText('Step 4 of 7')).toBeTruthy()
+    expect(screen.getByText('Step 4 of 6')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Work or school' }))
     fireEvent.click(screen.getByRole('button', { name: 'Racing thoughts at night' }))
     fireEvent.click(primary())
@@ -211,9 +191,7 @@ describe('OnboardingFlow', () => {
   })
 
   it('takes every area, offers a habit for each and switches on the first three', async () => {
-    pushSupport.mockReturnValue('unsupported')
     render(<OnboardingFlow {...props} />)
-    await settle()
     fireEvent.click(primary())
     fireEvent.click(primary())
     fireEvent.click(primary())
@@ -243,9 +221,7 @@ describe('OnboardingFlow', () => {
 
   it('shows the chosen look on the avatar at once and saves it with the gear kept', async () => {
     const equippedItems = { ...props.equippedItems, hat: 'sun-hat' }
-    pushSupport.mockReturnValue('unsupported')
     render(<OnboardingFlow {...props} equippedItems={equippedItems} />)
-    await settle()
     // The starter cap hides the hair until the look is asked for.
     expect(document.querySelector('[data-slot="onboarding-scene"] [data-avatar-item="trail-cap"]')).toBeTruthy()
     fireEvent.click(primary())
@@ -279,9 +255,7 @@ describe('OnboardingFlow', () => {
   })
 
   it('lets both new questions be skipped and then saves neither', async () => {
-    pushSupport.mockReturnValue('unsupported')
     render(<OnboardingFlow {...props} />)
-    await settle()
     fireEvent.click(primary())
     fireEvent.click(primary())
     fireEvent.click(primary())
@@ -300,38 +274,13 @@ describe('OnboardingFlow', () => {
     expect(saveAvatarLook).not.toHaveBeenCalled()
   })
 
-  it('subscribes the reminders left on, from the tap on Continue', async () => {
-    render(<OnboardingFlow {...props} />)
-    await answerUpToHabits()
-
-    expect(heading()).toBe('Should we remind you?')
-    expect(screen.getByText('Sounds awesome!')).toBeTruthy()
-    expect(screen.getByText('08:00')).toBeTruthy()
-    expect(screen.getByText('20:00')).toBeTruthy()
-    fireEvent.click(screen.getByRole('switch', { name: 'Evening review' }))
-    fireEvent.click(primary())
-
-    await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
-    expect(enablePush).toHaveBeenCalledTimes(1)
-    expect(enablePush).toHaveBeenCalledWith('daily_plan')
-  })
-
-  it('skips the reminders where this browser cannot get push', async () => {
-    pushSupport.mockReturnValue('ios-needs-install')
-    render(<OnboardingFlow {...props} />)
-    await answerUpToHabits()
-
-    expect(heading()).toBe('How do you want to start today?')
-    expect(screen.getByText('Everything set up, what do we want to start with?')).toBeTruthy()
-    expect(enablePush).not.toHaveBeenCalled()
-  })
-
   it('offers the daily plan and a few journals, and one tap saves and shows day one', async () => {
     render(<OnboardingFlow {...props} />)
-    await answerUpToHabits()
-    fireEvent.click(primary())
-    await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
+    answerUpToHabits()
+    expect(heading()).toBe('How do you want to start today?')
 
+    expect(screen.getByText('Step 6 of 6')).toBeTruthy()
+    expect(screen.getByText('Everything set up, what do we want to start with?')).toBeTruthy()
     expect(screen.getByRole('button', { name: /Plan today/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Morning Reflection.*\+25 XP/ })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Quick Insight/ })).toBeNull()
@@ -365,9 +314,8 @@ describe('OnboardingFlow', () => {
 
   it('leads the daily plan into the planner ritual', async () => {
     render(<OnboardingFlow {...props} />)
-    await answerUpToHabits()
-    fireEvent.click(primary())
-    await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
+    answerUpToHabits()
+    expect(heading()).toBe('How do you want to start today?')
     fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
 
     await waitFor(() => expect(screen.getByText('Saving today’s plan counts as day one.')).toBeTruthy())
@@ -381,9 +329,8 @@ describe('OnboardingFlow', () => {
     })
     vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<OnboardingFlow {...props} />)
-    await answerUpToHabits()
-    fireEvent.click(primary())
-    await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
+    answerUpToHabits()
+    expect(heading()).toBe('How do you want to start today?')
 
     fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
     expect((await screen.findByRole('alert')).textContent).toMatch(/not saved/)
@@ -400,9 +347,8 @@ describe('OnboardingFlow', () => {
     saveFocusAnswers.mockRejectedValue(new Error('no such table'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<OnboardingFlow {...props} />)
-    await answerUpToHabits()
-    fireEvent.click(primary())
-    await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
+    answerUpToHabits()
+    expect(heading()).toBe('How do you want to start today?')
     fireEvent.click(screen.getByRole('button', { name: /Plan today/ }))
 
     await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
@@ -413,9 +359,8 @@ describe('OnboardingFlow', () => {
     let resolve: (value: unknown) => void = () => undefined
     createHabit.mockReturnValueOnce(new Promise((r) => (resolve = r)))
     render(<OnboardingFlow {...props} />)
-    await answerUpToHabits()
-    fireEvent.click(primary())
-    await waitFor(() => expect(heading()).toBe('How do you want to start today?'))
+    answerUpToHabits()
+    expect(heading()).toBe('How do you want to start today?')
 
     const option = screen.getByRole('button', { name: /Free Write/ })
     fireEvent.click(option)

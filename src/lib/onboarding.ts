@@ -1,13 +1,13 @@
 /**
  * The first-run flow at /onboarding: name, the avatar's look, age, what the
- * user wants help with and the habits that follow from it, reminders, and the first step
- * of the day. Pure helpers here; the screens are in
+ * user wants help with and the habits that follow from it, and the first step of
+ * the day. Pure helpers here; the screens are in
  * `src/components/onboarding/onboarding-flow.tsx`.
  */
 
 /**
  * The steps in order. `detail` is shown once per chosen focus area and left out
- * without any; `reminders` is left out where push is unavailable.
+ * without any.
  */
 export const ONBOARDING_STEPS = [
   'welcome',
@@ -17,26 +17,19 @@ export const ONBOARDING_STEPS = [
   'focus',
   'detail',
   'habits',
-  'reminders',
   'start',
   'done',
 ] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
 /**
- * The steps that ask something, for "2 / 7" in the header. The follow-up
+ * The steps that ask something, for "2 / 6" in the header. The follow-up
  * questions count as part of `focus`: the total must not grow with each area
  * chosen.
  */
-export function questionSteps(withReminders: boolean): OnboardingStep[] {
-  return ONBOARDING_STEPS.filter(
-    (step) =>
-      step !== 'welcome' &&
-      step !== 'detail' &&
-      step !== 'done' &&
-      (withReminders || step !== 'reminders')
-  )
-}
+export const QUESTION_STEPS: readonly OnboardingStep[] = ONBOARDING_STEPS.filter(
+  (step) => step !== 'welcome' && step !== 'detail' && step !== 'done'
+)
 
 /**
  * The range an age is accepted in. The floor is the usual minimum age for an
@@ -143,10 +136,4 @@ export function startOptions(templates: readonly OnboardingTemplate[]): StartOpt
       href: `/journal/new/${encodeURIComponent(template.id)}?firstEntry=1`,
     })),
   ]
-}
-
-/** "08:00" from minutes after midnight, for the reminder times shown. */
-export function clockFromMinutes(minutes: number): string {
-  const safe = Math.max(0, Math.min(23 * 60 + 59, Math.round(minutes)))
-  return `${String(Math.floor(safe / 60)).padStart(2, '0')}:${String(safe % 60).padStart(2, '0')}`
 }

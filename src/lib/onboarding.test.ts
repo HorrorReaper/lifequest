@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   ageGreeting,
   birthYearFromAge,
-  clockFromMinutes,
   isValidAge,
   PLAN_START_HREF,
-  questionSteps,
+  QUESTION_STEPS,
   sceneStageFor,
   startOptions,
   type OnboardingTemplate,
@@ -46,10 +45,9 @@ describe('ageGreeting', () => {
   })
 })
 
-describe('questionSteps', () => {
-  it('counts the questions, with or without the reminders step', () => {
-    expect(questionSteps(true)).toEqual(['name', 'look', 'age', 'focus', 'habits', 'reminders', 'start'])
-    expect(questionSteps(false)).toEqual(['name', 'look', 'age', 'focus', 'habits', 'start'])
+describe('QUESTION_STEPS', () => {
+  it('counts the follow-up questions as part of the focus step', () => {
+    expect(QUESTION_STEPS).toEqual(['name', 'look', 'age', 'focus', 'habits', 'start'])
   })
 })
 
@@ -62,7 +60,7 @@ describe('sceneStageFor', () => {
     expect(sceneStageFor('focus')).toBe(1)
     expect(sceneStageFor('detail')).toBe(1)
     expect(sceneStageFor('habits')).toBe(1)
-    expect(sceneStageFor('reminders')).toBe(2)
+    expect(sceneStageFor('start')).toBe(2)
     expect(sceneStageFor('done')).toBe(2)
   })
 })
@@ -92,13 +90,5 @@ describe('startOptions', () => {
     expect(
       startOptions([template({ id: 'free', name: 'Free Write' })]).map((option) => option.id)
     ).toEqual(['plan', 'free'])
-  })
-})
-
-describe('clockFromMinutes', () => {
-  it('writes minutes after midnight as a 24-hour time', () => {
-    expect(clockFromMinutes(480)).toBe('08:00')
-    expect(clockFromMinutes(1200)).toBe('20:00')
-    expect(clockFromMinutes(65)).toBe('01:05')
   })
 })

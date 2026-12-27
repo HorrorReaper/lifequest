@@ -16,7 +16,7 @@ New accounts should start with something that fits them. Long term, more of the 
 
 ## Sub-project 1: focus areas and first habits
 
-Behaviour and storage: [Personalization](../../features/personalization.md). The areas were replaced after the first test, and each got a question of its own, so the habits fit what holds someone back and not only the topic. Steps: welcome, name, look, age, focus with one question per area, habits, reminders, first step, day one.
+Behaviour and storage: [Personalization](../../features/personalization.md). The areas were replaced after the first test, and each got a question of its own, so the habits fit what holds someone back and not only the topic. Steps: welcome, name, look, age, focus with one question per area, habits, first step, day one. The reminders step was removed after the second test; Settings offers them.
 
 The flow has to work before the migration is applied, so a failed save of the areas is logged and skipped. Habits are saved before the profile, like the goal was, so a failure can be retried without onboarding being marked complete.
 
