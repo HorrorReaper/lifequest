@@ -136,7 +136,7 @@ describe("HabitEditorDialog edit actions", () => {
 });
 
 describe("HabitEditorDialog ideas", () => {
-  const suggestions = suggestHabits(["sleep"]);
+  const suggestions = suggestHabits([{ area: "stress", options: [] }]);
 
   it("fills the form from an idea, which still has to be created", async () => {
     const user = userEvent.setup();

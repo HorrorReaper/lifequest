@@ -60,6 +60,7 @@ describe('sceneStageFor', () => {
     expect(sceneStageFor('look')).toBe(0)
     expect(sceneStageFor('age')).toBe(1)
     expect(sceneStageFor('focus')).toBe(1)
+    expect(sceneStageFor('detail')).toBe(1)
     expect(sceneStageFor('habits')).toBe(1)
     expect(sceneStageFor('reminders')).toBe(2)
     expect(sceneStageFor('done')).toBe(2)

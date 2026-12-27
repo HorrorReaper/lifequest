@@ -660,18 +660,21 @@ export interface Database {
         Row: {
           user_id: string
           focus_areas: string[]
+          focus_details: Record<string, string[]>
           created_at: string
           updated_at: string
         }
         Insert: {
           user_id: string
           focus_areas?: string[]
+          focus_details?: Record<string, string[]>
           created_at?: string
           updated_at?: string
         }
         Update: {
           user_id?: string
           focus_areas?: string[]
+          focus_details?: Record<string, string[]>
           created_at?: string
           updated_at?: string
         }

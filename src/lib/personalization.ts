@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { parseFocusAreas, type FocusAreaId } from '@/lib/focus-areas'
+import { parseFocusAnswers, type FocusAnswer } from '@/lib/focus-areas'
 import { supabaseFrom } from '@/lib/supabase/helpers'
 
 /**
@@ -8,26 +8,34 @@ import { supabaseFrom } from '@/lib/supabase/helpers'
  * that works without it, so a failed read is "no answer" and never an error
  * the page has to handle.
  */
-export async function fetchFocusAreas(supabase: SupabaseClient, userId: string): Promise<FocusAreaId[]> {
+export async function fetchFocusAnswers(supabase: SupabaseClient, userId: string): Promise<FocusAnswer[]> {
   const { data, error } = await supabaseFrom(supabase, 'user_personalization')
-    .select('focus_areas')
+    .select('focus_areas, focus_details')
     .eq('user_id', userId)
     .maybeSingle()
   if (error) {
     console.error('Could not read focus areas:', error)
     return []
   }
-  return parseFocusAreas((data as { focus_areas?: unknown } | null)?.focus_areas)
+  const row = data as { focus_areas?: unknown; focus_details?: unknown } | null
+  return parseFocusAnswers(row?.focus_areas, row?.focus_details)
 }
 
 /** Replaces the answer; an empty list clears it. */
-export async function saveFocusAreas(
+export async function saveFocusAnswers(
   supabase: SupabaseClient,
   userId: string,
-  areas: readonly FocusAreaId[]
+  answers: readonly FocusAnswer[]
 ): Promise<void> {
   const { error } = await supabaseFrom(supabase, 'user_personalization').upsert(
-    { user_id: userId, focus_areas: [...areas], updated_at: new Date().toISOString() },
+    {
+      user_id: userId,
+      focus_areas: answers.map((answer) => answer.area),
+      focus_details: Object.fromEntries(
+        answers.flatMap((answer) => (answer.options.length > 0 ? [[answer.area, answer.options]] : []))
+      ),
+      updated_at: new Date().toISOString(),
+    },
     { onConflict: 'user_id' }
   )
   if (error) throw error

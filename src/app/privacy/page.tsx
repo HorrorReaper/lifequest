@@ -29,7 +29,7 @@ export default function PrivacyPage() {
             <h2 className="text-xl font-semibold">1. Data we process</h2>
             <ul className={listClass}>
               <li>Account information such as your email address, display name, avatar, timezone, and authentication identifiers.</li>
-              <li>What you say you want help with, such as better sleep or less stress, if you answer that optional question.</li>
+              <li>What you say you want help with, such as managing stress and anxiety or becoming more fit, and your answers to the follow-up questions about it, if you answer these optional questions.</li>
               <li>Content you choose to create, including journal responses, learnings, tasks, habits, routines, goals, plans, quests, and city progress.</li>
               <li>Technical and security information generated while operating the service, such as timestamps, browser details, IP address, and error or request logs maintained by our infrastructure providers.</li>
               <li>AI assistant messages and contextual app content only when you explicitly enable the contextual AI assistant.</li>
@@ -41,7 +41,7 @@ export default function PrivacyPage() {
             <ul className={listClass}>
               <li>To create and secure your account and provide the LifeQuest features you request.</li>
               <li>To save, synchronize, and display your personal progress across sessions.</li>
-              <li>To suggest habits that fit what you told us you want help with. You can change or delete that answer in Settings.</li>
+              <li>To suggest habits that fit what you told us you want help with. You can change or delete your answers in Settings.</li>
               <li>To prevent abuse, diagnose failures, and maintain the reliability of the service.</li>
               <li>To provide contextual AI assistance when you have given consent.</li>
               <li>To meet legal obligations and respond to valid legal requests.</li>

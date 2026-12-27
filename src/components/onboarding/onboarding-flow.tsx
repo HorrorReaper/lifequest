@@ -22,9 +22,9 @@ import { supabaseFrom } from '@/lib/supabase/helpers'
 import { saveAvatarLook, type EquippedItems } from '@/lib/avatar'
 import { parseAvatarLook, sameLook } from '@/lib/avatar-look'
 import { fetchCityState } from '@/lib/city/city'
-import { suggestHabits, type FocusAreaId } from '@/lib/focus-areas'
+import { focusAreaOf, suggestHabits, type FocusAnswer } from '@/lib/focus-areas'
 import { createHabit, DuplicateHabitError } from '@/lib/habits'
-import { saveFocusAreas } from '@/lib/personalization'
+import { saveFocusAnswers } from '@/lib/personalization'
 import { enablePush, pushSupport, vapidPublicKey } from '@/lib/push-client'
 import type { ReminderKind } from '@/lib/push-subscription'
 import {
@@ -53,6 +53,7 @@ import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import { habitTintClass } from '@/components/habits/HabitEditorDialog'
 import { FocusAreaPicker } from '@/components/personalization/FocusAreaPicker'
+import { FocusOptionPicker } from '@/components/personalization/FocusOptionPicker'
 import { STARTER_OUTFIT } from '@/components/profile/AvatarFigure'
 import { AvatarLookPicker } from '@/components/profile/AvatarLookPicker'
 import { OnboardingScene } from '@/components/onboarding/OnboardingScene'
@@ -76,7 +77,8 @@ const SCENE: Record<OnboardingStep, { height: number; avatar: number }> = {
   name: { height: 280, avatar: 104 },
   look: { height: 240, avatar: 124 },
   age: { height: 280, avatar: 104 },
-  focus: { height: 240, avatar: 96 },
+  focus: { height: 220, avatar: 92 },
+  detail: { height: 220, avatar: 92 },
   habits: { height: 260, avatar: 100 },
   reminders: { height: 280, avatar: 104 },
   // Tall enough for the two-line bubble to clear the progress pill.
@@ -114,9 +116,10 @@ function optionLook(option: StartOption): { icon: LucideIcon; tint: string } {
   }
 }
 
-function StepTitle({ children, hint }: { children: string; hint?: string }) {
+function StepTitle({ children, hint, topic }: { children: string; hint?: string; topic?: string }) {
   return (
     <div className="space-y-2">
+      {topic && <p className="text-sm font-semibold text-primary">{topic}</p>}
       <h1 className="text-balance text-[1.75rem] leading-tight font-bold tracking-tight sm:text-3xl">
         {children}
       </h1>
@@ -151,7 +154,9 @@ export function OnboardingFlow({
   const storedLook = parseAvatarLook(equippedItems.look)
   const [look, setLook] = useState(storedLook)
   const [age, setAge] = useState('')
-  const [focusAreas, setFocusAreas] = useState<FocusAreaId[]>([])
+  const [focusAnswers, setFocusAnswers] = useState<FocusAnswer[]>([])
+  // Which chosen area the `detail` step is asking about.
+  const [detailIndex, setDetailIndex] = useState(0)
   // Suggestions start switched on; this holds the ones turned off, so a
   // changed answer brings its own suggestions in without resetting anything.
   const [declined, setDeclined] = useState<string[]>([])
@@ -177,31 +182,58 @@ export function OnboardingFlow({
 
   const withReminders = pushReady && offeredReminders.length > 0
   const steps = useMemo(
-    () => ONBOARDING_STEPS.filter((item) => withReminders || item !== 'reminders'),
-    [withReminders]
+    () =>
+      ONBOARDING_STEPS.filter(
+        (item) =>
+          (withReminders || item !== 'reminders') && (focusAnswers.length > 0 || item !== 'detail')
+      ),
+    [withReminders, focusAnswers.length]
   )
   const questions = questionSteps(withReminders)
-  const questionIndex = questions.indexOf(step)
+  const questionIndex = questions.indexOf(step === 'detail' ? 'focus' : step)
+  // The follow-up questions move the bar on within their step.
+  const progress =
+    questionIndex + 1 + (step === 'detail' ? (detailIndex + 1) / (focusAnswers.length + 1) : 0)
+  const asked = focusAnswers[detailIndex]
   const options = useMemo(() => startOptions(templates), [templates])
   const timezoneGroups = useMemo(() => groupedTimezoneOptions(timezone), [timezone])
   const firstName = name.trim().split(/\s+/)[0] ?? ''
-  const suggestions = useMemo(() => suggestHabits(focusAreas), [focusAreas])
+  const suggestions = useMemo(() => suggestHabits(focusAnswers), [focusAnswers])
   const chosenHabits = suggestions.filter((habit) => !declined.includes(habit.id))
 
+  /** On a small phone the button is below the fold; the next question starts at the top. */
+  function scrollToTop() {
+    document.documentElement.scrollTop = 0
+  }
+
   function goTo(next: OnboardingStep) {
+    scrollToTop()
     setDirection(steps.indexOf(next) >= steps.indexOf(step) ? 1 : -1)
     setStep(next)
     setError(null)
   }
 
+  /** Another area's question, within the `detail` step. */
+  function askAbout(index: number) {
+    scrollToTop()
+    setDirection(index > detailIndex ? 1 : -1)
+    setDetailIndex(index)
+  }
+
   function nextStep() {
-    const index = steps.indexOf(step)
-    goTo(steps[Math.min(index + 1, steps.length - 1)])
+    if (step === 'detail' && detailIndex < focusAnswers.length - 1) return askAbout(detailIndex + 1)
+    const next = steps[Math.min(steps.indexOf(step) + 1, steps.length - 1)]
+    if (next === 'detail') setDetailIndex(0)
+    goTo(next)
   }
 
   function back() {
+    if (step === 'detail' && detailIndex > 0) return askAbout(detailIndex - 1)
     const index = steps.indexOf(step)
-    if (index > 0) goTo(steps[index - 1])
+    if (index <= 0) return
+    const previous = steps[index - 1]
+    if (previous === 'detail') setDetailIndex(focusAnswers.length - 1)
+    goTo(previous)
   }
 
   /** Asks for permission (from this tap) and subscribes each chosen reminder. */
@@ -235,7 +267,7 @@ export function OnboardingFlow({
       }
       return nextStep()
     }
-    if (step === 'look' || step === 'focus' || step === 'habits') return nextStep()
+    if (step === 'look' || step === 'focus' || step === 'detail' || step === 'habits') return nextStep()
     if (step === 'reminders') return saveReminders()
     if (step === 'done' && chosen) router.push(chosen.href)
   }
@@ -262,9 +294,9 @@ export function OnboardingFlow({
 
       // Adapting later is an extra; losing the answer must not hold up the
       // first day, and Settings can ask again.
-      if (focusAreas.length > 0) {
+      if (focusAnswers.length > 0) {
         try {
-          await saveFocusAreas(supabase, userId, focusAreas)
+          await saveFocusAnswers(supabase, userId, focusAnswers)
         } catch (focusError) {
           console.error('Focus areas were not saved during onboarding:', focusError)
         }
@@ -434,7 +466,14 @@ export function OnboardingFlow({
         <StepTitle hint="Pick up to 3. We save this to fit LifeQuest to you. Change it anytime in Settings.">
           What do you want help with?
         </StepTitle>
-        <FocusAreaPicker value={focusAreas} onChange={setFocusAreas} />
+        <FocusAreaPicker value={focusAnswers} onChange={setFocusAnswers} />
+      </div>
+    ),
+
+    detail: asked && (
+      <div className="space-y-5">
+        <StepTitle topic={focusAreaOf(asked.area).label} hint="Pick all that fit.">{focusAreaOf(asked.area).question}</StepTitle>
+        <FocusOptionPicker area={asked.area} value={focusAnswers} onChange={setFocusAnswers} />
       </div>
     ),
 
@@ -590,7 +629,7 @@ export function OnboardingFlow({
         ? chosen?.kind === 'template'
           ? 'Start writing'
           : 'Open the planner'
-        : step === 'focus' && focusAreas.length === 0
+        : (step === 'focus' && focusAnswers.length === 0) || (step === 'detail' && !asked?.options.length)
           ? 'Skip'
           : step === 'habits' && chosenHabits.length === 0
             ? 'Continue without habits'
@@ -606,15 +645,17 @@ export function OnboardingFlow({
         ? 'How do I look?'
         : step === 'focus' && isValidAge(age)
           ? ageGreeting(Number(age))
-          : step === 'habits'
-            ? 'Small steps count!'
-            : step === 'reminders' && chosenHabits.length > 0
-              ? 'Sounds awesome!'
-              : step === 'start'
-                ? 'Everything set up, what do we want to start with?'
-                : step !== 'done' && firstName.length > 0
-                  ? `Hey ${firstName}!`
-                  : null
+          : step === 'detail'
+            ? 'Tell me more!'
+            : step === 'habits'
+              ? 'Small steps count!'
+              : step === 'reminders' && chosenHabits.length > 0
+                ? 'Sounds awesome!'
+                : step === 'start'
+                  ? 'Everything set up, what do we want to start with?'
+                  : step !== 'done' && firstName.length > 0
+                    ? `Hey ${firstName}!`
+                    : null
   // The cap comes off for good once the look is chosen, so the hair shows.
   const worn: EquippedItems = {
     ...STARTER_OUTFIT,
@@ -647,7 +688,7 @@ export function OnboardingFlow({
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/15" aria-hidden="true">
                 <div
                   className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
-                  style={{ width: `${((questionIndex + 1) / questions.length) * 100}%` }}
+                  style={{ width: `${(progress / questions.length) * 100}%` }}
                 />
               </div>
               <span aria-hidden="true" className="text-sm font-semibold tabular-nums text-muted-foreground">
@@ -665,7 +706,7 @@ export function OnboardingFlow({
         <div className="flex min-h-0 flex-1 flex-col">
           <AnimatePresence mode="wait" custom={direction} initial={false}>
             <motion.div
-              key={step}
+              key={step === 'detail' ? `detail-${detailIndex}` : step}
               custom={direction}
               variants={variants}
               initial="enter"

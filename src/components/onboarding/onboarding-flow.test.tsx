@@ -8,7 +8,7 @@ const push = vi.fn()
 const fetchCityState = vi.fn()
 const upsert = vi.fn()
 const createHabit = vi.fn()
-const saveFocusAreas = vi.fn()
+const saveFocusAnswers = vi.fn()
 const saveAvatarLook = vi.fn()
 const enablePush = vi.fn()
 const pushSupport = vi.fn()
@@ -46,7 +46,7 @@ vi.mock('@/lib/avatar', async (importOriginal) => ({
   saveAvatarLook: (...a: unknown[]) => saveAvatarLook(...a),
 }))
 vi.mock('@/lib/personalization', () => ({
-  saveFocusAreas: (...a: unknown[]) => saveFocusAreas(...a),
+  saveFocusAnswers: (...a: unknown[]) => saveFocusAnswers(...a),
 }))
 vi.mock('@/lib/push-client', () => ({
   enablePush: (...a: unknown[]) => enablePush(...a),
@@ -75,7 +75,7 @@ beforeEach(() => {
   push.mockReset()
   fetchCityState.mockReset().mockResolvedValue({})
   createHabit.mockReset().mockResolvedValue({ id: 'habit-1' })
-  saveFocusAreas.mockReset().mockResolvedValue(undefined)
+  saveFocusAnswers.mockReset().mockResolvedValue(undefined)
   saveAvatarLook.mockReset().mockResolvedValue({})
   enablePush.mockReset().mockResolvedValue({ ok: true })
   pushSupport.mockReset().mockReturnValue('supported')
@@ -97,7 +97,7 @@ async function settle() {
   await act(async () => {})
 }
 
-/** Name, age, two focus areas, and one of the three suggested habits turned off. */
+/** Name, age, two focus areas with their questions, and one of the three suggested habits turned off. */
 async function answerUpToHabits() {
   await settle()
   fireEvent.click(primary())
@@ -105,8 +105,12 @@ async function answerUpToHabits() {
   fireEvent.click(primary())
   fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
   fireEvent.click(primary())
-  fireEvent.click(screen.getByRole('button', { name: 'Sleep better' }))
-  fireEvent.click(screen.getByRole('button', { name: 'Move more' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Keep a routine' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Become more fit' }))
+  fireEvent.click(primary())
+  fireEvent.click(screen.getByRole('button', { name: 'At bedtime' }))
+  fireEvent.click(primary())
+  fireEvent.click(screen.getByRole('button', { name: 'Not enough time' }))
   fireEvent.click(primary())
   fireEvent.click(screen.getByRole('button', { name: 'Go to bed at the same time' }))
   fireEvent.click(primary())
@@ -163,7 +167,7 @@ describe('OnboardingFlow', () => {
     expect(screen.queryByText('Hey Alex!')).toBeNull()
   })
 
-  it('suggests habits for the chosen areas, up to three of them', async () => {
+  it('asks one more question per chosen area and suggests habits for the answers', async () => {
     render(<OnboardingFlow {...props} />)
     await settle()
     fireEvent.click(primary())
@@ -172,17 +176,39 @@ describe('OnboardingFlow', () => {
     fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
     fireEvent.click(primary())
 
-    for (const name of ['Sleep better', 'Stay focused', 'Less stress']) {
+    for (const name of ['Manage stress and anxiety', 'Boost focus and productivity', 'Keep a routine']) {
       fireEvent.click(screen.getByRole('button', { name }))
     }
-    expect((screen.getByRole('button', { name: 'Move more' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Become more fit' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText('Step 4 of 7')).toBeTruthy()
+    fireEvent.click(primary())
+
+    // The questions belong to the same step, so the count stays.
+    expect(heading()).toBe('What weighs on you the most?')
+    expect(screen.getByText('Step 4 of 7')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Work or school' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Racing thoughts at night' }))
+    fireEvent.click(primary())
+    expect(heading()).toBe('What gets in your way?')
+    // Each one can be skipped, and gone back to with its answers kept.
+    expect(primary().textContent).toBe('Skip')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(heading()).toBe('What weighs on you the most?')
+    expect(screen.getByRole('button', { name: 'Work or school' }).getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(primary())
+    fireEvent.click(primary())
+    expect(heading()).toBe('Where does your routine fall apart?')
+    fireEvent.click(screen.getByRole('button', { name: 'In the evening' }))
     fireEvent.click(primary())
 
     expect(heading()).toBe('Start small')
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }))
+    expect(heading()).toBe('Where does your routine fall apart?')
+    fireEvent.click(primary())
     const names = screen.getByRole('group', { name: 'Suggested habits' }).querySelectorAll('button')
     expect([...names].map((button) => button.getAttribute('aria-pressed'))).toEqual(['true', 'true', 'true'])
-    expect(screen.getByRole('button', { name: 'Phone away 30 minutes before bed' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Take 10 slow breaths' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Take a 5-minute break without screens' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Plan tomorrow in the evening' })).toBeTruthy()
   })
 
   it('shows the chosen look on the avatar at once and saves it with the gear kept', async () => {
@@ -240,7 +266,7 @@ describe('OnboardingFlow', () => {
 
     await waitFor(() => expect(heading()).toBe('Patrick, your streak starts today.'))
     expect(createHabit).not.toHaveBeenCalled()
-    expect(saveFocusAreas).not.toHaveBeenCalled()
+    expect(saveFocusAnswers).not.toHaveBeenCalled()
     expect(saveAvatarLook).not.toHaveBeenCalled()
   })
 
@@ -289,7 +315,10 @@ describe('OnboardingFlow', () => {
       ['Phone away 30 minutes before bed', 0],
       ['10-minute walk', 1],
     ])
-    expect(saveFocusAreas).toHaveBeenCalledWith({ client: true }, 'user-1', ['sleep', 'movement'])
+    expect(saveFocusAnswers).toHaveBeenCalledWith({ client: true }, 'user-1', [
+      { area: 'routine', options: ['bedtime'] },
+      { area: 'movement', options: ['time'] },
+    ])
     expect(upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         id: 'user-1',
@@ -338,7 +367,7 @@ describe('OnboardingFlow', () => {
 
   it('goes on when a habit exists already or the focus areas cannot be saved', async () => {
     createHabit.mockRejectedValueOnce(new DuplicateHabitError())
-    saveFocusAreas.mockRejectedValue(new Error('no such table'))
+    saveFocusAnswers.mockRejectedValue(new Error('no such table'))
     vi.spyOn(console, 'error').mockImplementation(() => {})
     render(<OnboardingFlow {...props} />)
     await answerUpToHabits()

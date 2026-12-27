@@ -1,64 +1,98 @@
 import { describe, expect, it } from 'vitest'
 import {
   FOCUS_AREAS,
+  focusAreaOf,
   MAX_FOCUS_AREAS,
-  parseFocusAreas,
+  parseFocusAnswers,
   suggestHabits,
   toggleFocusArea,
+  toggleFocusOption,
+  type FocusAnswer,
+  type FocusAreaId,
 } from '@/lib/focus-areas'
 
+const answer = (area: FocusAreaId, ...options: string[]): FocusAnswer => ({ area, options })
+const names = (answers: FocusAnswer[], exclude: string[] = []) =>
+  suggestHabits(answers, { exclude }).map((habit) => habit.name)
+
 describe('FOCUS_AREAS', () => {
-  it('has at least three habits per area and no name or id twice', () => {
-    const habits = FOCUS_AREAS.flatMap((area) => area.habits)
-    for (const area of FOCUS_AREAS) expect(area.habits.length).toBeGreaterThanOrEqual(3)
+  it('asks a question per area with two habits per answer, and no habit twice', () => {
+    for (const area of FOCUS_AREAS) {
+      expect(area.question).toMatch(/\?$/)
+      expect(new Set(area.options.map((option) => option.id)).size).toBe(area.options.length)
+      for (const option of area.options) expect(option.habits).toHaveLength(2)
+    }
+    const habits = FOCUS_AREAS.flatMap((area) => area.options.flatMap((option) => option.habits))
     expect(new Set(habits.map((habit) => habit.id)).size).toBe(habits.length)
     expect(new Set(habits.map((habit) => habit.name.toLowerCase())).size).toBe(habits.length)
   })
 })
 
-describe('parseFocusAreas', () => {
-  it('keeps known areas once, in order, up to the limit', () => {
-    expect(parseFocusAreas(['sleep', 'gone', 'sleep', 'focus'])).toEqual(['sleep', 'focus'])
-    expect(parseFocusAreas(['sleep', 'focus', 'stress', 'phone'])).toHaveLength(MAX_FOCUS_AREAS)
+describe('parseFocusAnswers', () => {
+  it('keeps known areas once, in order, up to the limit, with their known answers', () => {
+    expect(
+      parseFocusAnswers(['stress', 'gone', 'stress', 'focus'], { stress: ['night', 'old'], focus: 'phone', routine: ['day'] })
+    ).toEqual([answer('stress', 'night'), answer('focus')])
+    expect(parseFocusAnswers(['stress', 'focus', 'people', 'routine'], {})).toHaveLength(MAX_FOCUS_AREAS)
   })
 
   it('reads anything else as no answer', () => {
-    expect(parseFocusAreas(null)).toEqual([])
-    expect(parseFocusAreas('sleep')).toEqual([])
-    expect(parseFocusAreas([1, {}])).toEqual([])
+    expect(parseFocusAnswers(null, null)).toEqual([])
+    expect(parseFocusAnswers('stress', {})).toEqual([])
+    expect(parseFocusAnswers([1, {}], {})).toEqual([])
+    expect(parseFocusAnswers(['stress'], undefined)).toEqual([answer('stress')])
   })
 })
 
-describe('toggleFocusArea', () => {
-  it('adds and removes, and ignores one more than the limit', () => {
-    expect(toggleFocusArea(['sleep'], 'focus')).toEqual(['sleep', 'focus'])
-    expect(toggleFocusArea(['sleep', 'focus'], 'sleep')).toEqual(['focus'])
-    expect(toggleFocusArea(['sleep', 'focus', 'stress'], 'phone')).toEqual(['sleep', 'focus', 'stress'])
+describe('toggleFocusArea and toggleFocusOption', () => {
+  it('adds and removes areas, and ignores one more than the limit', () => {
+    expect(toggleFocusArea([answer('stress', 'night')], 'focus')).toEqual([answer('stress', 'night'), answer('focus')])
+    expect(toggleFocusArea([answer('stress', 'night'), answer('focus')], 'stress')).toEqual([answer('focus')])
+    const full = [answer('stress'), answer('focus'), answer('people')]
+    expect(toggleFocusArea(full, 'routine')).toEqual(full)
+  })
+
+  it('takes several answers for one area and leaves the others alone', () => {
+    let answers = [answer('stress'), answer('focus', 'phone')]
+    answers = toggleFocusOption(answers, 'stress', 'night')
+    answers = toggleFocusOption(answers, 'stress', 'work')
+    expect(answers).toEqual([answer('stress', 'night', 'work'), answer('focus', 'phone')])
+    expect(toggleFocusOption(answers, 'stress', 'night')[0]).toEqual(answer('stress', 'work'))
   })
 })
 
 describe('suggestHabits', () => {
-  const areaOf = (id: string) => FOCUS_AREAS.find((area) => area.habits.some((habit) => habit.id === id))?.id
+  const habitsOf = (area: FocusAreaId, option: string) =>
+    focusAreaOf(area).options.find((item) => item.id === option)?.habits.map((habit) => habit.name) ?? []
 
-  it('takes three from a single area', () => {
-    expect(suggestHabits(['sleep']).map((habit) => areaOf(habit.id))).toEqual(['sleep', 'sleep', 'sleep'])
+  it('suggests only what fits the answer', () => {
+    expect(names([answer('stress', 'night')])).toEqual(habitsOf('stress', 'night'))
   })
 
-  it('takes turns between the areas, so each one is heard', () => {
-    expect(suggestHabits(['sleep', 'people']).map((habit) => areaOf(habit.id))).toEqual([
-      'sleep',
-      'people',
-      'sleep',
-    ])
+  it('takes turns between the answers, and between the areas', () => {
+    const [night] = habitsOf('stress', 'night')
+    const [work, work2] = habitsOf('stress', 'work')
+    const [phone] = habitsOf('focus', 'phone')
+    expect(names([answer('stress', 'work', 'night')])).toEqual([work, night, work2])
+    expect(names([answer('stress', 'work', 'night'), answer('focus', 'phone')])).toEqual([work, phone, night])
   })
 
-  it('leaves out habits the user already has, whatever the case or spacing', () => {
-    const [first] = suggestHabits(['movement'])
-    const rest = suggestHabits(['movement'], { exclude: [`  ${first.name.toUpperCase()} `] })
-    expect(rest.map((habit) => habit.id)).not.toContain(first.id)
+  it('takes three from the whole area without an answer', () => {
+    const area = focusAreaOf('people').options.flatMap((option) => option.habits.map((habit) => habit.name))
+    const suggested = names([answer('people')])
+    expect(suggested).toHaveLength(3)
+    for (const name of suggested) expect(area).toContain(name)
   })
 
-  it('offers a general start without an answer', () => {
-    expect(suggestHabits([])).toHaveLength(3)
+  it('leaves out habits the user already has, and widens to the area once none is left', () => {
+    const [first, second] = habitsOf('movement', 'time')
+    expect(names([answer('movement', 'time')], [`  ${first.toUpperCase()} `])).toEqual([second])
+    const wider = names([answer('movement', 'time')], [first, second])
+    expect(wider).toHaveLength(3)
+    expect(wider).not.toContain(first)
+  })
+
+  it('offers a general start without any area', () => {
+    expect(names([])).toEqual(['10-minute walk', 'Write down one small win', 'Make my bed'])
   })
 })

@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server'
 import { SettingsForm } from '@/components/settings/settings-form'
 import type { Database } from '@/lib/supabase/database.types'
 import { showAdminUi } from '@/lib/admin'
-import { fetchFocusAreas } from '@/lib/personalization'
+import { fetchFocusAnswers } from '@/lib/personalization'
 import { normalizeDashboardSections } from '@/lib/dashboard-sections'
 
 export default async function SettingsPage() {
@@ -14,9 +14,9 @@ export default async function SettingsPage() {
 
   if (!user) redirect('/login')
 
-  const [{ data }, focusAreas] = await Promise.all([
+  const [{ data }, focusAnswers] = await Promise.all([
     supabase.from('profiles').select('*').eq('id', user.id).single(),
-    fetchFocusAreas(supabase, user.id),
+    fetchFocusAnswers(supabase, user.id),
   ])
   const profile = data as Database['public']['Tables']['profiles']['Row'] | null
 
@@ -35,7 +35,7 @@ export default async function SettingsPage() {
           aiConsentAt={profile?.ai_consent_at ?? null}
           aiAccessEnabled={showAdmin}
           isAdmin={showAdmin}
-          focusAreas={focusAreas}
+          focusAnswers={focusAnswers}
           dashboardSections={normalizeDashboardSections(profile?.dashboard_sections)}
         />
       </div>

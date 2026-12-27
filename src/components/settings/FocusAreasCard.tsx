@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { FocusAreaPicker } from '@/components/personalization/FocusAreaPicker'
+import { FocusOptionPicker } from '@/components/personalization/FocusOptionPicker'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
@@ -13,22 +14,35 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { focusAreaLabels, MAX_FOCUS_AREAS, type FocusAreaId } from '@/lib/focus-areas'
-import { saveFocusAreas } from '@/lib/personalization'
+import { focusAreaOf, MAX_FOCUS_AREAS, type FocusAnswer } from '@/lib/focus-areas'
+import { saveFocusAnswers } from '@/lib/personalization'
 import { createClient } from '@/lib/supabase/client'
 
 interface FocusAreasCardProps {
   userId: string
-  initial: FocusAreaId[]
+  initial: FocusAnswer[]
 }
 
-/** The answer to "What do you want help with?", shown and changed in Settings. */
+/**
+ * The answer to "What do you want help with?", shown and changed in Settings.
+ * The dialog asks the same as onboarding: the areas, then one question each.
+ */
 export function FocusAreasCard({ userId, initial }: FocusAreasCardProps) {
   const [supabase] = useState(() => createClient())
   const [saved, setSaved] = useState(initial)
-  const [draft, setDraft] = useState<FocusAreaId[] | null>(null)
+  const [draft, setDraft] = useState<FocusAnswer[] | null>(null)
+  // 0 is the choice of areas, 1 the first area's question, and so on.
+  const [page, setPage] = useState(0)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const answers = draft ?? []
+  const asked = page > 0 ? answers[page - 1] : undefined
+
+  function open() {
+    setPage(0)
+    setDraft(saved)
+  }
 
   function close() {
     if (saving) return
@@ -41,7 +55,7 @@ export function FocusAreasCard({ userId, initial }: FocusAreasCardProps) {
     setSaving(true)
     setError(null)
     try {
-      await saveFocusAreas(supabase, userId, draft)
+      await saveFocusAnswers(supabase, userId, draft)
       setSaved(draft)
       setDraft(null)
     } catch (saveError) {
@@ -63,16 +77,16 @@ export function FocusAreasCard({ userId, initial }: FocusAreasCardProps) {
       <CardContent className="flex items-center justify-between gap-4">
         {saved.length > 0 ? (
           <ul className="flex min-w-0 flex-wrap gap-2">
-            {focusAreaLabels(saved).map((label) => (
-              <li key={label} className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium">
-                {label}
+            {saved.map(({ area }) => (
+              <li key={area} className="rounded-full bg-primary/10 px-3 py-1 text-sm font-medium">
+                {focusAreaOf(area).label}
               </li>
             ))}
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">Nothing chosen yet.</p>
         )}
-        <Button type="button" variant="outline" className="shrink-0" onClick={() => setDraft(saved)}>
+        <Button type="button" variant="outline" className="shrink-0" onClick={open}>
           {saved.length > 0 ? 'Change' : 'Choose'}
         </Button>
       </CardContent>
@@ -80,25 +94,42 @@ export function FocusAreasCard({ userId, initial }: FocusAreasCardProps) {
       <Dialog open={draft !== null} onOpenChange={(open) => { if (!open) close() }}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>What do you want help with?</DialogTitle>
+            <DialogTitle>{asked ? focusAreaOf(asked.area).question : 'What do you want help with?'}</DialogTitle>
             <DialogDescription>
-              Pick up to {MAX_FOCUS_AREAS}, or none to delete your answer.
+              {asked
+                ? `${focusAreaOf(asked.area).label}. Pick all that fit.`
+                : `Pick up to ${MAX_FOCUS_AREAS}, or none to delete your answer.`}
             </DialogDescription>
           </DialogHeader>
-          <FocusAreaPicker value={draft ?? []} onChange={setDraft} disabled={saving} />
+          {asked ? (
+            <FocusOptionPicker area={asked.area} value={answers} onChange={setDraft} disabled={saving} />
+          ) : (
+            <FocusAreaPicker value={answers} onChange={setDraft} disabled={saving} />
+          )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}
             </p>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={close} disabled={saving}>
-              Cancel
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => (asked ? setPage(page - 1) : close())}
+              disabled={saving}
+            >
+              {asked ? 'Back' : 'Cancel'}
             </Button>
-            <Button type="button" onClick={() => void save()} disabled={saving}>
-              {saving && <Loader2 className="size-4 animate-spin" />}
-              {saving ? 'Saving…' : 'Save'}
-            </Button>
+            {page < answers.length ? (
+              <Button key="next" type="button" onClick={() => setPage(page + 1)}>
+                Next
+              </Button>
+            ) : (
+              <Button key="save" type="button" onClick={() => void save()} disabled={saving}>
+                {saving && <Loader2 className="size-4 animate-spin" />}
+                {saving ? 'Saving…' : 'Save'}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

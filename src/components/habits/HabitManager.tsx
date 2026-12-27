@@ -68,7 +68,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
-import { suggestHabits, type FocusAreaId } from "@/lib/focus-areas";
+import { suggestHabits, type FocusAnswer } from "@/lib/focus-areas";
 import {
   HabitEditorDialog,
   habitTintClass,
@@ -95,7 +95,7 @@ interface HabitManagerProps {
   timezone: string;
   today: string;
   /** What the user wants help with; the create form suggests habits for it. */
-  focusAreas?: FocusAreaId[];
+  focusAnswers?: FocusAnswer[];
   /** Opens the create form on mount; set by `/habits?new=1` (the + menu). */
   initiallyOpen?: boolean;
 }
@@ -118,7 +118,7 @@ export function HabitManager({
   userId,
   timezone,
   today,
-  focusAreas = [],
+  focusAnswers = [],
   initiallyOpen = false,
 }: HabitManagerProps) {
   const supabase = useMemo(() => createClient(), []);
@@ -669,8 +669,8 @@ export function HabitManager({
         open={editorOpen}
         habit={editingHabit}
         suggestions={
-          focusAreas.length > 0 && !loading
-            ? suggestHabits(focusAreas, { exclude: habits.map((habit) => habit.name) })
+          focusAnswers.length > 0 && !loading
+            ? suggestHabits(focusAnswers, { exclude: habits.map((habit) => habit.name) })
             : undefined
         }
         busy={busyKeys.has(editingHabit ? `edit-${editingHabit.id}` : "create")}

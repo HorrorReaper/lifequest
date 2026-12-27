@@ -5,13 +5,17 @@
  * `src/components/onboarding/onboarding-flow.tsx`.
  */
 
-/** The steps in order. `reminders` is left out where push is unavailable. */
+/**
+ * The steps in order. `detail` is shown once per chosen focus area and left out
+ * without any; `reminders` is left out where push is unavailable.
+ */
 export const ONBOARDING_STEPS = [
   'welcome',
   'name',
   'look',
   'age',
   'focus',
+  'detail',
   'habits',
   'reminders',
   'start',
@@ -19,10 +23,18 @@ export const ONBOARDING_STEPS = [
 ] as const
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number]
 
-/** The steps that ask something, for "2 / 7" in the header. */
+/**
+ * The steps that ask something, for "2 / 7" in the header. The follow-up
+ * questions count as part of `focus`: the total must not grow with each area
+ * chosen.
+ */
 export function questionSteps(withReminders: boolean): OnboardingStep[] {
   return ONBOARDING_STEPS.filter(
-    (step) => step !== 'welcome' && step !== 'done' && (withReminders || step !== 'reminders')
+    (step) =>
+      step !== 'welcome' &&
+      step !== 'detail' &&
+      step !== 'done' &&
+      (withReminders || step !== 'reminders')
   )
 }
 
@@ -66,7 +78,7 @@ export function ageGreeting(age: number): string {
  */
 export function sceneStageFor(step: OnboardingStep): 0 | 1 | 2 {
   if (step === 'welcome' || step === 'name' || step === 'look') return 0
-  if (step === 'age' || step === 'focus' || step === 'habits') return 1
+  if (step === 'age' || step === 'focus' || step === 'detail' || step === 'habits') return 1
   return 2
 }
 
