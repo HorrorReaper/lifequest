@@ -96,11 +96,11 @@ The dashboard has no journal suggestion of its own. The "Next best move" row (`J
 
 At the bottom, "Something unclear or not working? Send feedback" opens `FeedbackDialog`; see [Feedback](#feedback).
 
-Level, XP progress, coins and streak are in the top bar that every page with the standard shell shows, so they are not repeated on the dashboard (`/profile` keeps its own `DashboardHero` card with level, coins and streak, and below it best streak and member since). The profile does not show the City tier, because the City is hidden from users.
+Level, XP progress, coins and streak are in the top bar that every page with the standard shell shows, so they are not repeated on the dashboard (`/profile` repeats level and streak in its [profile hero](#profile-hero)).
 
 #### Top bar
 
-`src/components/layout/app-top-bar.tsx` is one row: `Lv N`, a thin XP progress bar with "XP / next level threshold", coins, and the current streak (best streak stays on `/profile`). It is sticky at the top of `AppShell` and hidden on the same immersive routes as the bottom navigation. A brand-new account's raw progress is below zero (level 1 starts above 0 XP), so the bar clamps it to 0 to 100.
+`src/components/layout/app-top-bar.tsx` is one row: `Lv N`, a thin XP progress bar (`LevelBar` in `src/components/ui/level-bar.tsx`, shared with the profile; its track is a tint of the accent, because the muted colour is hard to tell from the background in the light themes) with "XP / next level threshold", coins, and the current streak (best streak stays on `/profile`). It is sticky at the top of `AppShell` and hidden on the same immersive routes as the bottom navigation. A brand-new account's raw progress is below zero (level 1 starts above 0 XP), so the bar clamps it to 0 to 100.
 
 Earning XP or coins anywhere in the app shows in the bar: a small "+N XP" / "+N" rises from the value and fades in about a second, and the number gives a short springy pulse. `useGains` (`src/components/layout/use-gains.ts`) collects only increases after the bar first rendered, so loading a page or the shell's first sync with the server animates nothing, and a decrease (an unticked habit) shows no "-N". Gains that land in the same render are shown as one; under reduced motion nothing animates and the number simply updates.
 
@@ -209,6 +209,16 @@ The avatar is the smiling hiker from onboarding, dressed in the gear bought with
 - `AvatarItemArt`: one item on a faint hiker, zoomed to its slot, for the picker's buttons; an item without art shows its emoji.
 
 Each of the 12 items keeps a literal colour so it stays recognisable in every theme; skin and trousers are literal too, and the shirt takes the text colour (`text-primary` dresses it in the theme's accent). Hats sit on the head and replace the hair; jackets go over the shirt, the Rain Jacket and the Down Jacket with long sleeves inside each arm; packs hang behind the back with a strap over the chest; shoes sit inside each leg, so sleeves and shoes move with the limbs. Nothing worn: hair, the shirt and plain dark feet. An equipped id without art is drawn as nothing worn.
+
+### Profile hero
+
+`/profile` opens with `ProfileHero` (`src/components/profile/ProfileHero.tsx`), one card:
+
+- The dashboard's landscape (`DashboardHeroScene`), fully grown and standing still, with the username and the avatar in the `greet` pose. Gear equipped in the picker below shows here at once, because the avatar reads the equipped items from `user-store`.
+- The level, the XP left to the next one and a `LevelBar`.
+- Streak, best streak (never below the current streak) and member since.
+
+It shows no coins (they are in the top bar and in the picker) and no City tier, because the City is hidden from users.
 
 ## Quick actions
 

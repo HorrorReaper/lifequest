@@ -197,7 +197,7 @@ export function isDailyPlanWindow(
   )
 }
 
-/** Matches the DashboardHero fallback so the greeting reads the same across the page. */
+/** Matches the ProfileHero fallback so the greeting reads the same across the page. */
 const NAME_FALLBACK = 'Adventurer'
 
 /** Puts the user's name into admin-written copy wherever it says `{name}`. */

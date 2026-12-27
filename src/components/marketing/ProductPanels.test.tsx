@@ -36,7 +36,7 @@ describe("DashboardPanel", () => {
 
     // xpForLevel(7) = 25·49 + 25·7 = 1400, and the panel sits at 1,240, so 160
     // are left. Phrased as what remains, not as a fraction of a total, because
-    // that is what TrailDashboardHero and DashboardHero both print.
+    // that is what the profile prints (ProfileHero).
     expect(screen.getByText(/^160 XP to Level 7$/)).toBeTruthy();
   });
 
