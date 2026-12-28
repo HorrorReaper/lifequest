@@ -8,6 +8,7 @@ import { TemplatePicker } from '@/components/journal/template-picker'
 import { PageHeader } from '@/components/ui/page-header'
 import { JournalTemplate, JournalEntry } from '@/lib/types'
 import { dateInTimezone, formatDateOnly, hourInTimezone } from '@/lib/dates'
+import { PROMPT_TEMPLATE_ID } from '@/lib/prompts/categories'
 
 type EntryTypeJoin = { entry_type: string } | { entry_type: string }[] | null
 
@@ -109,7 +110,10 @@ export default async function JournalPage() {
       .eq('entry_date', today),
   ])
 
-  const activeTemplates = (templates as JournalTemplate[]) ?? []
+  // Answers to a library prompt start from the Prompts tile, not from a template.
+  const activeTemplates = ((templates as JournalTemplate[]) ?? []).filter(
+    (template) => template.id !== PROMPT_TEMPLATE_ID
+  )
   const completedTypes = new Set(
     ((todayEntries as unknown as TodayEntryTypeRow[] | null) ?? [])
       .map((entry) => entryTypeFromJoin(entry.journal_templates))

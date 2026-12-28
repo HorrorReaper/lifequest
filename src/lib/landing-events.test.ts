@@ -58,6 +58,16 @@ describe('normalizeLandingEvent', () => {
     }
   })
 
+  it('accepts a click on a public prompts page', () => {
+    for (const path of ['/prompts', '/prompts/stress-and-anxiety']) {
+      expect(normalizeLandingEvent({ event: 'cta_click', path, cta: 'prompts' }, null)).toMatchObject({
+        ok: true,
+        event: { path, cta: 'prompts' },
+      })
+    }
+    expect(normalizeLandingEvent({ event: 'cta_click', path: '/prompts/a/b', cta: 'prompts' }, null).ok).toBe(false)
+  })
+
   it('refuses paths that are not tracked', () => {
     expect(normalizeLandingEvent({ event: 'pageview', path: '/dashboard' }, null)).toEqual({
       ok: false,

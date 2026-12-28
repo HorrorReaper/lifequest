@@ -4,7 +4,7 @@ Anonymous traffic numbers for the public landing page (`/`): visits, where they 
 
 There is no third-party tracker, no cookie and nothing in local or session storage, so the landing page needs no consent banner for it.
 
-The privacy policy (`src/app/privacy/page.tsx`, section 7) describes the counting on the landing page and the blog in plain words for visitors. When its text changes, set the "Last updated" date at the top of that page.
+The privacy policy (`src/app/privacy/page.tsx`, section 7) describes the counting on the landing page, the blog and the prompt pages in plain words for visitors. When its text changes, set the "Last updated" date at the top of that page.
 
 ## Trail landing page
 
@@ -33,12 +33,12 @@ With the flag enabled, the primary links open `/login?mode=signup` and the heade
 | Event | Sent by | When |
 | --- | --- | --- |
 | `pageview` | Browser, `trackLandingPageview` in `src/lib/landing-tracker.ts` | Once when `TrailDemo.tsx` mounts on `/` |
-| `cta_click` | Browser, `trackLandingCta` | A click on “Join the waitlist” or “Start for free” in `src/components/marketing/trail/TrailAccess.tsx`. Locations are `nav`, `hero` (after equipping the pack), `closing` and `blog` (below a [blog](./blog.md) article). |
+| `cta_click` | Browser, `trackLandingCta` | A click on “Join the waitlist” or “Start for free” in `src/components/marketing/trail/TrailAccess.tsx`. Locations are `nav`, `hero` (after equipping the pack), `closing` `blog` (below a [blog](./blog.md) article) and `prompts` (on the public [prompt pages](./prompt-library.md#for-visitors)). |
 | `waitlist_signup` | Server, `src/app/api/waitlist/route.ts` | After a new address is saved; not for a duplicate (409) or a honeypot hit |
 
 Each event row (`landing_events`) holds:
 
-- Client page views and clicks only accept `/`, `/blog` and `/blog/<slug>` (`TRACKED_PATH` in `src/lib/landing-events.ts`). The blog sends its clicks but no page views, so "visitors" stays the number for `/`, while clicks and signups from the blog are included in the totals and raise their share. `next.config.ts` redirects `/landing2` to `/` before rendering, keeping any campaign parameters.
+- Client page views and clicks only accept `/`, `/blog`, `/blog/<slug>`, `/prompts` and `/prompts/<topic>` (`TRACKED_PATH` in `src/lib/landing-events.ts`). The blog and the prompt pages send their clicks but no page views, so "visitors" stays the number for `/`, while clicks and signups from them are included in the totals and raise their share. `next.config.ts` redirects `/landing2` to `/` before rendering, keeping any campaign parameters.
 - The referrer as a host name only, without `www.`; no path or query. A referrer on the site's own host is dropped.
 - `utm_source`, `utm_medium`, `utm_campaign` from the page URL, trimmed, lower-cased, at most 100 characters each.
 - The device bucket `mobile`, `tablet`, `desktop` or `other`, derived on the server from Next's `userAgent()`.

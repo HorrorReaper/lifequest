@@ -12,8 +12,8 @@ export const CLIENT_LANDING_EVENTS = ['pageview', 'cta_click'] as const
 export type ClientLandingEvent = (typeof CLIENT_LANDING_EVENTS)[number]
 export type LandingEventName = ClientLandingEvent | 'waitlist_signup'
 
-/** Pages that are tracked: the landing page, the blog and its articles. Anything else is refused. */
-const TRACKED_PATH = /^\/(blog(\/[a-z0-9-]+)?)?$/
+/** Pages that are tracked: the landing page, the blog and the public prompts. Anything else is refused. */
+const TRACKED_PATH = /^\/((blog|prompts)(\/[a-z0-9-]+)?)?$/
 
 /** The largest body the route reads. A real event is a few hundred bytes. */
 export const MAX_LANDING_EVENT_BYTES = 2048

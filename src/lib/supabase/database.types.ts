@@ -247,6 +247,7 @@ export interface Database {
           is_complete: boolean
           xp_earned: number
           is_diary: boolean
+          prompt_text: string | null
           created_at: string
           updated_at: string
         }
@@ -258,6 +259,7 @@ export interface Database {
           is_complete?: boolean
           xp_earned?: number
           is_diary?: boolean
+          prompt_text?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -269,6 +271,7 @@ export interface Database {
           is_complete?: boolean
           xp_earned?: number
           is_diary?: boolean
+          prompt_text?: string | null
           created_at?: string
           updated_at?: string
         }

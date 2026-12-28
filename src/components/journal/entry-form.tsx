@@ -45,6 +45,8 @@ import {
   Sparkles,
 } from 'lucide-react'
 import { DraftTask } from './TasksInput'
+import { PromptPicker } from '@/components/prompts/PromptPicker'
+import { appendPrompt } from '@/lib/prompts/categories'
 import { JournalDiscardDialog } from './journal-discard-dialog'
 import { JournalComplete } from './journal-complete'
 import {
@@ -87,6 +89,12 @@ interface EntryFormProps {
    * the question stays visible while the answer is being written.
    */
   prompt?: string | null
+  /**
+   * The prompt-library question this entry answers. It takes the place of
+   * the answer field's label as the heading and is saved with a new entry,
+   * so an old answer always shows the question it was written for.
+   */
+  question?: { text: string; topic: string } | null
   /**
    * Where the saved screen should lead first, e.g. back to the challenge
    * whose day opened this entry. Replaces the Dashboard button.
@@ -228,6 +236,7 @@ export function EntryForm({
   timezone,
   firstEntry = false,
   prompt = null,
+  question = null,
   returnTo = null,
   nextAction = null,
   entryDate,
@@ -300,9 +309,16 @@ export function EntryForm({
     () => buildJournalSteps(visibleFields),
     [visibleFields]
   )
+  const questionText = question?.text ?? null
   const draftStorageKey = useMemo(
-    () => journalDraftKey({ userId, templateId: template.id, existingEntryId }),
-    [existingEntryId, template.id, userId]
+    () =>
+      journalDraftKey({
+        userId,
+        // Every library prompt has a draft of its own.
+        templateId: questionText ? `${template.id}:${questionText}` : template.id,
+        existingEntryId,
+      }),
+    [existingEntryId, questionText, template.id, userId]
   )
   const dirty =
     JSON.stringify(values) !== initialValuesSnapshot.current ||
@@ -365,6 +381,19 @@ export function EntryForm({
     setValues((prev) => ({ ...prev, [fieldId]: value }))
     if (fieldErrorId === fieldId) setFieldErrorId(null)
     setError(null)
+  }
+
+  /** "Need a prompt?": adds the prompt under what is written, ready to be answered. */
+  function insertPrompt(field: TemplateField, text: string) {
+    const value = values[field.id]
+    if (!value) return
+    const next = appendPrompt(value.value_text ?? '', text, field.field_type === 'markdown')
+    const maxLength = Number((field.config as Record<string, unknown> | null)?.maxLength) || Infinity
+    if (next.length > maxLength) {
+      setError('There is no room left for a prompt in this entry.')
+      return
+    }
+    updateValue(field.id, { ...value, value_text: next })
   }
 
   function updateMetricInput(metricId: string, text: string) {
@@ -483,6 +512,7 @@ export function EntryForm({
             entry_date: today,
             is_complete: true,
             xp_earned: entryXp,
+            ...(questionText ? { prompt_text: questionText } : {}),
           })
           .select('id')
           .single()
@@ -950,6 +980,14 @@ export function EntryForm({
               answerIndex > 0
                 ? step.fields.slice(0, answerIndex).filter((field) => LIFTED_FIELD_TYPES.has(field.field_type))
                 : []
+            // Offered where people write freely; every other journal asks its
+            // own questions.
+            const offersPrompts =
+              answer !== null &&
+              (answer.field_type === 'textarea' || answer.field_type === 'markdown') &&
+              !prompt &&
+              !question &&
+              (template.id === DIARY_TEMPLATE_ID || template.entry_type === 'free_write')
             const columnFields = step.fields.filter((field) => !liftedFields.includes(field))
             const fieldValue = (fieldId: string): FieldValue =>
               values[fieldId] ?? {
@@ -962,7 +1000,12 @@ export function EntryForm({
 
             return (
               <JournalStepPanel key={step.id} active={stepIndex === activeStep}>
-                <div aria-labelledby={answer ? headingId : undefined} role="group" className="space-y-4">
+                <div
+                  id={`${headingId}-group`}
+                  aria-labelledby={answer ? headingId : undefined}
+                  role="group"
+                  className="space-y-4"
+                >
                   {(liftedFields.length > 0 || prompt || answer) && (
                     <div className="mb-7 max-w-2xl">
                       {liftedFields.length > 0 && (
@@ -987,13 +1030,28 @@ export function EntryForm({
                           {prompt}
                         </p>
                       )}
+                      {answer && question && (
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+                          {question.topic}
+                        </p>
+                      )}
                       {answer && (
                         <h1
                           id={headingId}
                           className="text-[1.75rem] leading-tight font-semibold tracking-tight sm:text-[2rem]"
                         >
-                          {answer.label}
+                          {question?.text ?? answer.label}
                         </h1>
+                      )}
+                      {offersPrompts && (
+                        <div className="mt-4">
+                          <PromptPicker
+                            onPick={(text) => insertPrompt(answer, text)}
+                            writingField={() =>
+                              document.getElementById(`${headingId}-group`)?.querySelector('textarea')
+                            }
+                          />
+                        </div>
                       )}
                     </div>
                   )}

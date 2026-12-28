@@ -139,7 +139,8 @@ describe('/blog/[slug]', () => {
 
 describe('search engine files', () => {
   it('lists articles with the day they last changed', () => {
-    const entries = sitemap()
+    // The prompt pages are covered by src/app/prompts/prompt-pages.test.tsx.
+    const entries = sitemap().filter(({ url }) => !url.includes('/prompts'))
 
     expect(entries.map((entry) => entry.url)).toEqual([
       'https://uselifequest.com/',

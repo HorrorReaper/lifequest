@@ -12,7 +12,9 @@ const logMetricValue = vi.fn()
 const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 const scrollTo = vi.fn()
 const insertedTables: string[] = []
+const inserted: Array<{ table: string; payload: unknown }> = []
 
+vi.mock('next/font/google', () => ({ Fraunces: () => ({ variable: 'display' }) }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => fakeClient() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, back: vi.fn(), refresh: vi.fn() }),
@@ -43,8 +45,11 @@ function fakeClient() {
     from(table: string) {
       const builder: Record<string, unknown> = {}
       for (const method of ['select', 'insert', 'update', 'delete', 'upsert', 'eq', 'in']) {
-        builder[method] = () => {
-          if (method === 'insert') insertedTables.push(table)
+        builder[method] = (payload: unknown) => {
+          if (method === 'insert') {
+            insertedTables.push(table)
+            inserted.push({ table, payload })
+          }
           return builder
         }
       }
@@ -708,5 +713,71 @@ describe('EntryForm step layout', () => {
     // not fed by a field, so the Metrics block shows.
     renderForm({ linkedMetrics: [weight] })
     expect(screen.getByTestId('journal-step-extras').className).toContain('mt-6')
+  })
+})
+
+describe('EntryForm prompts', () => {
+  const answerField = {
+    ...numberField,
+    id: 'field-answer',
+    field_type: 'textarea',
+    label: 'Your answer',
+    is_required: true,
+  } as TemplateField
+  const question = { text: 'What went right today?', topic: 'Mindfulness & gratitude' }
+  const box = () => screen.getByRole('textbox', { name: 'Your answer' }) as HTMLTextAreaElement
+  const savedEntry = () =>
+    inserted.find(({ table }) => table === 'journal_entries')?.payload as Record<string, unknown>
+
+  beforeEach(() => {
+    inserted.length = 0
+    window.sessionStorage.clear()
+  })
+
+  it('asks the library question instead of the label and saves it with the entry', async () => {
+    renderForm({ fields: [answerField], question })
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(question.text)
+    expect(screen.getByText(question.topic)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Need a prompt?' })).toBeNull()
+
+    fireEvent.change(box(), { target: { value: 'The coffee.' } })
+    await save()
+    expect(savedEntry()).toMatchObject({ template_id: 'tpl-1', prompt_text: question.text })
+  })
+
+  it('leaves the column out for an entry without a question', async () => {
+    renderForm({ fields: [answerField] })
+    fireEvent.change(box(), { target: { value: 'Hello' } })
+    await save()
+    expect(savedEntry()).not.toHaveProperty('prompt_text')
+  })
+
+  it('keeps a draft per question', () => {
+    const first = renderForm({ fields: [answerField], question })
+    fireEvent.change(box(), { target: { value: 'Half an answer' } })
+    first.unmount()
+
+    const second = renderForm({ fields: [answerField], question: { ...question, text: 'Another one?' } })
+    expect(box().value).toBe('')
+    second.unmount()
+
+    renderForm({ fields: [answerField], question })
+    expect(box().value).toBe('Half an answer')
+  })
+
+  it('adds a picked prompt under what is written, where people write freely', async () => {
+    renderForm({ fields: [answerField], template: { ...template, entry_type: 'free_write' } })
+    fireEvent.change(box(), { target: { value: 'A long day.' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Need a prompt?' }))
+    fireEvent.click(await screen.findByRole('button', { name: /^Mindfulness/ }))
+    fireEvent.click(await screen.findByRole('button', { name: 'What small thing went right today?' }))
+
+    expect(box().value).toBe('A long day.\n\nWhat small thing went right today?\n\n')
+    await waitFor(() => expect(document.activeElement).toBe(box()))
+  })
+
+  it('offers no prompts in a journal with questions of its own', () => {
+    renderForm({ fields: [answerField] })
+    expect(screen.queryByRole('button', { name: 'Need a prompt?' })).toBeNull()
   })
 })

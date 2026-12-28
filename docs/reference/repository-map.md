@@ -150,6 +150,7 @@ src/app/
 | Journal insight defaults | `lib/insights.ts`, `components/journal/entry-form.tsx`, `components/journal/field-renderer.tsx`, `components/template-builder/insight-default-select.tsx`, `components/template-builder/system-insight-defaults-dialog.tsx`, `app/api/admin/templates/[id]/insight-defaults/route.ts` |
 | Google Calendar sync | `lib/integrations/google-calendar/`, `app/api/integrations/google-calendar/`, `components/settings/GoogleCalendarCard.tsx`, `components/settings/GoogleCalendarDialog.tsx`, `components/settings/integration-client.ts`, `components/integrations/CalendarSyncFlag.tsx`, `components/planning/useCalendarEvents.ts`, `supabase/migrations/20261211120000_google_calendar_sync.sql` |
 | Landing-page traffic | `app/api/landing-events/route.ts`, `lib/landing-*.ts`, `components/admin/LandingTraffic.tsx` |
+| Prompt library | `lib/prompts/`, `components/prompts/`, `app/(app)/journal/prompts/`, `app/prompts/`; see `docs/features/prompt-library.md` |
 | Blog | `content/blog/`, `public/blog/`, `app/blog/`, `app/sitemap.ts`, `app/robots.ts`, `lib/blog.ts`, `components/blog/`; see `docs/features/blog.md` |
 | Feedback and beta activation | `components/feedback/FeedbackDialog.tsx`, `lib/feedback.ts`, `components/admin/BetaActivation.tsx`, `lib/activation.ts` |
 | JARVIS kiosk | `app/jarvis/`, `components/jarvis/`, `lib/jarvis/`, `public/images/jarvis/backgrounds/`, `lib/auth-redirect.ts` (login return path); see `docs/features/jarvis.md` |

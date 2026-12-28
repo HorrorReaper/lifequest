@@ -7,6 +7,7 @@ import type { FieldValue, JournalTemplate, TemplateField } from '@/lib/types'
 // tests can read the journal_responses rows the submit writes.
 const inserts: Array<{ table: string; payload: unknown }> = []
 
+vi.mock('next/font/google', () => ({ Fraunces: () => ({ variable: 'display' }) }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => fakeClient() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),

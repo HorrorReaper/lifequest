@@ -12,6 +12,7 @@ describe('JournalSectionNav', () => {
     const links = within(nav).getAllByRole('link')
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Diary', '/journal/diary'],
+      ['Prompts', '/journal/prompts'],
       ['Insights', '/journal/insights'],
       ['Metrics', '/journal/metrics'],
       ['Templates', '/journal/templates'],

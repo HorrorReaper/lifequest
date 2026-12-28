@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { Button } from '@/components/ui/button'
 import { TemplateList } from '@/components/template-builder/template-list'
+import { PROMPT_TEMPLATE_ID } from '@/lib/prompts/categories'
 import { JournalTemplate } from '@/lib/types'
 
 export default async function TemplatesPage() {
@@ -20,6 +21,8 @@ export default async function TemplatesPage() {
     .from('journal_templates')
     .select('*')
     .eq('is_system', true)
+    // Only a frame for the prompt library's questions.
+    .neq('id', PROMPT_TEMPLATE_ID)
     .eq('is_active', true)
     .order('sort_order')
 
