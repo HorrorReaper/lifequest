@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   ageGreeting,
   birthYearFromAge,
-  clockFromMinutes,
   isValidAge,
   PLAN_START_HREF,
-  questionSteps,
+  QUESTION_STEPS,
   sceneStageFor,
   startOptions,
   type OnboardingTemplate,
@@ -17,7 +16,6 @@ const template = (over: Partial<OnboardingTemplate>): OnboardingTemplate => ({
   description: 'No prompts.',
   entry_type: 'free_write',
   xp_reward: 10,
-  sort_order: 4,
   ...over,
 })
 
@@ -47,10 +45,9 @@ describe('ageGreeting', () => {
   })
 })
 
-describe('questionSteps', () => {
-  it('counts the questions, with or without the reminders step', () => {
-    expect(questionSteps(true)).toEqual(['name', 'age', 'goal', 'reminders', 'start'])
-    expect(questionSteps(false)).toEqual(['name', 'age', 'goal', 'start'])
+describe('QUESTION_STEPS', () => {
+  it('counts the follow-up questions as part of the focus step', () => {
+    expect(QUESTION_STEPS).toEqual(['name', 'look', 'age', 'focus', 'habits', 'start'])
   })
 })
 
@@ -58,23 +55,28 @@ describe('sceneStageFor', () => {
   it('grows the scene as the answers come in', () => {
     expect(sceneStageFor('welcome')).toBe(0)
     expect(sceneStageFor('name')).toBe(0)
+    expect(sceneStageFor('look')).toBe(0)
     expect(sceneStageFor('age')).toBe(1)
-    expect(sceneStageFor('goal')).toBe(1)
-    expect(sceneStageFor('reminders')).toBe(2)
+    expect(sceneStageFor('focus')).toBe(1)
+    expect(sceneStageFor('detail')).toBe(1)
+    expect(sceneStageFor('habits')).toBe(1)
+    expect(sceneStageFor('start')).toBe(2)
     expect(sceneStageFor('done')).toBe(2)
   })
 })
 
 describe('startOptions', () => {
-  it('offers the daily plan first, then each template once, in sort order', () => {
+  it('offers the daily plan and three journals, whatever else there is', () => {
     const options = startOptions([
-      template({ id: 'quick', name: 'Quick Insight', sort_order: 5 }),
-      template({ id: 'morning', name: 'Morning Reflection', sort_order: 1, xp_reward: 25 }),
-      template({ id: 'old-weekly', name: 'Weekly Review', sort_order: 3 }),
-      template({ id: 'weekly', name: 'Weekly Review', sort_order: 101 }),
+      template({ id: 'free', name: 'Free Write' }),
+      template({ id: 'quick', name: 'Quick Insight' }),
+      template({ id: 'daily', name: 'Daily Reflection' }),
+      template({ id: 'weekly', name: 'Weekly Review' }),
+      template({ id: 'evening', name: 'Evening Review' }),
+      template({ id: 'morning', name: 'Morning Reflection', xp_reward: 25 }),
     ])
 
-    expect(options.map((option) => option.id)).toEqual(['plan', 'morning', 'quick', 'weekly'])
+    expect(options.map((option) => option.id)).toEqual(['plan', 'morning', 'evening', 'free'])
     expect(options[0]).toMatchObject({ kind: 'plan', href: PLAN_START_HREF })
     expect(options[1]).toMatchObject({
       kind: 'template',
@@ -82,12 +84,11 @@ describe('startOptions', () => {
       href: '/journal/new/morning?firstEntry=1',
     })
   })
-})
 
-describe('clockFromMinutes', () => {
-  it('writes minutes after midnight as a 24-hour time', () => {
-    expect(clockFromMinutes(480)).toBe('08:00')
-    expect(clockFromMinutes(1200)).toBe('20:00')
-    expect(clockFromMinutes(65)).toBe('01:05')
+  it('leaves out a journal that is not there', () => {
+    expect(startOptions([]).map((option) => option.id)).toEqual(['plan'])
+    expect(
+      startOptions([template({ id: 'free', name: 'Free Write' })]).map((option) => option.id)
+    ).toEqual(['plan', 'free'])
   })
 })

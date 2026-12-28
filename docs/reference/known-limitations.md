@@ -152,8 +152,7 @@ These are intentional current boundaries:
 
 - Workouts and nutrition are admin-only.
 - Habits are daily and binary. Flexible weekdays and weekly targets ("3× a week"), with streaks and stats counting only due days, are the planned extension after the first beta; they are not promised in the app or in acquisition copy.
-- Onboarding writes nothing before its last question (apart from push subscriptions), so reloading the page starts the questions over.
-- A notification permission denied during onboarding is not mentioned there; the reminders simply stay off until turned on in Settings.
+- Onboarding writes nothing before its last question, so reloading the page starts the questions over.
 - Onboarding shows the hiker in a starter outfit (Trail Cap and Day Pack) that a new account does not own; on the dashboard it then wears what was bought, so hair and no pack until the first purchase.
 - Habits and reflections kept flexible in plans saved before the planner dropped "Also today" stay in the plan's metadata but are no longer shown anywhere; they can only be planned again with a time.
 - The dashboard's plan section shows time blocks only. They stay on their normal habit and journal pages either way.

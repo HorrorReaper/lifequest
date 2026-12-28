@@ -76,6 +76,7 @@ src/app/
 | `learnings/` | User learning library |
 | `marketing/` | Marketing sections |
 | `onboarding/` | Onboarding flow |
+| `personalization/` | Picker for what users want help with (onboarding and Settings) |
 | `planning/` | Today Plan |
 | `providers/` | Theme provider |
 | `quests/` | Quest and challenge-program UI |
@@ -142,6 +143,7 @@ src/app/
 | Dashboard greeting and hero scene | `components/dashboard/DashboardGreeting.tsx`, `components/dashboard/DashboardHeroScene.tsx`, `components/dashboard/DashboardOfficeScene.tsx`, `components/dashboard/HeroTrailExtras.tsx`, `components/ui/speech-bubble.tsx`, `lib/day-progress.ts`, `lib/hero-scene.ts` |
 | Dashboard next step and plan status | `components/dashboard/NextUpCard.tsx`, `lib/dashboard-plan.ts`, `components/ui/progress-ring.tsx` |
 | Onboarding | `components/onboarding/onboarding-flow.tsx`, `components/onboarding/OnboardingScene.tsx` (reuses `components/dashboard/DashboardHeroScene.tsx` and the avatar `components/profile/AvatarFigure.tsx`), `lib/onboarding.ts` |
+| Avatar look (skin, hair) | `lib/avatar-look.ts`, `components/profile/avatar-hair.tsx` (art), `components/profile/AvatarLookPicker.tsx`, `components/profile/AvatarLookDialog.tsx` |
 | Diary | `app/(app)/journal/diary/`, `components/diary/`, `lib/diary.ts`; Markdown field `components/journal/markdown-field.tsx`, `components/ui/markdown-view.tsx`, `lib/markdown-text.ts` |
 | Push notifications | `public/sw.js`, `lib/push-*.ts`, `app/api/push/test/route.ts`, `app/api/push/reminders/route.ts` (also served at `app/api/push/evening-review/route.ts`), `components/settings/PushReminderCard.tsx`, `scripts/verify-push-reminders.mjs` |
 | Notion export | `lib/integrations/`, `app/api/integrations/notion/`, `components/settings/NotionConnectionCard.tsx`, `components/settings/NotionConnectDialog.tsx`, `components/integrations/NotionSyncFlag.tsx`, `supabase/migrations/20261210120000_integration_connections.sql` |

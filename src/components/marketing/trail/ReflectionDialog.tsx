@@ -11,7 +11,7 @@ import { Dialog, DialogTitle, DialogDescription, DialogContent } from '@/compone
 import { Button } from '@/components/ui/button'
 import { insightTypeLabel } from '@/lib/insights'
 import type { FieldValue } from '@/lib/types'
-import type { AvatarSlot } from '@/lib/avatar'
+import type { EquippedItems } from '@/lib/avatar'
 import { eveningFields, EVENING_XP } from '../evening-review'
 
 export type Reflection = Record<string, FieldValue>
@@ -21,7 +21,7 @@ interface Props {
   onOpenChange: (open: boolean) => void
   saved: Reflection | null
   onSave: (entry: Reflection) => void
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: EquippedItems
 }
 
 export function ReflectionDialog({ open, onOpenChange, saved, onSave, equippedItems }: Props) {

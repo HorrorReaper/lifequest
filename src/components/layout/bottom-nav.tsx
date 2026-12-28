@@ -7,7 +7,7 @@ import { useEffect, useRef } from 'react'
 import { useUserStore } from '@/lib/stores/user-store'
 import { createClient } from '@/lib/supabase/client'
 import { getLevel } from '@/lib/gamification'
-import type { AvatarSlot } from '@/lib/avatar'
+import type { EquippedItems } from '@/lib/avatar'
 import { AvatarHead } from '@/components/profile/AvatarFigure'
 import { QuickActionButton } from '@/components/layout/quick-action-button'
 import { cn } from '@/lib/utils'
@@ -39,7 +39,7 @@ const RIGHT_NAV_ITEMS = NAV_ITEMS.slice(2)
 interface BottomNavProps {
   isAdmin?: boolean
   /** What the avatar tab's head is wearing. */
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: EquippedItems
 }
 
 export function BottomNav({ isAdmin = false, equippedItems }: BottomNavProps) {

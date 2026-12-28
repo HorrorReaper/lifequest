@@ -4,6 +4,7 @@ import { useSyncExternalStore, type ReactNode } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { DashboardHeroScene, SCENE_HEIGHT } from '@/components/dashboard/DashboardHeroScene'
 import { AvatarFigure, STARTER_OUTFIT } from '@/components/profile/AvatarFigure'
+import type { EquippedItems } from '@/lib/avatar'
 import type { DayStage } from '@/lib/day-progress'
 import { cn } from '@/lib/utils'
 
@@ -19,6 +20,10 @@ interface OnboardingSceneProps {
   height: number
   /** The avatar's height in px. */
   avatarHeight: number
+  /** What the avatar wears and looks like; the starter outfit when left out. */
+  equippedItems?: EquippedItems
+  /** Stand still and face the viewer instead of walking. */
+  facing?: boolean
   /** What the traveller says, or null for nothing. */
   greeting: string | null
   /** Back button and progress, laid over the sky. */
@@ -28,9 +33,8 @@ interface OnboardingSceneProps {
 /**
  * The trail scene at the top of onboarding: the dashboard's landscape
  * (`DashboardHeroScene`, without the veil it keeps for the greeting text)
- * with the smiling hiker (`AvatarFigure`, in its starter outfit) walking on
- * the path. It grows with the
- * answers, and the walker says hello on the welcome screen and by name once
+ * with the smiling hiker (`AvatarFigure`) walking on the path, or turned to the viewer
+ * while its look is chosen (`facing`). It grows with the answers, and the walker says hello on the welcome screen and by name once
  * there is one.
  *
  * Decorative: the scene and the avatar are hidden from assistive technology;
@@ -40,6 +44,8 @@ export function OnboardingScene({
   stage,
   height,
   avatarHeight,
+  equippedItems = STARTER_OUTFIT,
+  facing = false,
   greeting,
   children,
 }: OnboardingSceneProps) {
@@ -74,7 +80,13 @@ export function OnboardingScene({
           className="transition-[height] duration-700 ease-out motion-reduce:transition-none"
           style={{ height: avatarHeight }}
         >
-          <AvatarFigure equippedItems={STARTER_OUTFIT} walking decorative className="h-full w-auto text-primary" />
+          <AvatarFigure
+            equippedItems={equippedItems}
+            walking={!facing}
+            pose={facing ? 'greet' : undefined}
+            decorative
+            className="h-full w-auto text-primary"
+          />
         </div>
       </div>
 

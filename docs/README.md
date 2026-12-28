@@ -14,6 +14,7 @@ Last verified: 2026-07-26 against application commit `edb6610`.
 ## Feature documentation
 
 - [Core app and dashboard](./features/core-app.md)
+- [Personalization](./features/personalization.md) — what users want help with, and what adapts to it.
 - [Journal and insights](./features/journal.md)
 - [Notion export](./features/notion-export.md) — admin experiment: labelled wins, ideas and learnings sent to a Notion database.
 - [Google Calendar sync](./features/google-calendar-sync.md) — admin experiment: the plan's blocks kept as events in a Google calendar, and Google events shown as fixed time on `/plan`.

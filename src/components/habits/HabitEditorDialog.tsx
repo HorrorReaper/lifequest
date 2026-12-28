@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { SKILL_CATEGORIES } from "@/lib/skill-categories";
 import type { SkillCategory } from "@/lib/skill-categories";
+import type { HabitSuggestion } from "@/lib/focus-areas";
 
 /**
  * A habit's colour, in the two weights the app actually uses.
@@ -104,6 +105,8 @@ export interface HabitEditorValue {
 interface HabitEditorDialogProps {
   open: boolean;
   habit?: Habit | null;
+  /** Create mode only: habits that fit the user, one tap to fill the form. */
+  suggestions?: readonly HabitSuggestion[];
   busy?: boolean;
   error?: string | null;
   onOpenChange: (open: boolean) => void;
@@ -117,6 +120,7 @@ interface HabitEditorDialogProps {
 export function HabitEditorDialog({
   open,
   habit,
+  suggestions,
   busy = false,
   error,
   onOpenChange,
@@ -145,6 +149,7 @@ export function HabitEditorDialog({
           <HabitEditorForm
             key={habit?.id ?? "new-habit"}
             habit={habit}
+            suggestions={habit ? undefined : suggestions}
             busy={busy}
             error={error}
             onCancel={() => onOpenChange(false)}
@@ -160,6 +165,7 @@ export function HabitEditorDialog({
 
 function HabitEditorForm({
   habit,
+  suggestions = [],
   busy,
   error,
   onCancel,
@@ -168,6 +174,7 @@ function HabitEditorForm({
   detailsHref,
 }: {
   habit?: Habit | null;
+  suggestions?: readonly HabitSuggestion[];
   busy: boolean;
   error?: string | null;
   onCancel: () => void;
@@ -220,6 +227,37 @@ function HabitEditorForm({
               </p>
             )}
           </div>
+
+          {suggestions.length > 0 && (
+            <div role="group" aria-label="Ideas for you" className="space-y-2">
+              <p className="text-sm font-medium">Ideas for you</p>
+              <div className="flex flex-wrap gap-2">
+                {suggestions.map((suggestion) => (
+                  <button
+                    key={suggestion.id}
+                    type="button"
+                    disabled={busy}
+                    aria-pressed={name === suggestion.name}
+                    onClick={() => {
+                      setName(suggestion.name);
+                      setEmoji(suggestion.emoji);
+                      setColor(suggestion.color);
+                      setSkillCategory(suggestion.skillCategory);
+                    }}
+                    className={cn(
+                      "flex min-h-11 items-center gap-2 rounded-full border px-3.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                      name === suggestion.name
+                        ? "border-primary bg-primary/10"
+                        : "border-border/60 hover:bg-muted/50"
+                    )}
+                  >
+                    <span aria-hidden="true">{suggestion.emoji}</span>
+                    {suggestion.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="flex items-center gap-3 rounded-2xl border bg-muted/35 p-3">
             <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-background">

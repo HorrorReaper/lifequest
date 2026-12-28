@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { fetchAvatarState, getDefaultAvatarState, type AvatarSlot } from '@/lib/avatar'
+import { fetchAvatarState, getDefaultAvatarState, type EquippedItems } from '@/lib/avatar'
 import { streakFromProfile, type ProfileStreakRow } from '@/lib/streak'
 
 /**
@@ -10,7 +10,7 @@ export interface ShellStats {
   totalXp: number
   streak: number
   coins: number
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: EquippedItems
 }
 
 export function getDefaultShellStats(): ShellStats {

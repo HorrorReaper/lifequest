@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import {
   ArrowLeftIcon,
   ArrowRightIcon,
   CalendarClockIcon,
-  CalendarRangeIcon,
+  CheckIcon,
   ChevronRightIcon,
   FlameIcon,
   Loader2Icon,
@@ -15,25 +15,24 @@ import {
   NotebookPenIcon,
   PenLineIcon,
   SunIcon,
-  TrendingUpIcon,
-  ZapIcon,
   type LucideIcon,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { supabaseFrom } from '@/lib/supabase/helpers'
+import { saveAvatarLook, type EquippedItems } from '@/lib/avatar'
+import { parseAvatarLook, sameLook } from '@/lib/avatar-look'
 import { fetchCityState } from '@/lib/city/city'
-import { createGoal } from '@/lib/goals'
-import { enablePush, pushSupport, vapidPublicKey } from '@/lib/push-client'
-import type { ReminderKind } from '@/lib/push-subscription'
+import { FIRST_HABITS, focusAreaOf, suggestHabits, type FocusAnswer } from '@/lib/focus-areas'
+import { createHabit, DuplicateHabitError } from '@/lib/habits'
+import { saveFocusAnswers } from '@/lib/personalization'
 import {
   ageGreeting,
   birthYearFromAge,
   isValidAge,
   MAX_AGE,
   MIN_AGE,
-  ONBOARDING_GOAL_AREAS,
   ONBOARDING_STEPS,
-  questionSteps,
+  QUESTION_STEPS,
   sceneStageFor,
   startOptions,
   type OnboardingStep,
@@ -45,59 +44,45 @@ import {
   formatTimezoneLabel,
   groupedTimezoneOptions,
 } from '@/lib/timezones'
-import { WEEKLY_PLAN_TEMPLATE_ID } from '@/lib/weekly-rituals'
-import type { GoalCategory } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Switch } from '@/components/ui/switch'
+import { habitTintClass } from '@/components/habits/HabitEditorDialog'
+import { FocusAreaPicker } from '@/components/personalization/FocusAreaPicker'
+import { FocusOptionPicker } from '@/components/personalization/FocusOptionPicker'
+import { STARTER_OUTFIT } from '@/components/profile/AvatarFigure'
+import { AvatarLookPicker } from '@/components/profile/AvatarLookPicker'
 import { OnboardingScene } from '@/components/onboarding/OnboardingScene'
 
 interface OnboardingFlowProps {
   userId: string
   currentName: string
-  /** Active system journal templates, offered as a first step. */
+  /** The avatar as stored: a new account's default, or what an account going through this again has. */
+  equippedItems: EquippedItems
+  /** Active system journal templates; `startOptions` picks the few offered as a first step. */
   templates: OnboardingTemplate[]
-  /** When each reminder goes out ("08:00"), or null where it is not offered. */
-  reminderTimes: Record<ReminderKind, string | null>
 }
 
-type FieldError = { field: 'name' | 'age' | 'goal' | 'start'; message: string } | null
+type FieldError = { field: 'name' | 'age' | 'start'; message: string } | null
 
 /** The scene's height and the avatar's on each step, in px. */
 const SCENE: Record<OnboardingStep, { height: number; avatar: number }> = {
   welcome: { height: 440, avatar: 136 },
   name: { height: 280, avatar: 104 },
+  look: { height: 240, avatar: 124 },
   age: { height: 280, avatar: 104 },
-  goal: { height: 260, avatar: 100 },
-  reminders: { height: 280, avatar: 104 },
+  focus: { height: 220, avatar: 92 },
+  detail: { height: 220, avatar: 92 },
+  habits: { height: 260, avatar: 100 },
   // Tall enough for the two-line bubble to clear the progress pill.
   start: { height: 260, avatar: 100 },
   done: { height: 400, avatar: 128 },
 }
 
-const REMINDERS: Array<{ kind: ReminderKind; label: string; icon: LucideIcon; tint: string }> = [
-  {
-    kind: 'daily_plan',
-    label: 'Plan your day',
-    icon: SunIcon,
-    tint: 'bg-amber-500/15 text-amber-800 dark:text-amber-200',
-  },
-  {
-    kind: 'evening_review',
-    label: 'Evening review',
-    icon: MoonIcon,
-    tint: 'bg-indigo-500/12 text-indigo-800 dark:text-indigo-200',
-  },
-]
-
 /** An icon and tint for each way to start, so the list reads at a glance. */
 function optionLook(option: StartOption): { icon: LucideIcon; tint: string } {
   if (option.kind === 'plan') return { icon: CalendarClockIcon, tint: 'bg-primary/12 text-primary' }
-  if (option.id === WEEKLY_PLAN_TEMPLATE_ID) {
-    return { icon: CalendarRangeIcon, tint: 'bg-lime-600/12 text-lime-800 dark:text-lime-200' }
-  }
   switch (option.entryType) {
     case 'morning':
       return { icon: SunIcon, tint: 'bg-amber-500/15 text-amber-800 dark:text-amber-200' }
@@ -105,18 +90,15 @@ function optionLook(option: StartOption): { icon: LucideIcon; tint: string } {
       return { icon: MoonIcon, tint: 'bg-indigo-500/12 text-indigo-800 dark:text-indigo-200' }
     case 'free_write':
       return { icon: PenLineIcon, tint: 'bg-fuchsia-500/12 text-fuchsia-800 dark:text-fuchsia-200' }
-    case 'weekly':
-      return { icon: TrendingUpIcon, tint: 'bg-primary/12 text-primary' }
-    case 'custom':
-      return { icon: ZapIcon, tint: 'bg-rose-500/12 text-rose-800 dark:text-rose-200' }
     default:
       return { icon: NotebookPenIcon, tint: 'bg-muted text-foreground' }
   }
 }
 
-function StepTitle({ children, hint }: { children: string; hint?: string }) {
+function StepTitle({ children, hint, topic }: { children: string; hint?: string; topic?: string }) {
   return (
     <div className="space-y-2">
+      {topic && <p className="text-sm font-semibold text-primary">{topic}</p>}
       <h1 className="text-balance text-[1.75rem] leading-tight font-bold tracking-tight sm:text-3xl">
         {children}
       </h1>
@@ -132,7 +114,12 @@ function StepTitle({ children, hint }: { children: string; hint?: string }) {
  * on the first step of the day, the daily plan or a journal entry, either of
  * which starts the streak.
  */
-export function OnboardingFlow({ userId, currentName, templates, reminderTimes }: OnboardingFlowProps) {
+export function OnboardingFlow({
+  userId,
+  currentName,
+  equippedItems,
+  templates,
+}: OnboardingFlowProps) {
   const router = useRouter()
   const [supabase] = useState(() => createClient())
   const reduceMotion = useReducedMotion()
@@ -142,77 +129,76 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
   const [name, setName] = useState(currentName)
   const [timezone, setTimezone] = useState(detectTimezone)
   const [editingTimezone, setEditingTimezone] = useState(false)
+  const storedLook = parseAvatarLook(equippedItems.look)
+  const [look, setLook] = useState(storedLook)
   const [age, setAge] = useState('')
-  const [category, setCategory] = useState<GoalCategory>('health')
-  const [goal, setGoal] = useState('')
-  const offeredReminders = REMINDERS.filter((reminder) => reminderTimes[reminder.kind] !== null)
-  const [reminders, setReminders] = useState<Record<ReminderKind, boolean>>({
-    daily_plan: true,
-    evening_review: true,
-  })
-  // Only known in the browser: push needs a service worker, the Push API and
-  // a VAPID key, and on iPhone an installed home-screen app.
-  const [pushReady, setPushReady] = useState(false)
+  const [focusAnswers, setFocusAnswers] = useState<FocusAnswer[]>([])
+  // Which chosen area the `detail` step is asking about.
+  const [detailIndex, setDetailIndex] = useState(0)
+  // The first few suggestions start switched on, the rest are offered. This
+  // holds what was tapped, by habit id, so a changed answer brings its own
+  // suggestions in without resetting anything.
+  const [habitChoices, setHabitChoices] = useState<Record<string, boolean>>({})
   const [chosen, setChosen] = useState<StartOption | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<FieldError>(null)
   // Set before any await, so a double tap cannot start a second save.
   const busy = useRef(false)
-  // A goal saved by an earlier attempt is not saved twice on a retry.
-  const goalSaved = useRef(false)
+  // Habits saved by an earlier attempt are not saved twice on a retry.
+  const savedHabits = useRef(new Set<string>())
 
-  useEffect(() => {
-    queueMicrotask(() => setPushReady(pushSupport() === 'supported' && vapidPublicKey() !== null))
-  }, [])
-
-  const withReminders = pushReady && offeredReminders.length > 0
   const steps = useMemo(
-    () => ONBOARDING_STEPS.filter((item) => withReminders || item !== 'reminders'),
-    [withReminders]
+    () => ONBOARDING_STEPS.filter((item) => focusAnswers.length > 0 || item !== 'detail'),
+    [focusAnswers.length]
   )
-  const questions = questionSteps(withReminders)
-  const questionIndex = questions.indexOf(step)
+  const questionIndex = QUESTION_STEPS.indexOf(step === 'detail' ? 'focus' : step)
+  // The follow-up questions move the bar on within their step.
+  const progress =
+    questionIndex + 1 + (step === 'detail' ? (detailIndex + 1) / (focusAnswers.length + 1) : 0)
+  const asked = focusAnswers[detailIndex]
   const options = useMemo(() => startOptions(templates), [templates])
   const timezoneGroups = useMemo(() => groupedTimezoneOptions(timezone), [timezone])
   const firstName = name.trim().split(/\s+/)[0] ?? ''
-  const area = ONBOARDING_GOAL_AREAS.find((item) => item.category === category) ?? ONBOARDING_GOAL_AREAS[0]
+  const suggestions = useMemo(() => suggestHabits(focusAnswers), [focusAnswers])
+  const isHabitOn = (id: string, index: number) => habitChoices[id] ?? index < FIRST_HABITS
+  const chosenHabits = suggestions.filter((habit, index) => isHabitOn(habit.id, index))
+
+  /** On a small phone the button is below the fold; the next question starts at the top. */
+  function scrollToTop() {
+    document.documentElement.scrollTop = 0
+  }
 
   function goTo(next: OnboardingStep) {
+    scrollToTop()
     setDirection(steps.indexOf(next) >= steps.indexOf(step) ? 1 : -1)
     setStep(next)
     setError(null)
   }
 
+  /** Another area's question, within the `detail` step. */
+  function askAbout(index: number) {
+    scrollToTop()
+    setDirection(index > detailIndex ? 1 : -1)
+    setDetailIndex(index)
+  }
+
   function nextStep() {
-    const index = steps.indexOf(step)
-    goTo(steps[Math.min(index + 1, steps.length - 1)])
+    if (step === 'detail' && detailIndex < focusAnswers.length - 1) return askAbout(detailIndex + 1)
+    const next = steps[Math.min(steps.indexOf(step) + 1, steps.length - 1)]
+    if (next === 'detail') setDetailIndex(0)
+    goTo(next)
   }
 
   function back() {
+    if (step === 'detail' && detailIndex > 0) return askAbout(detailIndex - 1)
     const index = steps.indexOf(step)
-    if (index > 0) goTo(steps[index - 1])
+    if (index <= 0) return
+    const previous = steps[index - 1]
+    if (previous === 'detail') setDetailIndex(focusAnswers.length - 1)
+    goTo(previous)
   }
 
-  /** Asks for permission (from this tap) and subscribes each chosen reminder. */
-  async function saveReminders() {
-    if (busy.current) return
-    busy.current = true
-    setSaving(true)
-    try {
-      for (const reminder of offeredReminders) {
-        if (!reminders[reminder.kind]) continue
-        const result = await enablePush(reminder.kind)
-        // Denied or failed: onboarding goes on; Settings can turn it on later.
-        if (!result.ok) break
-      }
-    } finally {
-      busy.current = false
-      setSaving(false)
-      nextStep()
-    }
-  }
-
-  async function handlePrimary() {
+  function handlePrimary() {
     if (step === 'welcome') return nextStep()
     if (step === 'name') {
       if (!name.trim()) return setError({ field: 'name', message: 'Add the name we should greet you with.' })
@@ -224,11 +210,7 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
       }
       return nextStep()
     }
-    if (step === 'goal') {
-      if (!goal.trim()) return setError({ field: 'goal', message: 'Write down one thing you want to improve.' })
-      return nextStep()
-    }
-    if (step === 'reminders') return saveReminders()
+    if (step === 'look' || step === 'focus' || step === 'detail' || step === 'habits') return nextStep()
     if (step === 'done' && chosen) router.push(chosen.href)
   }
 
@@ -240,10 +222,35 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
     setError(null)
     try {
       // Before the profile, so a failure here can be retried without having
-      // already marked onboarding complete and lost the goal.
-      if (!goalSaved.current) {
-        await createGoal(supabase, userId, { title: goal, category })
-        goalSaved.current = true
+      // already marked onboarding complete and lost the habits.
+      for (const [index, habit] of chosenHabits.entries()) {
+        if (savedHabits.current.has(habit.id)) continue
+        try {
+          await createHabit(supabase, userId, { ...habit, sortOrder: index })
+        } catch (habitError) {
+          // Saved by an attempt that failed further on, before a reload.
+          if (!(habitError instanceof DuplicateHabitError)) throw habitError
+        }
+        savedHabits.current.add(habit.id)
+      }
+
+      // Adapting later is an extra; losing the answer must not hold up the
+      // first day, and Settings can ask again.
+      if (focusAnswers.length > 0) {
+        try {
+          await saveFocusAnswers(supabase, userId, focusAnswers)
+        } catch (focusError) {
+          console.error('Focus areas were not saved during onboarding:', focusError)
+        }
+      }
+
+      // The same goes for the look, which the profile can change.
+      if (!sameLook(look, storedLook)) {
+        try {
+          await saveAvatarLook(supabase, userId, look, equippedItems)
+        } catch (lookError) {
+          console.error('The avatar look was not saved during onboarding:', lookError)
+        }
       }
 
       // Upsert rather than update: the profile row is created only by the
@@ -361,6 +368,15 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
       </div>
     ),
 
+    look: (
+      <div className="space-y-5">
+        <StepTitle hint="You can change this anytime on your profile.">
+          Choose your look
+        </StepTitle>
+        <AvatarLookPicker value={look} onChange={setLook} />
+      </div>
+    ),
+
     age: (
       <div className="space-y-6">
         <StepTitle>How old are you?</StepTitle>
@@ -387,74 +403,68 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
       </div>
     ),
 
-    goal: (
+    focus: (
       <div className="space-y-5">
-        <StepTitle hint="This will become your first goal.">What do you want to improve?</StepTitle>
-        <div role="group" aria-label="Area" className="flex flex-wrap gap-2">
-          {ONBOARDING_GOAL_AREAS.map((item) => {
-            const on = item.category === category
-            return (
-              <button
-                key={item.category}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setCategory(item.category)}
-                className={cn(
-                  'min-h-11 rounded-full border px-4 text-[15px] transition-colors',
-                  'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-                  on
-                    ? 'border-primary bg-primary font-semibold text-primary-foreground'
-                    : 'bg-card font-medium hover:border-primary/40'
-                )}
-              >
-                {item.label}
-              </button>
-            )
-          })}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="onboarding-goal">Your goal</Label>
-          <Input
-            id="onboarding-goal"
-            value={goal}
-            onChange={(event) => {
-              setGoal(event.target.value)
-              if (error?.field === 'goal') setError(null)
-            }}
-            placeholder={area.example}
-            maxLength={120}
-            aria-invalid={error?.field === 'goal' || undefined}
-            aria-describedby={error?.field === 'goal' ? 'onboarding-goal-error' : undefined}
-            className="h-14 rounded-2xl text-base sm:h-14 md:text-base"
-          />
-          {fieldError('goal', 'onboarding-goal-error')}
-        </div>
+        <StepTitle hint="Pick as many as you like. We save this to fit LifeQuest to you. Change it anytime in Settings.">
+          What do you want help with?
+        </StepTitle>
+        <FocusAreaPicker value={focusAnswers} onChange={setFocusAnswers} />
       </div>
     ),
 
-    reminders: (
+    detail: asked && (
       <div className="space-y-5">
-        <StepTitle>Should we remind you?</StepTitle>
-        <div className="space-y-2.5">
-          {offeredReminders.map(({ kind, label, icon: Icon, tint }) => {
-            const id = `onboarding-reminder-${kind}`
+        <StepTitle topic={focusAreaOf(asked.area).label} hint="Pick all that fit.">{focusAreaOf(asked.area).question}</StepTitle>
+        <FocusOptionPicker area={asked.area} value={focusAnswers} onChange={setFocusAnswers} />
+      </div>
+    ),
+
+    habits: (
+      <div className="space-y-5">
+        <StepTitle
+          hint={
+            suggestions.length > FIRST_HABITS
+              ? 'Three small daily habits are enough to begin with. Swap or add what fits.'
+              : 'Small daily habits to begin with. Keep the ones that fit.'
+          }
+        >
+          Start small
+        </StepTitle>
+        <div role="group" aria-label="Suggested habits" className="space-y-2.5">
+          {suggestions.map((habit, index) => {
+            const on = isHabitOn(habit.id, index)
             return (
-              <div key={kind} className="flex items-center gap-3.5 rounded-2xl border bg-card p-4">
-                <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', tint)}>
-                  <Icon className="size-5" aria-hidden="true" />
+              <button
+                key={habit.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setHabitChoices((current) => ({ ...current, [habit.id]: !on }))}
+                className={cn(
+                  'flex min-h-16 w-full items-center gap-3.5 rounded-2xl border bg-card px-3.5 py-3 text-left transition-colors',
+                  'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                  on ? 'border-primary' : 'hover:border-primary/40'
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'flex size-10 shrink-0 items-center justify-center rounded-xl text-xl',
+                    habitTintClass(habit.color)
+                  )}
+                >
+                  {habit.emoji}
                 </span>
-                <div className="min-w-0 flex-1">
-                  <Label htmlFor={id} className="text-base font-semibold">
-                    {label}
-                  </Label>
-                  <p className="text-sm text-muted-foreground">{reminderTimes[kind]}</p>
-                </div>
-                <Switch
-                  id={id}
-                  checked={reminders[kind]}
-                  onCheckedChange={(next) => setReminders((current) => ({ ...current, [kind]: next }))}
-                />
-              </div>
+                <span className="min-w-0 flex-1 font-semibold">{habit.name}</span>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'flex size-6 shrink-0 items-center justify-center rounded-full border-2',
+                    on ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40'
+                  )}
+                >
+                  {on && <CheckIcon className="size-4" strokeWidth={3} />}
+                </span>
+              </button>
             )
           })}
         </div>
@@ -536,23 +546,37 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
         ? chosen?.kind === 'template'
           ? 'Start writing'
           : 'Open the planner'
-        : 'Continue'
+        : (step === 'focus' && focusAnswers.length === 0) || (step === 'detail' && !asked?.options.length)
+          ? 'Skip'
+          : step === 'habits' && chosenHabits.length === 0
+            ? 'Continue without habits'
+            : 'Continue'
   const scene = SCENE[step]
   // The avatar says hello on the welcome screen, and by name once there is one.
-  // On the goal step it cheers on the age just given instead, on the reminders
-  // on the goal, and on the last question it hands over.
+  // It asks for an opinion on its look. On the focus step it cheers on the age just
+  // given instead, and on the last question it hands over.
   const greeting =
     step === 'welcome'
       ? 'Hey, nice to meet you!'
-      : step === 'goal' && isValidAge(age)
-        ? ageGreeting(Number(age))
-        : step === 'reminders' && goal.trim().length > 0
-          ? 'Sounds awesome!'
-          : step === 'start'
-            ? 'Everything set up, what do we want to start with?'
-            : step !== 'done' && firstName.length > 0
-              ? `Hey ${firstName}!`
-              : null
+      : step === 'look'
+        ? 'How do I look?'
+        : step === 'focus' && isValidAge(age)
+          ? ageGreeting(Number(age))
+          : step === 'detail'
+            ? 'Tell me more!'
+            : step === 'habits'
+              ? 'Small steps count!'
+              : step === 'start'
+                ? 'Everything set up, what do we want to start with?'
+                : step !== 'done' && firstName.length > 0
+                  ? `Hey ${firstName}!`
+                  : null
+  // The cap comes off for good once the look is chosen, so the hair shows.
+  const worn: EquippedItems = {
+    ...STARTER_OUTFIT,
+    hat: step === 'welcome' || step === 'name' ? STARTER_OUTFIT.hat : null,
+    look,
+  }
 
   return (
     <div className="flex min-h-svh w-full max-w-md flex-col overflow-hidden bg-background sm:min-h-[min(860px,calc(100svh-4rem))] sm:rounded-[2rem] sm:border sm:shadow-xl">
@@ -560,6 +584,8 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
         stage={sceneStageFor(step)}
         height={scene.height}
         avatarHeight={scene.avatar}
+        equippedItems={worn}
+        facing={step === 'look'}
         greeting={greeting}
       >
         {questionIndex >= 0 && (
@@ -577,14 +603,14 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
               <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-primary/15" aria-hidden="true">
                 <div
                   className="h-full rounded-full bg-primary transition-[width] duration-500 motion-reduce:transition-none"
-                  style={{ width: `${((questionIndex + 1) / questions.length) * 100}%` }}
+                  style={{ width: `${(progress / QUESTION_STEPS.length) * 100}%` }}
                 />
               </div>
               <span aria-hidden="true" className="text-sm font-semibold tabular-nums text-muted-foreground">
-                {questionIndex + 1} / {questions.length}
+                {questionIndex + 1} / {QUESTION_STEPS.length}
               </span>
               <span className="sr-only">
-                Step {questionIndex + 1} of {questions.length}
+                Step {questionIndex + 1} of {QUESTION_STEPS.length}
               </span>
             </div>
           </div>
@@ -595,7 +621,7 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
         <div className="flex min-h-0 flex-1 flex-col">
           <AnimatePresence mode="wait" custom={direction} initial={false}>
             <motion.div
-              key={step}
+              key={step === 'detail' ? `detail-${detailIndex}` : step}
               custom={direction}
               variants={variants}
               initial="enter"
@@ -613,7 +639,7 @@ export function OnboardingFlow({ userId, currentName, templates, reminderTimes }
           <Button
             type="button"
             size="lg"
-            onClick={() => void handlePrimary()}
+            onClick={handlePrimary}
             disabled={saving}
             className="mt-6 h-14 w-full rounded-2xl text-base font-semibold shadow-md sm:h-14"
           >

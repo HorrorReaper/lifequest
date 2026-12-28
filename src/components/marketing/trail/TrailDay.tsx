@@ -2,7 +2,7 @@ import { ListChecks, Mountain, NotebookPen } from 'lucide-react'
 import { DashboardGreeting } from '@/components/dashboard/DashboardGreeting'
 import { Button } from '@/components/ui/button'
 import { getLevel, getXpProgress } from '@/lib/gamification'
-import type { AvatarSlot } from '@/lib/avatar'
+import type { EquippedItems } from '@/lib/avatar'
 import { StepTrail } from '../StepTrail'
 import { Reveal } from '../Reveal'
 import { EVENING_XP } from '../evening-review'
@@ -16,7 +16,7 @@ interface Props {
   reflection: Reflection | null
   onJournal: () => void
   totalXp: number
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: EquippedItems
 }
 
 export function TrailDay({

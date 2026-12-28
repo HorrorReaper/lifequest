@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { suggestHabits } from "@/lib/focus-areas";
 import { HabitEditorDialog } from "./HabitEditorDialog";
 
 afterEach(cleanup);
@@ -131,5 +132,32 @@ describe("HabitEditorDialog edit actions", () => {
 
     expect(screen.queryByRole("link", { name: /details & stats/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /archive habit/i })).toBeNull();
+  });
+});
+
+describe("HabitEditorDialog ideas", () => {
+  const suggestions = suggestHabits([{ area: "stress", options: [] }]);
+
+  it("fills the form from an idea, which still has to be created", async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(
+      <HabitEditorDialog open suggestions={suggestions} onOpenChange={() => undefined} onSubmit={onSubmit} />
+    );
+
+    await user.click(screen.getByRole("button", { name: suggestions[0].name }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /create habit/i }));
+    expect(onSubmit).toHaveBeenCalledWith({
+      name: suggestions[0].name,
+      emoji: suggestions[0].emoji,
+      color: suggestions[0].color,
+      skillCategory: suggestions[0].skillCategory,
+    });
+  });
+
+  it("shows no ideas without any", () => {
+    render(<HabitEditorDialog open onOpenChange={() => undefined} onSubmit={vi.fn()} />);
+    expect(screen.queryByRole("group", { name: "Ideas for you" })).toBeNull();
   });
 });

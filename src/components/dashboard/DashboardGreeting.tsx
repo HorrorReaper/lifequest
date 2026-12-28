@@ -10,7 +10,7 @@ import { SpeechBubble } from '@/components/ui/speech-bubble'
 import { DashboardHeroScene } from '@/components/dashboard/DashboardHeroScene'
 import { DashboardOfficeScene, OfficeDesk } from '@/components/dashboard/DashboardOfficeScene'
 import { JogTrail, TrailBench } from '@/components/dashboard/HeroTrailExtras'
-import type { AvatarSlot } from '@/lib/avatar'
+import type { EquippedItems } from '@/lib/avatar'
 import { sceneLine, TRAIL_SCENE, type HeroScene } from '@/lib/hero-scene'
 import { cn } from '@/lib/utils'
 import type { DayProgress, DayStage } from '@/lib/day-progress'
@@ -24,7 +24,7 @@ const fraunces = Fraunces({ subsets: ['latin'], weight: ['600'] })
 interface DashboardGreetingProps {
   username: string | null
   /** Drives the hiker's gear: hat, jacket, pack and shoes. */
-  equippedItems: Record<AvatarSlot, string | null>
+  equippedItems: EquippedItems
   /** Today in words, e.g. "Saturday, October 25", in the user's timezone. */
   dateLabel?: string
   /**

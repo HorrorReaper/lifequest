@@ -7,12 +7,15 @@ import {
   equipAvatarItem,
   getItemsBySlot,
   isItemUnlocked,
+  saveAvatarLook,
   unlockAvatarItem,
   type AvatarItem,
   type AvatarSlot,
   type AvatarState,
 } from '@/lib/avatar'
 import { AvatarFigure, AvatarItemArt } from '@/components/profile/AvatarFigure'
+import { AvatarLookDialog } from '@/components/profile/AvatarLookDialog'
+import type { AvatarLook } from '@/lib/avatar-look'
 import { createClient } from '@/lib/supabase/client'
 import { useUserStore } from '@/lib/stores/user-store'
 import { cn } from '@/lib/utils'
@@ -83,6 +86,12 @@ export function AvatarPicker({
     }
   }
 
+  async function handleLook(look: AvatarLook) {
+    const nextEquipped = await saveAvatarLook(supabase, userId, look, avatarState.equippedItems)
+    setAvatarState((prev) => ({ ...prev, equippedItems: nextEquipped }))
+    setStoreEquipped(nextEquipped)
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col items-center gap-2 rounded-2xl border border-border/60 bg-muted/30 p-4">
@@ -91,6 +100,12 @@ export function AvatarPicker({
           <Coins className="size-4 text-yellow-600 dark:text-yellow-400" />
           <span>{coins} coins</span>
         </div>
+        {/* Look and gear are saved together, so not while gear is changing. */}
+        <AvatarLookDialog
+          equippedItems={avatarState.equippedItems}
+          onSave={handleLook}
+          disabled={busyItemId !== null}
+        />
       </div>
 
       {AVATAR_SLOTS.map((slot) => (

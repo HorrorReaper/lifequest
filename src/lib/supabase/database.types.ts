@@ -656,12 +656,35 @@ export interface Database {
           created_at?: string
         }
       },
+      user_personalization: {
+        Row: {
+          user_id: string
+          focus_areas: string[]
+          focus_details: Record<string, string[]>
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          focus_areas?: string[]
+          focus_details?: Record<string, string[]>
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          user_id?: string
+          focus_areas?: string[]
+          focus_details?: Record<string, string[]>
+          created_at?: string
+          updated_at?: string
+        }
+      },
       avatar_states: {
         Row: {
           id: string
           user_id: string
           unlocked_item_ids: string[]
-          equipped_items: Record<string, string | null>
+          equipped_items: Record<string, string | null | Record<string, string>>
           created_at: string
           updated_at: string
         }
@@ -669,7 +692,7 @@ export interface Database {
           id?: string
           user_id: string
           unlocked_item_ids?: string[]
-          equipped_items?: Record<string, string | null>
+          equipped_items?: Record<string, string | null | Record<string, string>>
           created_at?: string
           updated_at?: string
         }
@@ -677,7 +700,7 @@ export interface Database {
           id?: string
           user_id?: string
           unlocked_item_ids?: string[]
-          equipped_items?: Record<string, string | null>
+          equipped_items?: Record<string, string | null | Record<string, string>>
           created_at?: string
           updated_at?: string
         }
