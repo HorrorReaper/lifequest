@@ -27,6 +27,9 @@
   line-height: 1.07;
   text-wrap: balance;
 }
+.topicTitle.topicTitle.topicTitle {
+  font-size: clamp(32px, 4vw, 42px);
+}
 .sub.sub {
   font-size: clamp(24px, 2.6vw, 30px);
 }

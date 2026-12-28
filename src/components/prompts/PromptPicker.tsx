@@ -2,7 +2,8 @@
 
 import { useRef, useState } from 'react'
 import { ArrowLeft, Lightbulb } from 'lucide-react'
-import { PromptCategoryList, PromptList } from '@/components/prompts/PromptChoices'
+import { promptDisplay } from '@/components/prompts/display-font'
+import { PromptList, PromptTopicGrid } from '@/components/prompts/PromptChoices'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import type { LibraryPrompt, PromptCategory } from '@/lib/prompts/categories'
+import { cn } from '@/lib/utils'
 
 interface PromptPickerProps {
   /** Called with the chosen prompt; the dialog closes by itself. */
@@ -89,7 +91,7 @@ export function PromptPicker({ onPick, writingField }: PromptPickerProps) {
                 All topics
               </Button>
             )}
-            <DialogTitle className="text-lg">{category?.title ?? 'Need a prompt?'}</DialogTitle>
+            <DialogTitle className={cn(promptDisplay, 'text-xl')}>{category?.title ?? 'Need a prompt?'}</DialogTitle>
             <DialogDescription>
               {category
                 ? 'Tap a prompt to add it to your entry.'
@@ -99,7 +101,7 @@ export function PromptPicker({ onPick, writingField }: PromptPickerProps) {
 
           <div ref={scroller} className="-mx-4 min-h-0 flex-1 overflow-y-auto px-4 pb-1">
             {!category ? (
-              <PromptCategoryList onChoose={show} />
+              <PromptTopicGrid compact onChoose={show} />
             ) : library ? (
               <PromptList prompts={library.promptsIn(category.id)} onChoose={pick} />
             ) : failed ? (

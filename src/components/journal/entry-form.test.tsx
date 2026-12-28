@@ -14,6 +14,7 @@ const scrollTo = vi.fn()
 const insertedTables: string[] = []
 const inserted: Array<{ table: string; payload: unknown }> = []
 
+vi.mock('next/font/google', () => ({ Fraunces: () => ({ variable: 'display' }) }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => fakeClient() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: routerPush, back: vi.fn(), refresh: vi.fn() }),

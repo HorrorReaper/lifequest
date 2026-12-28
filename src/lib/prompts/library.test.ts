@@ -7,7 +7,7 @@ import {
   PROMPT_TEMPLATE_ID,
   promptWritePath,
 } from '@/lib/prompts/categories'
-import { findLibraryPrompt, LIBRARY_SIZE, promptsIn, publicPromptsIn } from '@/lib/prompts/library'
+import { findLibraryPrompt, LIBRARY_SIZE, promptsIn, publicPromptsIn, shuffled } from '@/lib/prompts/library'
 
 const everyPrompt = PROMPT_CATEGORY_IDS.flatMap((id) => promptsIn(id))
 
@@ -38,6 +38,15 @@ describe('the prompt library', () => {
 
   it('shows visitors the first ten of a category', () => {
     expect(publicPromptsIn('stress')).toEqual(promptsIn('stress').slice(0, 10))
+  })
+
+  it('shuffles a copy without losing a prompt', () => {
+    const prompts = promptsIn('focus')
+    const before = [...prompts]
+    const deck = shuffled(prompts)
+    expect(prompts).toEqual(before)
+    expect(new Set(deck)).toEqual(new Set(prompts))
+    expect(deck).toHaveLength(30)
   })
 
   it('finds a prompt by the id in its link', () => {

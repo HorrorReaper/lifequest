@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PromptPicker } from '@/components/prompts/PromptPicker'
 import { promptsIn } from '@/lib/prompts/library'
 
+vi.mock('next/font/google', () => ({ Fraunces: () => ({ variable: 'display' }) }))
+
 afterEach(cleanup)
 
 describe('PromptPicker', () => {

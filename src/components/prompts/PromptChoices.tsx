@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
-import { ChevronRight } from 'lucide-react'
-import { IconTile } from '@/components/ui/icon-tile'
+import { promptDisplay } from '@/components/prompts/display-font'
+import { sceneInk, TopicScene } from '@/components/prompts/TopicScene'
 import { PROMPT_CATEGORIES, type LibraryPrompt, type PromptCategory } from '@/lib/prompts/categories'
 import { cn } from '@/lib/utils'
 
@@ -22,7 +22,7 @@ function Choice({
   children: ReactNode
 }) {
   const classes = cn(
-    'flex w-full items-center gap-3 rounded-2xl border bg-card p-4 text-left shadow-sm transition-colors hover:border-primary/40 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+    'text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/60',
     className
   )
   if (href) {
@@ -33,54 +33,95 @@ function Choice({
     )
   }
   return (
-    <button type="button" onClick={onClick} className={classes}>
+    <button type="button" onClick={onClick} className={cn('cursor-pointer', classes)}>
       {children}
     </button>
   )
 }
 
-/** The library's topics, each leading to its prompts. */
-export function PromptCategoryList({
+/** The topics that get a wide tile, so the grid has a rhythm and no gaps. */
+const WIDE = new Set<PromptCategory['id']>(['stress', 'focus'])
+
+/**
+ * The library's topics as tiles, each with its landscape: two columns, four
+ * from the desktop width unless `compact` (the picker's dialog).
+ */
+export function PromptTopicGrid({
+  compact = false,
   className,
   hrefFor,
   onChoose,
-}: { className?: string } & Choose<PromptCategory>) {
+}: { compact?: boolean; className?: string } & Choose<PromptCategory>) {
   return (
-    <ul role="list" className={cn('grid gap-3', className)}>
-      {PROMPT_CATEGORIES.map((category) => (
-        <li key={category.id}>
-          <Choice href={hrefFor?.(category)} onClick={() => onChoose?.(category)} className="h-full">
-            <IconTile>{category.emoji}</IconTile>
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold">{category.title}</span>
-              <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">
-                {category.description}
-              </span>
-            </span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Choice>
-        </li>
-      ))}
+    <ul
+      role="list"
+      className={cn('grid grid-cols-2 gap-2.5', !compact && 'sm:gap-4 lg:grid-cols-4', className)}
+    >
+      {PROMPT_CATEGORIES.map((category) => {
+        const wide = WIDE.has(category.id)
+        return (
+          <li key={category.id} className={cn(wide && 'col-span-2', wide && compact && 'sm:col-span-1')}>
+            <Choice
+              href={hrefFor?.(category)}
+              onClick={() => onChoose?.(category)}
+              className={cn(
+                'group relative isolate flex w-full items-start overflow-hidden rounded-2xl leading-tight text-balance',
+                promptDisplay,
+                sceneInk(category.id),
+                compact
+                  ? 'h-32 p-3 text-[0.95rem]'
+                  : 'h-40 p-3.5 text-base min-[380px]:text-lg sm:h-52 sm:p-5 sm:text-xl',
+                wide && !compact && 'text-xl min-[380px]:text-xl sm:text-2xl'
+              )}
+            >
+              <TopicScene
+                topic={category.id}
+                className="transition-transform duration-500 group-hover:scale-[1.04]"
+              />
+              {category.title}
+            </Choice>
+          </li>
+        )
+      })}
     </ul>
   )
 }
 
-/** The prompts of one topic. */
+/** The prompts of one topic, numbered like lines in a notebook. */
 export function PromptList({
   prompts,
+  className,
   hrefFor,
   onChoose,
-}: { prompts: readonly LibraryPrompt[] } & Choose<LibraryPrompt>) {
+}: { prompts: readonly LibraryPrompt[]; className?: string } & Partial<Choose<LibraryPrompt>>) {
+  const line = 'grid w-full grid-cols-[2rem_1fr] py-4 text-base leading-snug'
   return (
-    <ul role="list" className="grid gap-2.5">
-      {prompts.map((prompt) => (
-        <li key={prompt.id}>
-          <Choice href={hrefFor?.(prompt)} onClick={() => onChoose?.(prompt)}>
-            <span className="min-w-0 flex-1 text-base leading-snug font-medium">{prompt.text}</span>
-            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Choice>
-        </li>
-      ))}
-    </ul>
+    <ol role="list" className={cn('divide-y divide-border border-y border-border', className)}>
+      {prompts.map((prompt, index) => {
+        const content = (
+          <>
+            <span aria-hidden="true" className={cn(promptDisplay, 'text-primary tabular-nums')}>
+              {index + 1}
+            </span>
+            <span className="text-pretty">{prompt.text}</span>
+          </>
+        )
+        return (
+          <li key={prompt.id}>
+            {hrefFor || onChoose ? (
+              <Choice
+                href={hrefFor?.(prompt)}
+                onClick={() => onChoose?.(prompt)}
+                className={cn(line, 'rounded-md transition-colors hover:bg-primary/5 hover:text-primary')}
+              >
+                {content}
+              </Choice>
+            ) : (
+              <div className={cn(line, 'text-lg')}>{content}</div>
+            )}
+          </li>
+        )
+      })}
+    </ol>
   )
 }

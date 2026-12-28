@@ -2,7 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { ArrowLeft } from 'lucide-react'
-import { PromptCategoryList } from '@/components/prompts/PromptChoices'
+import { promptDisplay } from '@/components/prompts/display-font'
+import { PromptTopicGrid } from '@/components/prompts/PromptChoices'
 import { PageHeader } from '@/components/ui/page-header'
 import { promptCategoryPath } from '@/lib/prompts/categories'
 import { createClient } from '@/lib/supabase/server'
@@ -19,7 +20,7 @@ export default async function PromptLibraryPage() {
 
   return (
     <div className="min-h-svh bg-background px-4 pb-24 pt-5 sm:px-8 sm:pt-8">
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="mx-auto max-w-5xl space-y-6">
         <div className="space-y-2">
           <Link
             href="/journal"
@@ -28,9 +29,9 @@ export default async function PromptLibraryPage() {
             <ArrowLeft className="size-4" aria-hidden="true" />
             Journal
           </Link>
-          <PageHeader title="Prompt library" description="What would you like to write about?" />
+          <PageHeader title={<span className={promptDisplay}>Prompt library</span>} description="What would you like to write about?" />
         </div>
-        <PromptCategoryList className="sm:grid-cols-2" hrefFor={promptCategoryPath} />
+        <PromptTopicGrid hrefFor={promptCategoryPath} />
       </div>
     </div>
   )

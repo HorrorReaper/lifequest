@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 
 import styles from '@/components/blog/blog.module.css'
 import { TrailPage } from '@/components/marketing/trail/TrailPage'
+import { PromptTopicGrid } from '@/components/prompts/PromptChoices'
 import { PublicPromptsInvite } from '@/components/prompts/PublicPromptsInvite'
 import { PROMPT_CATEGORIES, PUBLIC_PROMPTS_PATH } from '@/lib/prompts/categories'
 import { LIBRARY_SIZE, publicPromptsIn } from '@/lib/prompts/library'
@@ -29,21 +29,10 @@ export default function PublicPromptsPage() {
         <p className="mt-4 max-w-[640px] text-lg text-muted-foreground">
           Not sure what to write about? Pick a topic and start with one question.
         </p>
-        <div className="mt-10 grid gap-x-10 md:grid-cols-2">
-          {PROMPT_CATEGORIES.map((category) => (
-            <article key={category.id} className="group relative border-t border-border py-7">
-              <h2 className={styles.cardTitle}>
-                <Link
-                  href={`${PUBLIC_PROMPTS_PATH}/${category.slug}`}
-                  className="after:absolute after:inset-0 group-hover:underline group-hover:decoration-2 group-hover:underline-offset-4"
-                >
-                  {category.title}
-                </Link>
-              </h2>
-              <p className="text-muted-foreground">{publicPromptsIn(category.id)[0].text}</p>
-            </article>
-          ))}
-        </div>
+        <PromptTopicGrid
+          className="mt-10"
+          hrefFor={({ slug }) => `${PUBLIC_PROMPTS_PATH}/${slug}`}
+        />
         <PublicPromptsInvite
           live={live}
           title={`All ${LIBRARY_SIZE} prompts are in the app.`}

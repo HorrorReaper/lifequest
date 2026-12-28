@@ -358,6 +358,16 @@ export function publicPromptsIn(category: PromptCategoryId): readonly LibraryPro
   return promptsIn(category).slice(0, PUBLIC_PROMPTS_PER_CATEGORY)
 }
 
+/** The prompts in a random order, for dealing them as cards. */
+export function shuffled(prompts: readonly LibraryPrompt[]): LibraryPrompt[] {
+  const deck = [...prompts]
+  for (let last = deck.length - 1; last > 0; last--) {
+    const pick = Math.floor(Math.random() * (last + 1))
+    ;[deck[last], deck[pick]] = [deck[pick], deck[last]]
+  }
+  return deck
+}
+
 /** The prompt with this id, or null for one that does not exist (any more). */
 export function findLibraryPrompt(id: string | null | undefined): LibraryPrompt | null {
   if (!id) return null

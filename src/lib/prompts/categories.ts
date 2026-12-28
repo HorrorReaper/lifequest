@@ -23,7 +23,6 @@ export interface PromptCategory {
   id: PromptCategoryId
   /** The address of its pages: /prompts/<slug> and /journal/prompts/<slug>. */
   slug: string
-  emoji: string
   title: string
   /** One line on what the prompts are about. */
   description: string
@@ -47,7 +46,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'stress',
     slug: 'stress-and-anxiety',
-    emoji: '🌊',
     title: 'Stress & anxiety',
     description: 'Get worries out of your head and find some calm.',
     publicTitle: 'Journaling prompts for stress and anxiety',
@@ -56,7 +54,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'mindfulness',
     slug: 'mindfulness-and-gratitude',
-    emoji: '🌿',
     title: 'Mindfulness & gratitude',
     description: 'Notice what is here and what is already good.',
     publicTitle: 'Journaling prompts for mindfulness and gratitude',
@@ -64,7 +61,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'relationships',
     slug: 'relationships',
-    emoji: '🤝',
     title: 'Relationships & social skills',
     description: 'Think about the people in your life and how you meet them.',
     publicTitle: 'Journaling prompts for relationships',
@@ -72,7 +68,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'routine',
     slug: 'routine-and-habits',
-    emoji: '🔁',
     title: 'Routine',
     description: 'Find out what keeps your days together.',
     publicTitle: 'Journaling prompts for routines and habits',
@@ -80,7 +75,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'confidence',
     slug: 'self-acceptance-and-confidence',
-    emoji: '🌻',
     title: 'Self-acceptance & confidence',
     description: 'Be kinder to yourself and see what you can do.',
     publicTitle: 'Journaling prompts for self-acceptance and confidence',
@@ -88,7 +82,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'focus',
     slug: 'focus-and-productivity',
-    emoji: '🎯',
     title: 'Focus & productivity',
     description: 'Look at where your time goes and what deserves it.',
     publicTitle: 'Journaling prompts for focus and productivity',
@@ -96,7 +89,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'fitness',
     slug: 'fitness-and-body',
-    emoji: '💪',
     title: 'Fitness & body',
     description: 'Listen to your body and move because it feels good.',
     publicTitle: 'Journaling prompts for fitness and your body',
@@ -104,7 +96,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'ambition',
     slug: 'ambitions-and-goals',
-    emoji: '⛰️',
     title: 'Ambitions & goals',
     description: 'Get clear on what you want and the next step to it.',
     publicTitle: 'Journaling prompts for goals and ambitions',
@@ -112,7 +103,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'discovery',
     slug: 'self-discovery',
-    emoji: '🧭',
     title: 'Self-discovery',
     description: 'Get to know yourself a little better.',
     publicTitle: 'Journaling prompts for self-discovery',
@@ -120,7 +110,6 @@ export const PROMPT_CATEGORIES: readonly PromptCategory[] = [
   {
     id: 'future',
     slug: 'future-vision',
-    emoji: '🔭',
     title: 'Future vision',
     description: 'Picture the life you would like to have.',
     publicTitle: 'Journaling prompts for your future self',
