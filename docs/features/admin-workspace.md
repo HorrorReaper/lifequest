@@ -147,7 +147,7 @@ It can answer using task, habit, and journal context and can request supported a
 
 Below it, the Landing page traffic card (`src/components/admin/LandingTraffic.tsx`) shows anonymous visits to `/` for the same range: visitors and page views per day, CTA clicks, the visit → waitlist funnel, and top referrers, UTM sources, campaigns, devices and CTAs. Both cards switch range with `src/components/admin/AdminRangeNav.tsx`. See [Landing-page traffic](landing-traffic.md).
 
-The "Animation and store tests" card (`src/components/dev/AdminTestingTools.tsx`) raises the celebration overlays from the client store without saving anything: the level-up overlay, and the streak overlay for a 1 → 2 day extension and for reaching the 7-day milestone. "Clear overlay state" closes both.
+The "Animation and store tests" card (`src/components/dev/AdminTestingTools.tsx`) raises the celebration overlays from the client store without saving anything: the level-up overlay, and the streak trail for day one and for a reached goal, the streak overlay for a 2 → 3 day extension and for reaching the 7-day milestone. "Clear overlay state" closes both. The streak trail is the real one: planting or skipping the flag there saves the goal of the admin's own account.
 
 ## Feature isolation rules
 

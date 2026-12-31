@@ -82,6 +82,7 @@ src/app/
 | `quests/` | Quest and challenge-program UI |
 | `routines/` | Focused routine runner |
 | `settings/` | Settings and routine management |
+| `streak/` | Streak trail: day one, the goal and its flag, and the dashboard's goal row |
 | `tasks/` | Task manager, list, editor, delete dialog, bet dialog (`TaskBetDialog.tsx`, rules in `lib/task-bets.ts`) |
 | `template-builder/` | Journal template builder, including the insight-default select and the admin dialog for system template insight defaults |
 | `ui/` | Reusable LifeQuest controls |
@@ -111,6 +112,7 @@ src/app/
 | `habit-xp.ts` | Habit check-in streak-multiplier formula and reward-RPC wrappers |
 | `routines.ts` | Routine queries/mutations |
 | `gamification.ts` | XP/level helpers |
+| `streak-goal.ts` | Streak goal: stops, whether it is still ahead, and which celebration a day gets |
 | `streak.ts`, `profile-streak.ts` | Journaling streak: transition on a new entry, milestones, displayed streak, and the profile read for screens outside the shell |
 | `skill-categories.ts` | Skill taxonomy, labels, and per-category XP total fetch |
 | `quests.ts` | Quest data helpers |

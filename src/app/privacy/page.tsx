@@ -29,7 +29,7 @@ export default function PrivacyPage() {
             <h2 className="text-xl font-semibold">1. Data we process</h2>
             <ul className={listClass}>
               <li>Account information such as your email address, display name, avatar, timezone, and authentication identifiers.</li>
-              <li>What you say you want help with, such as managing stress and anxiety or becoming more fit, and your answers to the follow-up questions about it, if you answer these optional questions.</li>
+              <li>What you say you want help with, such as managing stress and anxiety or becoming more fit, and your answers to the follow-up questions about it, if you answer these optional questions, and the streak goal you pick, if you set one.</li>
               <li>Content you choose to create, including journal responses, learnings, tasks, habits, routines, goals, plans, quests, and city progress.</li>
               <li>Technical and security information generated while operating the service, such as timestamps, browser details, IP address, and error or request logs maintained by our infrastructure providers.</li>
               <li>AI assistant messages and contextual app content only when you explicitly enable the contextual AI assistant.</li>

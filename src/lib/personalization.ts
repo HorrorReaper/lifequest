@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { parseFocusAnswers, type FocusAnswer } from '@/lib/focus-areas'
+import { parseStreakGoal } from '@/lib/streak-goal'
 import { supabaseFrom } from '@/lib/supabase/helpers'
 
 /**
@@ -36,6 +37,32 @@ export async function saveFocusAnswers(
       ),
       updated_at: new Date().toISOString(),
     },
+    { onConflict: 'user_id' }
+  )
+  if (error) throw error
+}
+
+/** The streak length the user is heading for, or null when none is set. */
+export async function fetchStreakGoal(supabase: SupabaseClient, userId: string): Promise<number | null> {
+  const { data, error } = await supabaseFrom(supabase, 'user_personalization')
+    .select('streak_goal')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) {
+    console.error('Could not read the streak goal:', error)
+    return null
+  }
+  return parseStreakGoal((data as { streak_goal?: unknown } | null)?.streak_goal)
+}
+
+/** Sets the goal; null clears it. Leaves the other answers in the row alone. */
+export async function saveStreakGoal(
+  supabase: SupabaseClient,
+  userId: string,
+  goal: number | null
+): Promise<void> {
+  const { error } = await supabaseFrom(supabase, 'user_personalization').upsert(
+    { user_id: userId, streak_goal: goal, updated_at: new Date().toISOString() },
     { onConflict: 'user_id' }
   )
   if (error) throw error

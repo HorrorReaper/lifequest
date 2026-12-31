@@ -43,6 +43,9 @@ interface UserState {
   // Worn avatar items (the bottom nav's Avatar icon)
   equippedItems: EquippedItems
 
+  // The streak length the user is heading for (src/lib/streak-goal.ts)
+  streakGoal: number | null
+
   // True once the app shell has copied the server's stats in. Until then the
   // shell renders those props itself, so server and client markup agree.
   shellSynced: boolean
@@ -55,6 +58,14 @@ interface UserState {
 
   // Streak-extended celebration; after a challenge day, before a level-up
   pendingStreak: StreakCelebration | null
+
+  // The goal at the moment pendingStreak was raised. Picking the next goal
+  // inside that celebration changes streakGoal, and must not change what is
+  // being celebrated.
+  pendingStreakGoal: number | null
+
+  // The streak trail opened by hand, from the top bar or the dashboard
+  streakTrailOpen: boolean
 
   // Actions
   setProfile: (profile: Partial<UserState>) => void
@@ -69,6 +80,8 @@ interface UserState {
   clearChallengeDay: () => void
   notifyStreakExtended: (celebration: StreakCelebration) => void
   clearStreakExtended: () => void
+  setStreakGoal: (goal: number | null) => void
+  setStreakTrailOpen: (open: boolean) => void
 }
 
 export const useUserStore = create<UserState>((set) => ({
@@ -88,10 +101,13 @@ export const useUserStore = create<UserState>((set) => ({
 
   coins: 0,
   equippedItems: getDefaultAvatarState().equippedItems,
+  streakGoal: null,
   shellSynced: false,
   pendingLevelUp: null,
   pendingChallengeDay: null,
   pendingStreak: null,
+  pendingStreakGoal: null,
+  streakTrailOpen: false,
 
   setProfile: (profile) =>
     set((state) => {
@@ -138,6 +154,7 @@ export const useUserStore = create<UserState>((set) => ({
       currentStreak: stats.streak,
       coins: stats.coins,
       equippedItems: stats.equippedItems,
+      streakGoal: stats.streakGoal,
       level: getLevel(stats.totalXp),
       cityTier: getCityTier(getLevel(stats.totalXp)),
       xpToNext: xpToNextLevel(stats.totalXp),
@@ -146,6 +163,9 @@ export const useUserStore = create<UserState>((set) => ({
   clearLevelUp: () => set({ pendingLevelUp: null }),
   notifyChallengeDay: (celebration) => set({ pendingChallengeDay: celebration }),
   clearChallengeDay: () => set({ pendingChallengeDay: null }),
-  notifyStreakExtended: (celebration) => set({ pendingStreak: celebration }),
-  clearStreakExtended: () => set({ pendingStreak: null }),
+  notifyStreakExtended: (celebration) =>
+    set((state) => ({ pendingStreak: celebration, pendingStreakGoal: state.streakGoal })),
+  clearStreakExtended: () => set({ pendingStreak: null, pendingStreakGoal: null }),
+  setStreakGoal: (goal) => set({ streakGoal: goal }),
+  setStreakTrailOpen: (open) => set({ streakTrailOpen: open }),
 }))

@@ -1,5 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getDefaultShellStats } from '@/lib/shell-stats'
 import { AppTopBar } from './app-top-bar'
 
@@ -58,5 +58,19 @@ describe('AppTopBar', () => {
     rerender(<AppTopBar stats={{ ...base, totalXp: 630, coins: 117 }} />)
 
     expect(screen.queryAllByTestId('gain-float')).toHaveLength(0)
+  })
+})
+
+describe('the streak in the top bar', () => {
+  it('opens the trail while a streak is running', () => {
+    const onOpenStreak = vi.fn()
+    render(<AppTopBar stats={{ ...getDefaultShellStats(), streak: 3 }} onOpenStreak={onOpenStreak} />)
+    fireEvent.click(screen.getByRole('button', { name: '3 days streak. Open the streak trail' }))
+    expect(onOpenStreak).toHaveBeenCalledOnce()
+  })
+
+  it('is plain text without a streak', () => {
+    render(<AppTopBar stats={getDefaultShellStats()} onOpenStreak={() => {}} />)
+    expect(screen.queryByRole('button')).toBeNull()
   })
 })

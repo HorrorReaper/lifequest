@@ -158,7 +158,8 @@ describe('saveReflectionEntry', () => {
         best_streak: 3,
       }),
     ])
-    expect(result).toMatchObject({ entryId: 'entry-1', xpEarned: 10, totalXp: 110, streak: 1, celebration: null })
+    expect(result).toMatchObject({ entryId: 'entry-1', xpEarned: 10, totalXp: 110, streak: 1 })
+    expect(result.celebration).toEqual({ from: 0, to: 1, usedFreeze: false, bonusXp: 0 })
   })
 
   it('pays the streak milestone bonus and records it as its own XP event', async () => {

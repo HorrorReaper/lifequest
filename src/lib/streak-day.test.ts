@@ -51,14 +51,14 @@ const BASE: Profile = {
 
 describe('recordStreakDay', () => {
   it('continues the streak from yesterday without XP of its own', async () => {
-    const fake = fakeClient(BASE)
+    const fake = fakeClient({ ...BASE, current_streak: 3, best_streak: 3 })
     const result = await recordStreakDay(fake.client, { userId: 'u1', today: '2026-07-25' })
 
-    expect(result).toMatchObject({ streak: 5, xpEarned: 0, totalXp: 100 })
+    expect(result).toMatchObject({ streak: 4, xpEarned: 0, totalXp: 100 })
     expect(result.celebration).not.toBeNull()
     expect(fake.profile()).toMatchObject({
-      current_streak: 5,
-      best_streak: 5,
+      current_streak: 4,
+      best_streak: 4,
       last_journal_date: '2026-07-25',
       total_xp: 100,
     })

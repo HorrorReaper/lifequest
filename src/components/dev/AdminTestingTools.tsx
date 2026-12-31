@@ -185,6 +185,7 @@ export function AdminTestingTools({ userId, onboardingComplete }: AdminTestingTo
   const clearLevelUp = useUserStore((state) => state.clearLevelUp)
   const notifyStreakExtended = useUserStore((state) => state.notifyStreakExtended)
   const clearStreakExtended = useUserStore((state) => state.clearStreakExtended)
+  const setStreakGoal = useUserStore((state) => state.setStreakGoal)
   const totalXp = useUserStore((state) => state.totalXp)
   const level = useUserStore((state) => state.level)
 
@@ -220,7 +221,7 @@ export function AdminTestingTools({ userId, onboardingComplete }: AdminTestingTo
           <Button
             type="button"
             variant="outline"
-            onClick={() => notifyStreakExtended({ from: 1, to: 2, usedFreeze: false, bonusXp: 0 })}
+            onClick={() => notifyStreakExtended({ from: 2, to: 3, usedFreeze: false, bonusXp: 0 })}
           >
             Show streak overlay
           </Button>
@@ -230,6 +231,23 @@ export function AdminTestingTools({ userId, onboardingComplete }: AdminTestingTo
             onClick={() => notifyStreakExtended({ from: 6, to: 7, usedFreeze: false, bonusXp: 50 })}
           >
             Show 7-day streak overlay
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => notifyStreakExtended({ from: 0, to: 1, usedFreeze: false, bonusXp: 0 })}
+          >
+            Show streak day one
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setStreakGoal(5)
+              notifyStreakExtended({ from: 4, to: 5, usedFreeze: false, bonusXp: 25 })
+            }}
+          >
+            Show streak goal reached
           </Button>
           <Button
             type="button"

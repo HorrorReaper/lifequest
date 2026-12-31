@@ -1,16 +1,20 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { fetchAvatarState, getDefaultAvatarState, type EquippedItems } from '@/lib/avatar'
+import { fetchStreakGoal } from '@/lib/personalization'
 import { streakFromProfile, type ProfileStreakRow } from '@/lib/streak'
 
 /**
  * What the app shell shows on every page: the top bar's level, XP, coins and
- * streak, and the avatar head in the bottom nav.
+ * streak, the avatar head in the bottom nav, and the streak goal the streak's
+ * trail and the dashboard read.
  */
 export interface ShellStats {
   totalXp: number
   streak: number
   coins: number
   equippedItems: EquippedItems
+  /** The stored goal, reached or not; see `activeStreakGoal`. */
+  streakGoal: number | null
 }
 
 export function getDefaultShellStats(): ShellStats {
@@ -19,6 +23,7 @@ export function getDefaultShellStats(): ShellStats {
     streak: 0,
     coins: 0,
     equippedItems: getDefaultAvatarState().equippedItems,
+    streakGoal: null,
   }
 }
 
@@ -34,7 +39,7 @@ export async function fetchShellStats(
 ): Promise<ShellStats> {
   const defaults = getDefaultShellStats()
 
-  const [profileRes, cityRes, equippedItems] = await Promise.all([
+  const [profileRes, cityRes, equippedItems, streakGoal] = await Promise.all([
     supabase
       .from('profiles')
       .select('total_xp, current_streak, last_journal_date, streak_freezes, timezone')
@@ -47,6 +52,7 @@ export async function fetchShellStats(
         console.error('Failed to load avatar for the shell:', error)
         return defaults.equippedItems
       }),
+    fetchStreakGoal(supabase, userId),
   ])
 
   const profile = profileRes.data as ({ total_xp: number | null } & ProfileStreakRow) | null
@@ -59,5 +65,6 @@ export async function fetchShellStats(
     streak: profile ? streakFromProfile(profile, now) : defaults.streak,
     coins: city?.coins ?? defaults.coins,
     equippedItems,
+    streakGoal,
   }
 }

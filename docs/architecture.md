@@ -79,7 +79,7 @@ Supabase is authoritative for user data. Most managers load their own data and w
 
 ### Presentation state
 
-`src/lib/stores/user-store.ts` holds current XP, coins, streak, equipped avatar items, and level-up presentation state. The `(app)` layout loads the first four from Supabase on every request (`fetchShellStats` in `src/lib/shell-stats.ts`) and `AppShell` copies them into the store after mount (`useShellStats`); until then it renders the server props directly, because the store is a module singleton that is shared between requests on the server. The top bar and the bottom navigation's avatar icon read from it. The bottom navigation still refreshes authoritative XP and coins after mount.
+`src/lib/stores/user-store.ts` holds current XP, coins, streak, equipped avatar items, the streak goal, and the state of the celebrations. The `(app)` layout loads the first five from Supabase on every request (`fetchShellStats` in `src/lib/shell-stats.ts`) and `AppShell` copies them into the store after mount (`useShellStats`); until then it renders the server props directly, because the store is a module singleton that is shared between requests on the server. The top bar and the bottom navigation's avatar icon read from it. The bottom navigation still refreshes authoritative XP and coins after mount.
 
 ### Cross-component refresh
 

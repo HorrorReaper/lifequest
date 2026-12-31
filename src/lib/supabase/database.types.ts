@@ -664,6 +664,7 @@ export interface Database {
           user_id: string
           focus_areas: string[]
           focus_details: Record<string, string[]>
+          streak_goal: number | null
           created_at: string
           updated_at: string
         }
@@ -671,6 +672,7 @@ export interface Database {
           user_id: string
           focus_areas?: string[]
           focus_details?: Record<string, string[]>
+          streak_goal?: number | null
           created_at?: string
           updated_at?: string
         }
@@ -678,6 +680,7 @@ export interface Database {
           user_id?: string
           focus_areas?: string[]
           focus_details?: Record<string, string[]>
+          streak_goal?: number | null
           created_at?: string
           updated_at?: string
         }

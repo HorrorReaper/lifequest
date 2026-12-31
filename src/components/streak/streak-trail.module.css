@@ -1,0 +1,141 @@
+/*
+ * The streak trail's landscape. It paints a whole screen, so it brings its own
+ * colours: one daylight palette for the light themes, and dusk for dark.
+ */
+.sky {
+  --sky-top: #dcebdd;
+  --sky-low: #f8ebc6;
+  --sun: #f5cb6b;
+  --far: #c8d2a9;
+  --mid: #a8c68b;
+  --near: #8cb972;
+  --fore: #74a45d;
+  --peak: #b9d199;
+  --leaf: #5f9a54;
+  --leaf-deep: #4c8344;
+  --path: #ead9ae;
+  --stone: #fbf6e6;
+  --stone-edge: #8a7448;
+  --step: #c9681f;
+  --flag: #cf5230;
+  --ink: #22392e;
+  --ink-soft: #4a4335;
+  --title: #285541;
+  --pill: #faf6ec;
+  --pill-ink: #2f261e;
+  --pill-soft: #5a5042;
+  background: linear-gradient(180deg, var(--sky-top), var(--sky-low) 55%, var(--near) 85%);
+  color: var(--ink);
+}
+:global(.dark) .sky {
+  --sky-top: #18231f;
+  --sky-low: #2d3a30;
+  --sun: #c9b878;
+  --far: #2f3d33;
+  --mid: #34493a;
+  --near: #33503a;
+  --fore: #2a4431;
+  --peak: #3f5c44;
+  --leaf: #4a7a45;
+  --leaf-deep: #35593a;
+  --path: #857956;
+  --stone: #efe6cc;
+  --stone-edge: #40392a;
+  --step: #f2b36a;
+  --flag: #d9653f;
+  --ink: #eee7d2;
+  --ink-soft: #cfcab8;
+  --title: #f3ead0;
+  --pill: #1c2822;
+  --pill-ink: #f3eddb;
+  --pill-soft: #c3c1ae;
+}
+
+/*
+ * A drawing keeps its proportions and stands on the lower edge of its slot,
+ * as large as the slot allows; the hills run on past it on every side.
+ */
+.slot {
+  container-type: size;
+}
+.box {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(100cqw, 100cqh * var(--box-ratio));
+  aspect-ratio: var(--box-ratio);
+  translate: -50% 0;
+}
+
+/* The words under a stop's length need room between two bends of the path. */
+.caption {
+  display: none;
+}
+@container (min-height: 25.5rem) and (min-width: 22rem) {
+  .caption {
+    display: block;
+  }
+}
+
+.rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rise 0.9s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+.stamp {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: stamp 0.5s cubic-bezier(0.3, 1.7, 0.5, 1) 0.7s both;
+}
+.leaf {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: fall 3.2s ease-in both;
+}
+.cheer {
+  animation: hop 0.5s ease-out 0.4s 3;
+}
+.plant {
+  transform-origin: 0 100%;
+  animation: plant 0.55s cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+.cloth {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: flutter 1.8s ease-in-out infinite;
+}
+.step {
+  animation: appear 0.2s ease-out both;
+}
+
+@keyframes rise {
+  from { transform: scale(0.7); opacity: 0; }
+}
+@keyframes stamp {
+  from { transform: scale(0); }
+}
+@keyframes fall {
+  from { transform: translateY(-60px) rotate(0); opacity: 0; }
+  15%, 80% { opacity: 1; }
+  to { transform: translate(var(--drift), 420px) rotate(var(--turn)); opacity: 0; }
+}
+@keyframes hop {
+  0%, 100% { translate: 0 0; }
+  40% { translate: 0 -7%; }
+}
+@keyframes plant {
+  from { translate: 0 -100%; opacity: 0; }
+}
+@keyframes flutter {
+  50% { transform: scaleX(0.86) skewY(5deg); }
+}
+@keyframes appear {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rays, .stamp, .leaf, .cheer, .plant, .cloth, .step {
+    animation: none;
+  }
+}
