@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from 'framer-motion'
 import { Flame } from 'lucide-react'
 import { useUserStore } from '@/lib/stores/user-store'
 import { nextStreakMilestone, type StreakCelebration } from '@/lib/streak'
+import { activeStreakGoal, streakMoment } from '@/lib/streak-goal'
 import { CelebrationOverlay } from '@/components/ui/celebration-overlay'
 
 /** When the ring's number flips from the old streak to the new one. */
@@ -14,15 +15,21 @@ function days(count: number) {
   return `${count} ${count === 1 ? 'day' : 'days'}`
 }
 
-/** The overlay's wording for one extension. */
-export function describeStreakExtension({ to, usedFreeze, bonusXp }: StreakCelebration) {
+/** The overlay's wording for one extension; a goal still ahead comes first. */
+export function describeStreakExtension(
+  { to, usedFreeze, bonusXp }: StreakCelebration,
+  goal: number | null = null
+) {
+  const ahead = activeStreakGoal(goal, to)
   const next = nextStreakMilestone(to)
   const progress =
     bonusXp > 0
       ? `+${bonusXp} XP streak bonus`
-      : next
-        ? `${days(next.days - to)} to your ${next.days}-day bonus`
-        : 'Keep the flame alive.'
+      : ahead !== null
+        ? `${days(ahead - to)} to your flag`
+        : next
+          ? `${days(next.days - to)} to your ${next.days}-day bonus`
+          : 'Keep the flame alive.'
 
   return {
     eyebrow: 'Streak extended!',
@@ -75,19 +82,24 @@ function StreakBadge({ from, to }: { from: number; to: number }) {
  * The level-up style moment for a streak that just grew, in the flame's
  * orange. Fed by `notifyStreakExtended` in the user store, which both journal
  * save paths and the daily planner's final save call (see
- * docs/features/gamification.md). Mounted once in the
- * (app) layout; it waits for a challenge-day celebration, and a level-up
+ * docs/features/gamification.md). Day one and a reached streak goal belong to
+ * `StreakTrailOverlay` instead. Mounted once in the (app) layout; it waits for a challenge-day celebration, and a level-up
  * waits for it.
  */
 export function StreakOverlay() {
   const celebration = useUserStore((s) => s.pendingStreak)
   const pendingChallengeDay = useUserStore((s) => s.pendingChallengeDay)
   const clear = useUserStore((s) => s.clearStreakExtended)
-  const text = celebration ? describeStreakExtension(celebration) : null
+  const goal = useUserStore((s) => s.pendingStreakGoal)
+  const text = celebration ? describeStreakExtension(celebration, goal) : null
 
   return (
     <CelebrationOverlay
-      open={celebration !== null && pendingChallengeDay === null}
+      open={
+        celebration !== null &&
+        streakMoment(celebration, goal) === 'another_day' &&
+        pendingChallengeDay === null
+      }
       onClose={clear}
       tone="streak"
       eyebrow={text?.eyebrow ?? ''}

@@ -6,6 +6,7 @@ import { AppTopBar } from '@/components/layout/app-top-bar'
 import { useShellStats } from '@/components/layout/use-shell-stats'
 import { ChatbotWidget } from '@/components/ai/chatbot-widget'
 import type { ShellStats } from '@/lib/shell-stats'
+import { useUserStore } from '@/lib/stores/user-store'
 import { cn } from '@/lib/utils'
 
 interface AppShellProps {
@@ -64,6 +65,7 @@ export function AppShell({ children, isAdmin = false, initialStats }: AppShellPr
   const pathname = usePathname()
   const immersive = isImmersiveRoute(pathname)
   const stats = useShellStats(initialStats)
+  const setStreakTrailOpen = useUserStore((s) => s.setStreakTrailOpen)
 
   return (
     <div
@@ -72,7 +74,7 @@ export function AppShell({ children, isAdmin = false, initialStats }: AppShellPr
         immersive ? 'pb-0' : 'pb-[calc(var(--bottom-nav-height)+var(--safe-area-bottom))]'
       )}
     >
-      {!immersive && <AppTopBar stats={stats} />}
+      {!immersive && <AppTopBar stats={stats} onOpenStreak={() => setStreakTrailOpen(true)} />}
       {children}
       {!immersive && <BottomNav isAdmin={isAdmin} equippedItems={stats.equippedItems} />}
       {!immersive && isAdmin && <ChatbotWidget />}

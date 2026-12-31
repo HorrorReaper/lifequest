@@ -47,6 +47,9 @@ import { heroSceneFor } from '@/lib/hero-scene'
 import { plannedTaskProgress, type PlannedReflection } from '@/lib/dashboard-plan'
 import { dayProgress } from '@/lib/day-progress'
 import { FirstRunWelcome } from '@/components/dashboard/FirstRunWelcome'
+import { StreakGoalRow } from '@/components/streak/StreakGoalRow'
+import { fetchStreakGoal } from '@/lib/personalization'
+import { streakFromProfile } from '@/lib/streak'
 import { DailyPlanPrompt } from '@/components/dashboard/DailyPlanPrompt'
 import { EveningReviewPrompt } from '@/components/dashboard/EveningReviewPrompt'
 import { WeeklyReviewPrompt } from '@/components/dashboard/WeeklyReviewPrompt'
@@ -166,12 +169,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const shows = (id: string) =>
     (id === 'goals' && openGoalForm) || isSectionVisible(sectionPrefs, id)
 
-  const [avatarState, { data: ritualRows }] = await Promise.all([
+  const [avatarState, { data: ritualRows }, streakGoal] = await Promise.all([
     fetchAvatarState(supabase, user.id),
     // Which prompts run, when, and where they lead. Read on every load so an
     // admin's change at /admin/rituals is live on the next dashboard visit;
     // a missing or malformed row falls back to the code's defaults.
     supabase.from('ritual_settings').select('*'),
+    fetchStreakGoal(supabase, user.id),
   ])
   const rituals = normalizeRitualSettings(ritualRows)
 
@@ -562,6 +566,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         />
 
         <FirstRunWelcome show={showWelcome} />
+
+        <StreakGoalRow streak={streakFromProfile(profile, new Date())} goal={streakGoal} />
 
         {/* The order is the order of the day's work: what to do next, the
             week's outcomes, the day's plan, the daily habits, the open tasks --

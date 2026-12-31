@@ -32,7 +32,16 @@ export interface StreakTransition {
   brokenStreak: BrokenStreak | null
 }
 
-const MILESTONE_BONUSES: ReadonlyArray<{ days: number; bonus: number }> = [
+export interface StreakMilestone {
+  days: number
+  /** XP paid once on the day the streak reaches `days`. */
+  bonus: number
+}
+
+/** Also the stops a user can pick as a streak goal (src/lib/streak-goal.ts). */
+export const STREAK_MILESTONES: readonly StreakMilestone[] = [
+  { days: 2, bonus: 10 },
+  { days: 5, bonus: 25 },
   { days: 7, bonus: 50 },
   { days: 14, bonus: 100 },
   { days: 30, bonus: 200 },
@@ -128,15 +137,19 @@ export function streakFromProfile(profile: ProfileStreakRow, now: Date): number 
  */
 export function streakMilestoneBonus(transition: StreakTransition): number {
   if (transition.reason === 'same_day') return 0
-  return MILESTONE_BONUSES.find((milestone) => milestone.days === transition.streak)?.bonus ?? 0
+  return STREAK_MILESTONES.find((milestone) => milestone.days === transition.streak)?.bonus ?? 0
 }
 
 /** The first milestone above `streak`, or null once the last one is passed. */
-export function nextStreakMilestone(streak: number): { days: number; bonus: number } | null {
-  return MILESTONE_BONUSES.find((milestone) => milestone.days > streak) ?? null
+export function nextStreakMilestone(streak: number): StreakMilestone | null {
+  return STREAK_MILESTONES.find((milestone) => milestone.days > streak) ?? null
 }
 
-/** A streak that just grew, waiting to be celebrated (StreakOverlay). */
+/**
+ * A streak that just started or grew, waiting to be celebrated
+ * (StreakTrailOverlay on the first day and at the user's goal, StreakOverlay
+ * on every other day).
+ */
 export interface StreakCelebration {
   from: number
   to: number
@@ -146,17 +159,19 @@ export interface StreakCelebration {
 }
 
 /**
- * What a transition gives the streak celebration, or null when the streak
- * did not grow. A first entry, a reset and a further entry the same day all
- * leave the streak where a celebration would have nothing to count up.
+ * What a transition gives the streak celebration, or null for a further entry
+ * on a day that already counted. A first entry and a reset both start at 0:
+ * day one is celebrated the same way whether or not there was a streak before,
+ * and never mentions the one that broke.
  */
 export function streakCelebration(
   transition: StreakTransition,
   previousStreak: number
 ): StreakCelebration | null {
-  if (transition.reason !== 'continued' && transition.reason !== 'frozen') return null
+  if (transition.reason === 'same_day') return null
+  const started = transition.reason === 'first_entry' || transition.reason === 'reset'
   return {
-    from: previousStreak,
+    from: started ? 0 : previousStreak,
     to: transition.streak,
     usedFreeze: transition.usedFreeze,
     bonusXp: streakMilestoneBonus(transition),

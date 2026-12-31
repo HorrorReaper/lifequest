@@ -126,6 +126,8 @@ The Notion export adds `supabase/migrations/20261210120000_integration_connectio
 The Google Calendar sync adds `supabase/migrations/20261211120000_google_calendar_sync.sql`: it widens the `integration_connections` provider check to `google_calendar` and adds `calendar_synced_blocks`. It is additive and needs the Notion migration first. Without it, connecting fails at the callback (`reason=failed`) and `calendarSyncEnabled` returns false; nothing else is affected.
 The prompt library adds `supabase/migrations/20261228120000_prompt_library.sql` (a column on `journal_entries` and a system template). It is additive. Apply it before deploying: without it the prompts can be read, but opening one leads back to `/journal`. Everything else, including "Need a prompt?" and the public pages, works without it.
 
+The streak goal adds `supabase/migrations/20261231120000_streak_goal.sql` (a nullable column on `user_personalization`). It is additive and can be applied before or after the deployment. Without it nobody has a goal, and "Plant my flag" ends in "Your flag could not be saved."; everything else works.
+
 ## Supabase Auth email setup
 
 Sign-up confirmation and password reset depend on settings in the Supabase dashboard that are not in the repository. Do them in this order, so no email ever points at a route that is not deployed yet:

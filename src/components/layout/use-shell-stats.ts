@@ -21,10 +21,11 @@ export function useShellStats(initial: ShellStats): ShellStats {
   const streak = useUserStore((s) => s.currentStreak)
   const coins = useUserStore((s) => s.coins)
   const equippedItems = useUserStore((s) => s.equippedItems)
+  const streakGoal = useUserStore((s) => s.streakGoal)
 
   useEffect(() => {
     useUserStore.getState().syncShell(initial)
   }, [initial])
 
-  return synced ? { totalXp, streak, coins, equippedItems } : initial
+  return synced ? { totalXp, streak, coins, equippedItems, streakGoal } : initial
 }

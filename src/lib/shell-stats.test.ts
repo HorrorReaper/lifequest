@@ -35,6 +35,7 @@ describe('fetchShellStats', () => {
         avatar_states: {
           data: { unlocked_item_ids: ['sun-hat'], equipped_items: { hat: 'sun-hat' } },
         },
+        user_personalization: { data: { streak_goal: 7 } },
       }),
       'user-1',
       new Date('2026-07-25T10:00:00Z')
@@ -45,6 +46,7 @@ describe('fetchShellStats', () => {
       streak: 5,
       coins: 120,
       equippedItems: { hat: 'sun-hat', jacket: null, backpack: null, boots: null },
+      streakGoal: 7,
     })
   })
 

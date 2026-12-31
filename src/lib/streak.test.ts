@@ -179,6 +179,8 @@ describe('streakMilestoneBonus', () => {
     resolveStreak({ ...base, currentStreak: streak - 1 })
 
   it('awards a bonus only on the exact milestone day', () => {
+    expect(streakMilestoneBonus(reaching(2))).toBe(10)
+    expect(streakMilestoneBonus(reaching(5))).toBe(25)
     expect(streakMilestoneBonus(reaching(7))).toBe(50)
     expect(streakMilestoneBonus(reaching(14))).toBe(100)
     expect(streakMilestoneBonus(reaching(30))).toBe(200)
@@ -219,7 +221,8 @@ describe('streakMilestoneBonus', () => {
 
 describe('nextStreakMilestone', () => {
   it('names the next milestone above the current streak', () => {
-    expect(nextStreakMilestone(1)).toEqual({ days: 7, bonus: 50 })
+    expect(nextStreakMilestone(1)).toEqual({ days: 2, bonus: 10 })
+    expect(nextStreakMilestone(5)).toEqual({ days: 7, bonus: 50 })
     expect(nextStreakMilestone(7)).toEqual({ days: 14, bonus: 100 })
     expect(nextStreakMilestone(99)).toEqual({ days: 100, bonus: 500 })
   })
@@ -231,9 +234,9 @@ describe('nextStreakMilestone', () => {
 
 describe('streakCelebration', () => {
   it('celebrates a consecutive day, from the old streak to the new one', () => {
-    expect(streakCelebration(resolveStreak(base), 4)).toEqual({
-      from: 4,
-      to: 5,
+    expect(streakCelebration(resolveStreak({ ...base, currentStreak: 3 }), 3)).toEqual({
+      from: 3,
+      to: 4,
       usedFreeze: false,
       bonusXp: 0,
     })
@@ -255,13 +258,18 @@ describe('streakCelebration', () => {
     expect(streakCelebration(transition, 6)).toMatchObject({ to: 7, bonusXp: 50 })
   })
 
-  it('celebrates nothing when the streak did not grow', () => {
-    const sameDay = resolveStreak({ ...base, lastJournalDate: '2026-07-25' })
+  it('celebrates day one, counting from 0 even when an older streak broke', () => {
     const first = resolveStreak({ ...base, lastJournalDate: null, currentStreak: 0 })
     const reset = resolveStreak({ ...base, lastJournalDate: '2026-07-20' })
+    const dayOne = { from: 0, to: 1, usedFreeze: false, bonusXp: 0 }
+
+    expect(streakCelebration(first, 0)).toEqual(dayOne)
+    expect(streakCelebration(reset, 4)).toEqual(dayOne)
+  })
+
+  it('celebrates nothing for a further entry the same day', () => {
+    const sameDay = resolveStreak({ ...base, lastJournalDate: '2026-07-25' })
 
     expect(streakCelebration(sameDay, 4)).toBeNull()
-    expect(streakCelebration(first, 0)).toBeNull()
-    expect(streakCelebration(reset, 4)).toBeNull()
   })
 })

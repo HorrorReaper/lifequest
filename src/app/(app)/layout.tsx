@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { LevelUpOverlay } from '@/components/ui/level-up-overlay'
 import { StreakOverlay } from '@/components/ui/streak-overlay'
+import { StreakTrailOverlay } from '@/components/streak/StreakTrailOverlay'
 import { ChallengeDayOverlay } from '@/components/challenges/ChallengeDayOverlay'
 import { AppShell } from '@/components/layout/app-shell'
 import { isPreviewingAsUser, showAdminUi } from '@/lib/admin'
@@ -52,6 +53,7 @@ export default async function AppLayout({
         <CalendarSyncFlag enabled={calendarSync} />
         <ChallengeDayOverlay />
         <StreakOverlay />
+        <StreakTrailOverlay userId={user.id} />
         <LevelUpOverlay />
       </AppShell>
     </div>

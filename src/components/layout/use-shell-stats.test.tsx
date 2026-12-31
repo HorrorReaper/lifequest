@@ -9,6 +9,7 @@ const server: ShellStats = {
   streak: 4,
   coins: 25,
   equippedItems: { hat: 'trail-cap', jacket: null, backpack: null, boots: null },
+  streakGoal: 7,
 }
 
 beforeEach(() => {

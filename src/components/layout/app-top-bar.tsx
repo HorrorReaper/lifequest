@@ -25,7 +25,16 @@ import { useGains, type Gain } from '@/components/layout/use-gains'
  * `useGains`). Nothing animates on load, on a decrease, or under reduced
  * motion.
  */
-export function AppTopBar({ stats }: { stats: ShellStats }) {
+interface AppTopBarProps {
+  stats: Omit<ShellStats, 'streakGoal'>
+  /**
+   * Opens the streak trail (`StreakTrailOverlay`), which makes a running
+   * streak a button. Left out on the marketing page, which has no trail.
+   */
+  onOpenStreak?: () => void
+}
+
+export function AppTopBar({ stats, onOpenStreak }: AppTopBarProps) {
   const reduceMotion = Boolean(useReducedMotion())
   const xpGains = useGains(stats.totalXp, !reduceMotion)
   const coinGains = useGains(stats.coins, !reduceMotion)
@@ -68,15 +77,46 @@ export function AppTopBar({ stats }: { stats: ShellStats }) {
             className="right-0 -top-3 text-yellow-600 dark:text-yellow-400"
           />
         </span>
-        <span
-          className="flex shrink-0 items-center gap-1 text-sm font-medium tabular-nums"
-          aria-label={`${stats.streak} ${stats.streak === 1 ? 'day' : 'days'} streak`}
-        >
-          <Flame className="size-4 text-orange-600 dark:text-orange-400" aria-hidden="true" />
-          {stats.streak}
-        </span>
+        <Streak days={stats.streak} onOpen={onOpenStreak} />
       </div>
     </div>
+  )
+}
+
+/**
+ * The streak, and the way to its trail, where a goal is picked or moved.
+ * Without a streak there is no trail to show yet, and it is plain text.
+ */
+function Streak({ days, onOpen }: { days: number; onOpen?: () => void }) {
+  const label = `${days} ${days === 1 ? 'day' : 'days'} streak`
+  const content = (
+    <>
+      <Flame className="size-4 text-orange-600 dark:text-orange-400" aria-hidden="true" />
+      {days}
+    </>
+  )
+  const layout = 'flex shrink-0 items-center gap-1 text-sm font-medium tabular-nums'
+
+  if (days < 1 || !onOpen) {
+    return (
+      <span className={layout} aria-label={label}>
+        {content}
+      </span>
+    )
+  }
+  return (
+    <button
+      type="button"
+      aria-label={`${label}. Open the streak trail`}
+      onClick={onOpen}
+      // The negative margin keeps the bar's look while the target is 44px.
+      className={cn(
+        layout,
+        '-mx-2.5 h-11 min-w-11 cursor-pointer justify-center rounded-lg px-2.5 hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50'
+      )}
+    >
+      {content}
+    </button>
   )
 }
 

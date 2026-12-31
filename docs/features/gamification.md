@@ -64,7 +64,7 @@ The journal pipeline handles:
 - Same-day completion without incrementing twice.
 - Consecutive-day increment.
 - Streak reset or freeze behavior after a missed day.
-- Configured milestone rewards: 50, 100, 200 and 500 XP on reaching a 7-, 14-, 30- and 100-day streak, recorded as a `streak_bonus` XP event. `streakMilestoneBonus` in `src/lib/streak.ts` takes the whole transition and pays nothing for a `same_day` entry, so further entries on the day a milestone was reached do not grant it again.
+- Configured milestone rewards: 10, 25, 50, 100, 200 and 500 XP on reaching a 2-, 5-, 7-, 14-, 30- and 100-day streak (`STREAK_MILESTONES`), paid whether or not the day is the user's [streak goal](#streak-goal), recorded as a `streak_bonus` XP event. `streakMilestoneBonus` in `src/lib/streak.ts` takes the whole transition and pays nothing for a `same_day` entry, so further entries on the day a milestone was reached do not grant it again.
 
 Because the journal side effects are sequential, streak and XP changes should be tested together whenever the submission pipeline changes.
 
@@ -76,9 +76,29 @@ The profile is the only source of the streak. The top bar (`fetchShellStats` in 
 
 ### Streak celebration
 
-A save that grows the streak raises a full-screen celebration (`StreakOverlay` in `src/components/ui/streak-overlay.tsx`, built on the shared `CelebrationOverlay` with its orange `streak` tone, the colour of the top bar's flame). The ring holds a flame that grows and the streak flipping from its old value to its new one; the title is the new length ("2 days"). The subtitle names the way to the next milestone ("5 days to your 7-day bonus"), the bonus on a milestone day ("+50 XP streak bonus"), or "Keep the flame alive." past the last milestone, prefixed with "Streak freeze used" when a freeze bridged the day. It closes on a tap or after 4 seconds; under reduced motion it leaves out the burst and the pulse and shows the new value straight away.
+Day one and the day a [streak goal](#streak-goal) is reached are celebrated on the streak trail. Every other day that grows the streak raises a full-screen celebration (`StreakOverlay` in `src/components/ui/streak-overlay.tsx`, built on the shared `CelebrationOverlay` with its orange `streak` tone, the colour of the top bar's flame). The ring holds a flame that grows and the streak flipping from its old value to its new one; the title is the new length ("3 days"). The subtitle names the way to the goal while one is ahead ("2 days to your flag"), otherwise to the next milestone ("2 days to your 5-day bonus"), the bonus on a milestone day ("+50 XP streak bonus"), or "Keep the flame alive." past the last milestone, prefixed with "Streak freeze used" when a freeze bridged the day. It closes on a tap or after 4 seconds; under reduced motion it leaves out the burst and the pulse and shows the new value straight away.
 
-Only a `continued` or `frozen` transition is celebrated: a first entry, a reset and a further entry the same day are not. `streakCelebration` in `src/lib/streak.ts` makes that decision from the transition; the entry form (`src/components/journal/entry-form.tsx`), the dashboard's reflection (`saveReflectionEntry` in `src/lib/reflection-entry.ts`, used by `ReflectionSection`) and the daily planner's final save (`recordStreakDay`, in `TodayPlanner`) pass its result to `notifyStreakExtended` in the user store. After a plan the overlay opens on the page the planner returns to, usually the dashboard. The overlay waits while a challenge-day celebration is open, and a level-up raised by the same save waits until the streak celebration is closed. After a journal entry, the journal's completion page waits until these celebrations are closed and only then plays its own animation (see [Journal and insights](./journal.md#completion-page)).
+A further entry the same day is not celebrated. A first entry and a reset both count from 0 to 1, so starting over looks like starting and nothing mentions the streak that broke. `streakCelebration` in `src/lib/streak.ts` makes that decision from the transition, and `streakMoment` in `src/lib/streak-goal.ts` picks the celebration; the entry form (`src/components/journal/entry-form.tsx`), the dashboard's reflection (`saveReflectionEntry` in `src/lib/reflection-entry.ts`, used by `ReflectionSection`) and the daily planner's final save (`recordStreakDay`, in `TodayPlanner`) pass its result to `notifyStreakExtended` in the user store. After a plan the overlay opens on the page the planner returns to, usually the dashboard. The overlay waits while a challenge-day celebration is open, and a level-up raised by the same save waits until the streak celebration is closed. After a journal entry, the journal's completion page waits until these celebrations are closed and only then plays its own animation (see [Journal and insights](./journal.md#completion-page)).
+
+### Streak goal
+
+A user can head for a stop a few days ahead. It is a direction, not a contract: missing it costs nothing and is never mentioned.
+
+`StreakTrailOverlay` (`src/components/streak/StreakTrailOverlay.tsx`, mounted once in the `(app)` layout) is a full-screen dialog on phones and a card on wider screens. It opens
+
+- on **day one** (a first entry or plan, or the first after a broken streak): the hiker in front of the sunrise, "Day 1", and the coming week as stones on the path, today first;
+- on the day the **goal is reached**: the hiker next to the flag, "5 days", "You reached your flag. +25 XP";
+- **by hand**, from the flame in the top bar (a button while a streak is running) or from the dashboard's goal row.
+
+"Pick my first goal" or "Pick the next stop" leads to the mountain. Its stops are the next four milestones above the current streak (`streakStops`); with fewer left, the lower bends stay empty and the furthest stop is the summit. A tap puts the flag there and lights the way up to it; "Plant my flag" saves. After that the trail shows "Day 3 of 5", "Move the flag" and, from there, "Remove my flag". A failed save keeps the trail open with a message.
+
+"Not now" and Escape close it. On day one they also clear a goal left over from the streak that broke; if the user does go on, that old goal is preselected. A click next to the card does nothing, so day one is not skipped by accident.
+
+The goal is a bare streak length, `user_personalization.streak_goal` (`supabase/migrations/20261231120000_streak_goal.sql`), read and written in `src/lib/personalization.ts`. Whether it is still ahead follows from the streak (`activeStreakGoal`), so nothing has to be updated when it is reached or the streak breaks. `fetchShellStats` loads it into the user store. `notifyStreakExtended` keeps the goal of that moment in `pendingStreakGoal`, because picking the next goal inside the celebration must not change what is being celebrated. A failed read, or a missing column, counts as "no goal".
+
+While a goal is ahead, the dashboard shows `StreakGoalRow` under the hero: "Day 3 of 5", a bar that ends at the flag, and the XP waiting there. Without one it shows nothing.
+
+The scenes are drawn in `StreakScenes.tsx` with their own colours for light and dark (`streak-trail.module.css`); the path, the places of the stops and the footsteps are in `trail-path.ts`. On small screens the stops drop their second line. Under reduced motion everything stands still.
 
 ## Quests
 
