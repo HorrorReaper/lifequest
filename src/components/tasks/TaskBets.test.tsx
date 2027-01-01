@@ -77,7 +77,11 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-const row = (title: string) => screen.getByText(title).closest('li') as HTMLElement
+/** Opens a task's menu and returns it. */
+async function openMenu(user: ReturnType<typeof userEvent.setup>, title: string) {
+  await user.click(await screen.findByRole('button', { name: `More for ${title}` }))
+  return within(await screen.findByRole('menu'))
+}
 
 describe('Task bets in the task list', () => {
   it('offers a bet only on open tasks due today or later, and places it', async () => {
@@ -85,9 +89,11 @@ describe('Task bets in the task list', () => {
     mocks.placeTaskBet.mockResolvedValue({ ok: true, betId: 'bet-1', coins: 5 })
     render(<TaskList userId="user-1" today={TODAY} />)
 
-    await screen.findByText('Call the bank')
-    expect(within(row('Overdue errand')).queryByRole('button', { name: /Bet coins/ })).toBeNull()
-    await user.click(within(row('Call the bank')).getByRole('button', { name: 'Bet coins on Call the bank' }))
+    const overdue = await openMenu(user, 'Overdue errand')
+    expect(overdue.queryByRole('menuitem', { name: 'Bet coins' })).toBeNull()
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    await user.click((await openMenu(user, 'Call the bank')).getByRole('menuitem', { name: 'Bet coins' }))
 
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('+20 coins')).toBeTruthy()
@@ -100,16 +106,19 @@ describe('Task bets in the task list', () => {
     await waitFor(() => expect(mocks.placeTaskBet).toHaveBeenCalledWith(expect.anything(), 'task-1', 20))
     expect(mocks.setCoins).toHaveBeenCalledWith(5)
     expect(await screen.findByText('Bet 20 · win 40')).toBeTruthy()
-    // The due date is what the bet is on: no "Tomorrow", no second bet.
-    expect(within(row('Call the bank')).queryByRole('button', { name: /Tomorrow/ })).toBeNull()
-    expect(within(row('Call the bank')).queryByRole('button', { name: /Bet coins/ })).toBeNull()
+    // The due date is what the bet is on: no moving it, no second bet.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    const menu = await openMenu(user, 'Call the bank')
+    expect(menu.getByRole('menuitem', { name: 'Edit' })).toBeTruthy()
+    expect(menu.queryByRole('menuitem', { name: 'Move to tomorrow' })).toBeNull()
+    expect(menu.queryByRole('menuitem', { name: 'Bet coins' })).toBeNull()
   })
 
   it('will not stake more coins than the user has', async () => {
     const user = userEvent.setup()
     mocks.coins = 8
     render(<TaskList userId="user-1" today={TODAY} />)
-    await user.click(await screen.findByRole('button', { name: 'Bet coins on Call the bank' }))
+    await user.click((await openMenu(user, 'Call the bank')).getByRole('menuitem', { name: 'Bet coins' }))
 
     const dialog = await screen.findByRole('dialog')
     await user.click(within(dialog).getByRole('button', { name: '20 coins' }))
@@ -121,7 +130,7 @@ describe('Task bets in the task list', () => {
     const user = userEvent.setup()
     mocks.placeTaskBet.mockResolvedValue({ ok: false, reason: 'daily_limit' })
     render(<TaskList userId="user-1" today={TODAY} />)
-    await user.click(await screen.findByRole('button', { name: 'Bet coins on Call the bank' }))
+    await user.click((await openMenu(user, 'Call the bank')).getByRole('menuitem', { name: 'Bet coins' }))
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /^Bet \d+ coins$/ }))
 
     expect((await screen.findByRole('alert')).textContent).toBe('That makes 3 bets today. Try again tomorrow.')
@@ -165,8 +174,8 @@ describe('Task bets in the task list', () => {
 
   it('offers no bets in Work, where tasks earn no rewards', async () => {
     render(<TaskList userId="user-1" today={TODAY} projectId="project-1" awardCompletionXp={false} />)
-    await screen.findByText('Call the bank')
-    expect(screen.queryByRole('button', { name: /Bet coins/ })).toBeNull()
+    const menu = await openMenu(userEvent.setup(), 'Call the bank')
+    expect(menu.queryByRole('menuitem', { name: 'Bet coins' })).toBeNull()
     expect(mocks.settleTaskBets).not.toHaveBeenCalled()
   })
 })

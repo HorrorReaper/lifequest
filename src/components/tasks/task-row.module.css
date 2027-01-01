@@ -1,0 +1,34 @@
+.title {
+  background: linear-gradient(currentColor, currentColor) 0 56% / 0 1.5px no-repeat;
+}
+.struck {
+  background-size: 100% 1.5px;
+}
+.striking {
+  animation: strike 0.32s 0.1s ease-out backwards;
+}
+@keyframes strike {
+  from { background-size: 0 1.5px; }
+}
+
+/* A row that was ticked off closes before it turns up under "Done today". */
+.row {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.24s ease-in, opacity 0.24s ease-in;
+}
+.leaving {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.content {
+  min-height: 0;
+}
+.leaving .content {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .striking { animation: none; }
+  .row { transition: none; }
+}

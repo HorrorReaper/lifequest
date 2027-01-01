@@ -6,6 +6,10 @@ export interface TaskListProps {
   userId: string
   /** The user's current day, resolved from their profile timezone. */
   today: string
+  /** The profile timezone; needed by the full layout (see TaskManager). */
+  timezone?: string
+  /** The page's title, when the manager is the whole page. */
+  title?: string
   /** Compact mode for dashboard widget */
   compact?: boolean
   /** Limit how many tasks to display */

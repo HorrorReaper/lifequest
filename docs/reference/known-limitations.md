@@ -42,7 +42,7 @@ All date keys now come from `src/lib/dates.ts`. The journal landing page and jou
 
 Quests were brought in line as well. Both challenge surfaces used to compute "today" from the browser while the RPCs behind them resolve it from the profile timezone, so the UI could enable a check-in the server then rejected as outside the window, or report a strict streak as broken while the server still accepted the day. `/quests` now resolves the day server-side and passes it down, and the two computations live in `src/lib/challenges.ts` as pure, unit-tested functions.
 
-Tasks followed. `TaskList`/`TaskManager` now receive the day as a required prop, `tomorrowDateKey` was deleted in favour of `addDays(today, 1)`, and `taskViewForDate`, `filterTasks`, and `countTaskViews` take the day as a **required** argument instead of defaulting to `localDateKey()`. The default was the actual hazard: it let any caller reintroduce the browser day without saying so.
+Tasks followed. `TaskList`/`TaskManager` now receive the day as a required prop, `tomorrowDateKey` was deleted in favour of `addDays(today, 1)`, and `taskViewForDate`, `groupTasks`, and `countTaskViews` take the day as a **required** argument instead of defaulting to `localDateKey()`. The default was the actual hazard: it let any caller reintroduce the browser day without saying so.
 
 Every user-facing surface now resolves the day from the profile timezone on the server and passes it down as a date key.
 
@@ -73,6 +73,10 @@ The numbers on the Landing page traffic card ([Landing-page traffic](../features
 - On iPhone and iPad, push only works once LifeQuest is added to the home screen (iOS 16.4+).
 
 See [Push notifications](../features/push-notifications.md).
+
+## Task completion time
+
+Tasks store no completion time. "Done today" on `/tasks` and the evening recap read the day of a done task's last change (`updated_at`), so editing a task that was done earlier moves it to the day of the edit.
 
 ## Task bets
 

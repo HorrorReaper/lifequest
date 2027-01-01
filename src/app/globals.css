@@ -8,6 +8,10 @@
 @custom-variant white-mode (&:is(.white-mode *));
 @custom-variant trail-mode (&:is(.trail-mode *));
 
+/* Base UI names the direction in data-orientation; ui/tabs, ui/separator and ui/field style by it. */
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"]));
+
 :root {
   --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --bottom-nav-height: 5.75rem;

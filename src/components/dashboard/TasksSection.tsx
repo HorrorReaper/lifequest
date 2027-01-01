@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, ChevronDown, ListTodo, Loader2, Plus } from 'lucide-react'
+import { playTickSound } from '@/lib/check-sound'
 import { createClient } from '@/lib/supabase/client'
 import { completeTaskWithReward, createTask, type TaskPriority } from '@/lib/tasks'
 import type { DashboardTask } from '@/lib/dashboard-tasks'
@@ -90,6 +91,7 @@ export function TasksSection({
     setBusyId(task.id)
     setError(null)
     setCompletedIds((current) => new Set(current).add(task.id))
+    playTickSound()
 
     try {
       // Pays XP once per task, however often it is reopened and completed.

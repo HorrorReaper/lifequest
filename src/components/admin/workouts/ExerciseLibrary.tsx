@@ -1,7 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Activity, Archive, ChevronDown, ExternalLink, Heart, Pencil, Plus, Search, X } from 'lucide-react'
+import { Activity, Archive, ChevronDown, ExternalLink, Heart, Pencil, Plus, X } from 'lucide-react'
 import type {
   ExerciseRow,
   ExerciseTrackingType,
@@ -11,6 +11,7 @@ import type {
 } from '@/lib/supabase/database.types'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { cn } from '@/lib/utils'
 import { ExerciseDetailSheet } from './ExerciseDetailSheet'
 
@@ -105,7 +106,7 @@ export function ExerciseLibrary({
       <Button onClick={() => setDraft(blank)}><Plus /> Custom exercise</Button>
     </div>
     <div className="grid gap-2 rounded-2xl bg-card p-3 ring-1 ring-border md:grid-cols-[minmax(12rem,1fr)_repeat(4,auto)]">
-      <label className="relative"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input className="pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search exercises" /></label>
+      <SearchInput value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search exercises" />
       <Filter value={muscle} onChange={setMuscle} options={muscles} label="All muscles" />
       <Filter value={equipment} onChange={setEquipment} options={equipmentOptions} label="All equipment" />
       <Filter value={tracking} onChange={setTracking} options={trackingTypes} label="All modes" />

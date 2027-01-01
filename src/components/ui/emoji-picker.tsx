@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
-import { Search, SmilePlus, X } from "lucide-react"
+import { SmilePlus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -11,7 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog"
-import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { cn } from "@/lib/utils"
 
 interface EmojiPickerProps {
@@ -198,15 +198,12 @@ export function EmojiPicker({
             </DialogClose>
           </DialogHeader>
 
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search emoji"
-              className="h-10 pl-9"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search emoji"
+            className="h-10"
+          />
 
           <div className="mt-2 flex shrink-0 gap-1 overflow-x-auto pb-1 sm:mt-3">
             {EMOJI_CATEGORIES.map((category) => (

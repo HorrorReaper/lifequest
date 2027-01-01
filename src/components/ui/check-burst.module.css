@@ -1,0 +1,70 @@
+/* A ring and a few leaves that fly off a check mark the moment it is made. */
+.burst {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 10;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.burst::before {
+  content: '';
+  position: absolute;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin: -0.875rem;
+  border: 3px solid hsl(142 42% 45%);
+  border-radius: 999px;
+  opacity: 0;
+  animation: ring 0.5s ease-out;
+}
+.leaf {
+  position: absolute;
+  width: 9px;
+  height: 6px;
+  margin: -3px -4.5px;
+  border-radius: 9px 0;
+  opacity: 0;
+  animation: leaf 0.62s cubic-bezier(0.15, 0.7, 0.3, 1);
+}
+.pop {
+  animation: pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.pop svg {
+  stroke-dasharray: 24;
+  animation: draw 0.28s 0.07s ease-out backwards;
+}
+
+@keyframes ring {
+  0% { opacity: 0.8; transform: scale(1); }
+  100% { opacity: 0; transform: scale(2); }
+}
+@keyframes leaf {
+  0% { opacity: 1; transform: rotate(var(--angle)) translateX(12px) scale(0.5); }
+  60% { opacity: 1; }
+  100% { opacity: 0; transform: rotate(var(--angle)) translateX(36px) rotate(70deg); }
+}
+@keyframes pop {
+  0% { transform: scale(0.7); }
+  55% { transform: scale(1.16); }
+}
+@keyframes draw {
+  from { stroke-dashoffset: 24; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burst { display: none; }
+  .pop, .pop svg { animation: none; }
+}
+
+/* The green wave over the list once the day is finished, top to bottom. */
+.wave {
+  animation: wave 0.5s calc(1.7s + min(var(--index), 12) * 0.09s) ease-out;
+}
+@keyframes wave {
+  40% { transform: scale(1.35); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave { animation: none; }
+}

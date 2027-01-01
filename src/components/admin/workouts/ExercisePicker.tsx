@@ -1,10 +1,10 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { Check, Dumbbell, Heart, Search, X } from 'lucide-react'
+import { Check, Dumbbell, Heart, X } from 'lucide-react'
 import type { ExerciseRow } from '@/lib/supabase/database.types'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { cn } from '@/lib/utils'
 import { filterExerciseCatalog } from './workout-utils'
 
@@ -55,7 +55,7 @@ export function ExercisePicker({
     </header>
     <div className="border-b bg-background px-4 py-3 sm:px-6">
       <div className="mx-auto max-w-4xl space-y-3">
-        <label className="relative block"><Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input autoFocus className="h-12 pl-10" value={query} onChange={(event) => { setQuery(event.target.value); setScope('all') }} placeholder="Search exercise, muscle or equipment" /></label>
+        <SearchInput autoFocus className="h-12" value={query} onChange={(event) => { setQuery(event.target.value); setScope('all') }} placeholder="Search exercise, muscle or equipment" />
         <div className="flex gap-2 overflow-x-auto pb-1">
           {(['recent', 'favorites', 'all'] as const).map((item) => <button key={item} onClick={() => setScope(item)} className={cn('min-h-10 shrink-0 rounded-full px-4 text-sm font-medium capitalize', scope === item ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground')}>{item}</button>)}
           <Filter value={muscle} onChange={setMuscle} options={muscles} label="All muscles" />

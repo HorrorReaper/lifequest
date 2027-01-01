@@ -1,0 +1,124 @@
+/*
+ * The summit: daylight for the light themes, dusk for dark. The base styles
+ * are the finished picture and the keyframes only say where each part came
+ * from, so without motion (or after it) the scene is simply complete.
+ */
+.sky {
+  --sky-top: #a9cfc8;
+  --sky-mid: #dfe3bd;
+  --sky-low: #f6d797;
+  --sun: #fbe7a6;
+  --ray: #fff3c9;
+  --far: #8db39b;
+  --mid: #679577;
+  --near: #3c7352;
+  --grass: #5d9a6f;
+  --leaf: #3f7354;
+  --trunk: #5b4a34;
+  background: linear-gradient(var(--sky-top), var(--sky-mid) 48%, var(--sky-low) 78%);
+}
+:global(.dark) .sky {
+  --sky-top: #16241f;
+  --sky-mid: #33463a;
+  --sky-low: #8a7347;
+  --sun: #d9c180;
+  --ray: #cdb87e;
+  --far: #3f5c4c;
+  --mid: #2f4b3c;
+  --near: #21392d;
+  --grass: #3c6049;
+  --leaf: #264634;
+  --trunk: #3a3022;
+}
+
+.climber {
+  visibility: hidden;
+}
+.flying {
+  opacity: 0;
+}
+
+.playing .sun {
+  animation: sunrise 1.9s 0.15s cubic-bezier(0.25, 0.6, 0.3, 1) backwards;
+}
+.playing .rays {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: rays 1.1s 1.5s ease-out backwards;
+}
+/* Percentages of the hiker's own box, following the drawn slope. */
+.playing .climber {
+  animation: climb 1.45s 0.2s linear both;
+}
+.playing .climber :global([data-limb]) {
+  animation-duration: 0.72s;
+}
+.playing .climber :global([data-limb='b']) {
+  animation-delay: -0.36s;
+}
+.playing .cheer {
+  animation:
+    arrive 0.01s 1.64s backwards,
+    hop 0.5s 1.68s ease-out backwards;
+}
+.playing .cheer :global([data-waving]) {
+  animation-delay: 2.1s;
+}
+.playing .flying {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fly 1.7s calc(1.6s + var(--delay)) ease-out;
+}
+
+@keyframes sunrise {
+  from { transform: translateY(92px); }
+}
+@keyframes rays {
+  from { opacity: 0; transform: scale(0.5) rotate(-25deg); }
+}
+@keyframes climb {
+  0% { visibility: visible; transform: translate(-334%, 70%); }
+  38% { transform: translate(-208%, 51%); }
+  72% { transform: translate(-107%, 24%); }
+  94% { transform: translate(-29%, 3%); }
+  99% { visibility: visible; transform: none; }
+  100% { visibility: hidden; transform: none; }
+}
+@keyframes arrive {
+  from { opacity: 0; }
+}
+@keyframes hop {
+  0%, 75% { translate: 0 0; }
+  40% { translate: 0 -17%; }
+  87% { translate: 0 -4%; }
+}
+@keyframes fly {
+  0% { opacity: 0; transform: translate(0, 0); }
+  15%, 75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--x), var(--y)) rotate(var(--turn)); }
+}
+
+/* The card around it: opens, then says what was done. */
+.open {
+  animation: open 0.4s ease-out;
+}
+.words > * {
+  animation: words 0.45s 1.75s ease-out backwards;
+}
+.words > * + * {
+  animation-delay: 1.9s;
+}
+@keyframes open {
+  from { opacity: 0; transform: translateY(10px) scale(0.97); }
+}
+@keyframes words {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .open,
+  .words > *,
+  .playing * {
+    animation: none !important;
+  }
+}

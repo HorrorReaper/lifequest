@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { useDeferredValue, useMemo, useState } from 'react'
-import { ArrowUpDown, BookOpenCheck, Search, Star, X } from 'lucide-react'
+import { ArrowUpDown, BookOpenCheck, Star, X } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { supabaseFrom } from '@/lib/supabase/helpers'
 import type { JournalLearning } from '@/lib/types'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 
 export interface LearningLibraryItem extends JournalLearning {
   journal_entries?: {
@@ -119,15 +119,12 @@ export function LearningLibrary({ learnings: initialLearnings }: LearningLibrary
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-3 shadow-sm">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search learnings, tags, actions, or source entries..."
-              className="h-10 pl-8 sm:h-9"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search learnings, tags, actions, or source entries..."
+            className="h-10 sm:h-9"
+          />
           <Button
             type="button"
             variant="outline"

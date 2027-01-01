@@ -7,7 +7,6 @@ import {
   BookOpenCheck,
   ChevronDown,
   SlidersHorizontal,
-  Search,
   Star,
   X,
 } from 'lucide-react'
@@ -25,6 +24,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { cn } from '@/lib/utils'
 
 // Re-exported for the views that render this component's items.
@@ -236,17 +236,15 @@ export function JournalInsights({ insights: initialInsights }: JournalInsightsPr
             stacked above the list is a form in front of what you came to
             read. */}
         <div className="flex gap-2">
-          <div className="relative min-w-0 flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search answers, prompts, topics, or templates..."
-              aria-label="Search insights"
-              className="h-11 rounded-xl pl-9"
-            />
-          </div>
+          <SearchInput
+            wrapperClassName="flex-1"
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search answers, prompts, topics, or templates..."
+            aria-label="Search insights"
+            className="h-11 rounded-xl sm:h-11"
+          />
           <Button
             type="button"
             variant="outline"

@@ -7,7 +7,7 @@ import { getWorkContext } from '@/lib/work/context'
 import { cn } from '@/lib/utils'
 
 export default async function WorkTasksPage({ searchParams }: { searchParams: Promise<{ project?: string }> }) {
-  const { userId, today, supabase } = await getWorkContext()
+  const { userId, today, timezone, supabase } = await getWorkContext()
   const { project: projectId } = await searchParams
   const { data, error } = await supabase.from('projects').select('id,name').eq('user_id', userId).order('name')
   if (error) throw new Error('Your projects could not be loaded.')
@@ -23,7 +23,7 @@ export default async function WorkTasksPage({ searchParams }: { searchParams: Pr
         {projects.map((item) => <Link key={item.id} href={`/admin/work/tasks?project=${encodeURIComponent(item.id)}`} aria-current={projectId === item.id ? 'page' : undefined} className={cn('max-w-64 truncate rounded-full border px-3 py-2 text-sm', projectId === item.id && 'bg-primary text-primary-foreground')}>{item.name}</Link>)}
         <Button asChild variant="outline" size="sm" className="sm:ml-auto"><Link href="/admin/work/plan?step=timeline">Plan my day</Link></Button>
       </div>
-      <TaskList key={projectId ?? 'all'} userId={userId} today={today} projectId={projectId} awardCompletionXp={false} />
+      <TaskList key={projectId ?? 'all'} userId={userId} today={today} timezone={timezone} projectId={projectId} awardCompletionXp={false} />
     </div>
   )
 }

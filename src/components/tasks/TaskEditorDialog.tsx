@@ -206,7 +206,7 @@ export function TaskEditorDialog({
         >
           <DialogHeader className="border-b px-5 py-5 pr-14 sm:px-6">
             <div className="flex items-center gap-3">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blue-500/10 text-blue-600 dark:text-blue-400">
+              <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                 <ListTodo className="size-5" />
               </span>
               <div className="min-w-0">

@@ -9,7 +9,6 @@ import {
   Heart,
   Loader2,
   Plus,
-  Search,
   Utensils,
 } from 'lucide-react'
 import type {
@@ -24,6 +23,7 @@ import type { NormalizedFood, ProviderStatus } from '@/lib/nutrition/food-types'
 import { scaleNutrients } from '@/lib/nutrition/calculations'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { cn } from '@/lib/utils'
 import {
   defaultFoodPortion,
@@ -282,10 +282,7 @@ export function FoodSearchPanel({
     {error && <div role="alert" className="mx-5 mt-4 rounded-xl bg-destructive/10 p-3 text-sm text-destructive sm:mx-6">{error}</div>}
 
     {!selected ? <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-28 pt-4 sm:px-6 sm:pb-6">
-      <label className="relative block">
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input className="h-11 rounded-xl pl-9" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search foods, brands, or barcode" autoFocus />
-      </label>
+      <SearchInput className="h-11 rounded-xl" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search foods, brands, or barcode" autoFocus />
 
       <div className="-mx-5 mt-4 flex gap-2 overflow-x-auto px-5 pb-1 sm:-mx-6 sm:px-6">
         {searchTabs.map((item) => <button
