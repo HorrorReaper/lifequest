@@ -98,7 +98,7 @@ The goal is a bare streak length, `user_personalization.streak_goal` (`supabase/
 
 While a goal is ahead, the dashboard shows `StreakGoalRow` under the hero: "Day 3 of 5", a bar that ends at the flag, and the XP waiting there. Without one it shows nothing.
 
-The scenes are drawn in `StreakScenes.tsx` with their own colours for light and dark (`streak-trail.module.css`); the path, the places of the stops and the footsteps are in `trail-path.ts`. On small screens the stops drop their second line. Under reduced motion everything stands still.
+The scenes are drawn in `StreakScenes.tsx` (in the shared `src/components/scene/SceneBox.tsx`) with their own colours for light and dark (`streak-trail.module.css`); the path, the places of the stops and the footsteps are in `trail-path.ts`. On small screens the stops drop their second line. Under reduced motion everything stands still.
 
 ## Quests
 

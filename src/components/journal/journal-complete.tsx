@@ -1,10 +1,8 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { motion, useReducedMotion, type MotionProps } from 'framer-motion'
+import { motion, useReducedMotion } from 'framer-motion'
 import { Building2, Flame, ListChecks } from 'lucide-react'
-import { useUserStore } from '@/lib/stores/user-store'
 import { Button } from '@/components/ui/button'
 import { CountUp } from '@/components/ui/count-up'
 import {
@@ -13,6 +11,7 @@ import {
   CelebrationRing,
 } from '@/components/ui/celebration-overlay'
 import { cn } from '@/lib/utils'
+import { enter, useCompletionEntrance } from './completion-entrance'
 
 export type JournalCompleteMode = 'new' | 'first' | 'edit'
 
@@ -73,21 +72,6 @@ function copyFor(mode: JournalCompleteMode, templateName: string) {
 }
 
 /**
- * A part that fades up at `delay` seconds after the page starts playing.
- * Under reduced motion every part fades in plainly and together.
- */
-function enter(delay: number, reduceMotion: boolean | null, rise = 8): MotionProps {
-  if (reduceMotion) {
-    return { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.2 } }
-  }
-  return {
-    initial: { opacity: 0, y: rise },
-    animate: { opacity: 1, y: 0 },
-    transition: { delay, duration: 0.45, ease: 'easeOut' },
-  }
-}
-
-/**
  * The page a journal ends on: the template's icon springs into a ring with
  * the same glow, burst and pulse as the level-up and streak celebrations,
  * then the text, the XP counting up, and the ways on. An edit is quieter: no
@@ -110,25 +94,7 @@ export function JournalComplete({
 }: JournalCompleteProps) {
   const router = useRouter()
   const reduceMotion = useReducedMotion()
-  const celebrationOpen = useUserStore(
-    (s) => s.pendingStreak !== null || s.pendingChallengeDay !== null || s.pendingLevelUp !== null
-  )
-  const [played, setPlayed] = useState(!celebrationOpen)
-  // Adjusting state while rendering, the way React documents for state that
-  // follows a changing input; it only ever flips once.
-  if (!played && !celebrationOpen) setPlayed(true)
-
-  // The live region starts empty and is filled once the page plays: screen
-  // readers generally skip text that is already there when a region is inserted.
-  const [announced, setAnnounced] = useState(false)
-  const titleRef = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    if (!played) return
-    // The Save button that was focused is gone; land on the title instead.
-    titleRef.current?.focus({ preventScroll: true })
-    const timer = setTimeout(() => setAnnounced(true), 100)
-    return () => clearTimeout(timer)
-  }, [played])
+  const { played, announced, titleRef } = useCompletionEntrance()
 
   const copy = copyFor(mode, templateName)
   const celebrate = mode !== 'edit'

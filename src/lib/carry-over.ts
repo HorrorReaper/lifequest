@@ -151,7 +151,8 @@ async function readFocus(
   return text || null
 }
 
-async function readOpenTasks(
+/** The priorities of `sourceDay` the planner suggests again for `planDate`: those whose task is still open. */
+export async function fetchOpenPriorities(
   supabase: SupabaseClient,
   userId: string,
   sourceDay: string,
@@ -195,7 +196,7 @@ export async function fetchCarryOver(
   try {
     const [focus, openTasks] = await Promise.all([
       readFocus(supabase, userId, sourceDay, eveningReviewTemplateId),
-      readOpenTasks(supabase, userId, sourceDay, planDate),
+      fetchOpenPriorities(supabase, userId, sourceDay, planDate),
     ])
     return { focus, openTasks }
   } catch {

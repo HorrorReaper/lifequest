@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { AvatarFigure } from '@/components/profile/AvatarFigure'
+import { hikerAt, place, SceneBox } from '@/components/scene/SceneBox'
 import type { EquippedItems } from '@/lib/avatar'
 import { stopBonus } from '@/lib/streak-goal'
 import type { StreakMilestone } from '@/lib/streak'
@@ -11,29 +12,6 @@ import styles from './streak-trail.module.css'
 
 const DAY_BOX = { width: 360, height: 364 } as const
 
-type Box = { readonly width: number; readonly height: number }
-
-/** A place in a box, in the drawing's own units, for HTML laid over it. */
-function place(box: Box, { x, y, width, height }: { x: number; y: number; width?: number; height?: number }): CSSProperties {
-  const percent = (value: number, of: number) => `${(value / of) * 100}%`
-  return {
-    left: percent(x, box.width),
-    top: percent(y, box.height),
-    width: width === undefined ? undefined : percent(width, box.width),
-    height: height === undefined ? undefined : percent(height, box.height),
-  }
-}
-
-function SceneBox({ box, children }: { box: Box; children: ReactNode }) {
-  return (
-    <div className={cn(styles.slot, 'absolute inset-0')}>
-      <div className={styles.box} style={{ '--box-ratio': box.width / box.height } as CSSProperties}>
-        {children}
-      </div>
-    </div>
-  )
-}
-
 function Tree({ x, y, scale, deep = false }: { x: number; y: number; scale: number; deep?: boolean }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${scale})`}>
@@ -42,13 +20,6 @@ function Tree({ x, y, scale, deep = false }: { x: number; y: number; scale: numb
       <circle cx="-6" cy="-41" r="9" fill="#fff" opacity="0.12" />
     </g>
   )
-}
-
-/** The figure's box around its feet, `height` units tall. */
-function hikerAt(box: Box, feet: { x: number; y: number }, height: number) {
-  const width = (height * 40) / 64
-  // The soles are at 61 of the figure's 64 units.
-  return place(box, { x: feet.x - width / 2, y: feet.y - (height * 61) / 64, width, height })
 }
 
 /**
