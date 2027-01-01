@@ -111,6 +111,15 @@ describe('AvatarFigure', () => {
     expect(container.querySelector('[data-avatar-hair]')).toBeTruthy()
   })
 
+  it('raises only one arm in the hello pose', () => {
+    const { container } = render(<AvatarFigure equippedItems={nothing} pose="hello" />)
+    expect(container.querySelector('svg')?.getAttribute('data-pose')).toBe('hello')
+    expect(container.querySelector('[data-avatar-facing]')).toBeTruthy()
+    const waving = [...container.querySelectorAll('[data-waving]')].map((node) => node.getAttribute('data-waving'))
+    expect(waving).toEqual(['right'])
+    expect(container.querySelector('[transform="translate(-6 0) rotate(12 19.5 23)"]')).toBeTruthy()
+  })
+
   it('draws every item in the catalog in the greet pose, front art where it has some', () => {
     for (const item of AVATAR_ITEM_CATALOG) {
       const { container, unmount } = render(

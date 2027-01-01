@@ -93,7 +93,7 @@ After saving, `EntryForm` shows `JournalComplete` (`src/components/journal/journ
 
 | Case | Eyebrow | Title | Extra |
 | --- | --- | --- | --- |
-| New entry | Reflection saved | {template} complete | `+N XP`; "Back to Journal" and `returnTo` or "Dashboard"; after an Evening Review, the next action first (see below) |
+| New entry (a new Evening Review shows the [Evening recap](#evening-recap) instead) | Reflection saved | {template} complete | `+N XP`; "Back to Journal" and `returnTo` or "Dashboard"; after an Evening Review, the next action first (see below) |
 | First entry (onboarding) | Reflection saved | Your first reflection is saved | `+N XP`; the three cards (Tasks & habits, Come back tomorrow, Your city) and "See your dashboard" (`/dashboard?welcome=1`) |
 | Edit | Changes saved | {template} updated | no XP, no glow, burst or pulse |
 
@@ -103,7 +103,27 @@ Screen readers: the `role="status"` region starts empty and receives "Reflection
 
 A streak, challenge-day or level-up celebration raised by the same save opens on top of the page. While any of them is pending in the user store the page stays invisible and hidden from screen readers; when the last one closes it plays once, and it stays shown from then on.
 
-After a new Evening Review (the template set as `ritual_settings.evening_review`), and only while the Daily Plan ritual is on, the page leads with a primary button to `/plan?day=tomorrow`: "Plan tomorrow", or "Open tomorrow's plan" when tomorrow already has a plan (`isPlanDateStarted`; a failed read shows "Plan tomorrow"). `src/app/(app)/journal/new/[templateId]/page.tsx` passes it as `nextAction` through `EntryForm` to `JournalComplete`. It is not shown after an edit or on the first entry, and it does not change where closing goes. "Back to Journal" and the `returnTo` or "Dashboard" button stay below it as outline buttons. See [Planning tomorrow](./planning-tasks-habits.md#planning-tomorrow-and-the-morning-check-in).
+The start after the celebrations, the focus and the announcement are shared with the evening recap in `src/components/journal/completion-entrance.ts`.
+
+After a new Evening Review (the template set as `ritual_settings.evening_review`), and only while the Daily Plan ritual is on, the page (the recap, or this page when the recap could not be read) leads with a primary button to `/plan?day=tomorrow`: "Plan tomorrow", or "Open tomorrow's plan" when tomorrow already has a plan (`isPlanDateStarted`; a failed read shows "Plan tomorrow"). `src/app/(app)/journal/new/[templateId]/page.tsx` passes it as `nextAction` through `EntryForm` to `JournalComplete`. It is not shown after an edit or on the first entry, and it does not change where closing goes. "Back to Journal" and the `returnTo` or "Dashboard" button stay below it as outline buttons. See [Planning tomorrow](./planning-tasks-habits.md#planning-tomorrow-and-the-morning-check-in).
+
+### Evening recap
+
+A new Evening Review ends on `EveningRecapPage` (`src/components/journal/EveningRecapPage.tsx`) instead of `JournalComplete`: the hiker waves by a campfire (`src/components/scene/CampfireScene.tsx`) and the day is told back in a few lines. It is a whole screen on phones and a card from `sm`. An edit, onboarding's first entry and every other journal keep the plain completion page.
+
+The lines come from fixed rules in `src/lib/evening-recap.ts`. There is no AI, nothing leaves the app and the recap is not stored; it is shown once after the save.
+
+- **Headline.** The first that applies: the main focus is finished, habits checked off, tasks finished, and otherwise "You took a moment to look back." A single habit or task is named in the headline up to 28 characters.
+- **Line below.** The first that applies: the main focus is still open and will be suggested tomorrow; the longest habit run of at least 3 days; the streak from 2 days; and, only when nothing is listed, "Your review is saved in your journal." Habit runs are read 60 days back, so a longer one reads "60+ days".
+- **List.** Main focus, habits, tasks (each one line, several are counted), then at most one open priority as "Suggested for tomorrow".
+- **"Your words for tomorrow".** The answer of the field with `config.tomorrowFocus`; left out without an answer or such a field.
+- **Buttons.** The next action ("Plan tomorrow" or "Open tomorrow's plan") and "Dashboard", or only the latter (or `returnTo`) while the Daily Plan ritual is off.
+
+What the rules leave out on purpose: no rate or score, no open habits, and the same scene after every day. An open priority is only mentioned when `/plan?day=tomorrow` will suggest it (`fetchOpenPriorities` in `src/lib/carry-over.ts`, and only while tomorrow has no plan). A main focus typed as free text has no done state, so the recap does not mention it.
+
+"Today" is the entry's day in the profile's time zone, and tasks count by `completed_at` within it. A review written after midnight therefore recaps the new day, which is usually still empty.
+
+`EntryForm` reads the day after everything the review itself checked off is stored and before the streak and level-up celebrations open. A read that fails or takes longer than 3 seconds shows the plain completion page; the entry is saved either way.
 
 ## Draft recovery
 

@@ -1,0 +1,15 @@
+/*
+ * A drawing keeps its proportions and stands on the lower edge of its slot,
+ * as large as the slot allows; the landscape runs on past it on every side.
+ */
+.slot {
+  container-type: size;
+}
+.box {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: min(100cqw, 100cqh * var(--box-ratio));
+  aspect-ratio: var(--box-ratio);
+  translate: -50% 0;
+}

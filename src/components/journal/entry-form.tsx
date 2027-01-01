@@ -38,6 +38,7 @@ import {
   normalizeInsightTags,
 } from '@/lib/insights'
 import { calculateEntryBonusXp } from '@/lib/gamification'
+import { fetchEveningRecap, tomorrowWords, type EveningRecap } from '@/lib/evening-recap'
 import {
   ArrowLeft,
   ArrowRight,
@@ -48,6 +49,7 @@ import { DraftTask } from './TasksInput'
 import { PromptPicker } from '@/components/prompts/PromptPicker'
 import { appendPrompt } from '@/lib/prompts/categories'
 import { JournalDiscardDialog } from './journal-discard-dialog'
+import { EveningRecapPage } from './EveningRecapPage'
 import { JournalComplete } from './journal-complete'
 import {
   advanceJournalStep,
@@ -102,6 +104,13 @@ interface EntryFormProps {
   returnTo?: { href: string; label: string } | null
   /** Shown first on the completion page after a new entry; see JournalComplete. */
   nextAction?: { href: string; label: string } | null
+  /**
+   * Set for the Evening Review: a new entry ends on the recap of the day
+   * (EveningRecapPage) instead of the plain completion page. `carriesOver`
+   * says whether the planner will still suggest today's open priorities for
+   * tomorrow, so the recap only promises what happens.
+   */
+  eveningRecap?: { carriesOver: boolean } | null
   /**
    * The day an existing entry belongs to (`entry_date`). Metric values are
    * written to this day, not to today, so an entry edited later still files
@@ -239,6 +248,7 @@ export function EntryForm({
   question = null,
   returnTo = null,
   nextAction = null,
+  eveningRecap = null,
   entryDate,
   today: serverToday,
   linkedMetrics = [],
@@ -256,6 +266,7 @@ export function EntryForm({
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [xpEarned, setXpEarned] = useState(0)
+  const [recap, setRecap] = useState<EveningRecap | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [fieldErrorId, setFieldErrorId] = useState<string | null>(null)
   const [activeStep, setActiveStep] = useState(0)
@@ -839,6 +850,21 @@ export function EntryForm({
           updated_at: new Date().toISOString(),
         }, 'id', user.id)
 
+        // Read once everything this review checked off is stored, and before
+        // the celebrations below open on top of the page it belongs to.
+        // Onboarding's first entry keeps its own page.
+        if (eveningRecap && !firstEntry) {
+          setRecap(
+            await fetchEveningRecap(supabase, user.id, {
+              today: savedEntry.current?.date ?? today,
+              timezone,
+              carriesOver: eveningRecap.carriesOver,
+              streak: newStreak,
+              tomorrow: tomorrowWords(fields, values),
+            })
+          )
+        }
+
         // Update Zustand store
         addXp(totalXpEarned + streakBonus, profile.total_xp)
         updateStreak(newStreak)
@@ -888,6 +914,17 @@ export function EntryForm({
   }
 
   // Success screen
+  if (submitted && recap) {
+    return (
+      <EveningRecapPage
+        recap={recap}
+        templateName={template.name}
+        xpEarned={xpEarned}
+        nextAction={nextAction}
+        returnTo={returnTo}
+      />
+    )
+  }
   if (submitted) {
     return (
       <StepFlowShell

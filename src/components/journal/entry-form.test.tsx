@@ -28,6 +28,12 @@ vi.mock('@/lib/integrations/notion/request-sync', () => ({ requestNotionSync }))
 const { requestCalendarSync } = vi.hoisted(() => ({ requestCalendarSync: vi.fn() }))
 vi.mock('@/lib/integrations/google-calendar/request-sync', () => ({ requestCalendarSync }))
 
+const { fetchEveningRecap } = vi.hoisted(() => ({ fetchEveningRecap: vi.fn() }))
+vi.mock('@/lib/evening-recap', async () => ({
+  ...(await vi.importActual<typeof import('@/lib/evening-recap')>('@/lib/evening-recap')),
+  fetchEveningRecap,
+}))
+
 const singleResults: Record<string, unknown> = {
   journal_entries: { id: 'entry-new' },
   profiles: {
@@ -779,5 +785,57 @@ describe('EntryForm prompts', () => {
   it('offers no prompts in a journal with questions of its own', () => {
     renderForm({ fields: [answerField] })
     expect(screen.queryByRole('button', { name: 'Need a prompt?' })).toBeNull()
+  })
+})
+
+describe('EntryForm evening recap', () => {
+  const focusField = {
+    ...numberField,
+    id: 'field-focus',
+    field_type: 'textarea',
+    label: 'Tomorrow I will focus on',
+    config: { tomorrowFocus: true },
+  } as TemplateField
+  const recap = { title: 'You finished your main focus.', text: null, facts: [], tomorrow: null }
+  const review = { fields: [focusField], eveningRecap: { carriesOver: true } }
+
+  beforeEach(() => {
+    fetchEveningRecap.mockReset().mockResolvedValue(recap)
+  })
+
+  it('ends a new evening review on the recap of its day', async () => {
+    renderForm(review)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Call Sam' } })
+    await save()
+    expect(await screen.findByText(recap.title)).toBeTruthy()
+    expect(screen.queryByText('Reflection saved')).toBeNull()
+    expect(fetchEveningRecap).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'user-1', {
+      today: '2026-11-01',
+      timezone: 'UTC',
+      carriesOver: true,
+      streak: 1,
+      tomorrow: 'Call Sam',
+    })
+  })
+
+  it('falls back to the plain completion page when the day could not be read', async () => {
+    fetchEveningRecap.mockResolvedValue(null)
+    renderForm(review)
+    await save()
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+  })
+
+  it('reads no recap for an edit, a first entry or another journal', async () => {
+    for (const props of [
+      { ...review, existingEntryId: 'entry-1' },
+      { ...review, firstEntry: true },
+      { fields: [focusField] },
+    ]) {
+      const { unmount } = renderForm(props)
+      await save()
+      await waitFor(() => expect(screen.queryByRole('button', { name: /save reflection/i })).toBeNull())
+      unmount()
+    }
+    expect(fetchEveningRecap).not.toHaveBeenCalled()
   })
 })

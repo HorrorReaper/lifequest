@@ -75,17 +75,21 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
   const templateFields = (fields as TemplateField[]) ?? []
   const today = dateInTimezone(new Date(), timezone)
 
-  // After a new Evening Review, the completion page leads to planning
-  // tomorrow, unless the Daily Plan ritual is switched off.
+  // A new Evening Review ends on the recap of the day, which leads to
+  // planning tomorrow unless the Daily Plan ritual is switched off.
   const { data: ritualRows } = await supabase.from('ritual_settings').select('*')
   const rituals = normalizeRitualSettings(ritualRows)
+  const isEveningReview = rituals.evening_review.templateId === templateId
   let nextAction: { href: string; label: string } | null = null
-  if (rituals.evening_review.templateId === templateId && rituals.daily_plan.enabled) {
+  // The planner suggests today's open priorities only for a day without a plan.
+  let carriesOver = false
+  if (isEveningReview && rituals.daily_plan.enabled) {
     const tomorrowPlanned = await isPlanDateStarted(
       supabase as unknown as SupabaseClient,
       user.id,
       tomorrowInTimezone(timezone)
-    ).catch(() => false)
+    ).catch(() => null)
+    carriesOver = tomorrowPlanned === false
     nextAction = {
       href: '/plan?day=tomorrow',
       label: tomorrowPlanned ? "Open tomorrow's plan" : 'Plan tomorrow',
@@ -129,6 +133,7 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
           : null
       }
       nextAction={nextAction}
+      eveningRecap={isEveningReview ? { carriesOver } : null}
       returnTo={
         challenge
           ? { href: `/challenges/${challenge.templateId}`, label: 'Back to the challenge' }

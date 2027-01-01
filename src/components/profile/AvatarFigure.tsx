@@ -266,15 +266,16 @@ const ITEM_ART: Record<string, ItemArt> = {
  * - `rest`: seated (the body drops so a bench seat meets the hips), legs
  *   angled forward to the ground, a steaming cup in the near hand.
  * - `greet`: turned to face the viewer, standing, both arms raised to say
- *   hello, in all the gear worn (`FrontHiker`). Every other pose shows the
- *   hiker from the side.
+ *   hello, in all the gear worn (`FrontHiker`).
+ * - `hello`: the same with one arm raised, for a quieter moment (the evening
+ *   recap). Every other pose shows the hiker from the side.
  *
  * Every pose but `jog` gives way to the swing while walking.
  */
-export type AvatarPose = 'stride' | 'working' | 'wave' | 'jog' | 'rest' | 'greet'
+export type AvatarPose = 'stride' | 'working' | 'wave' | 'jog' | 'rest' | 'greet' | 'hello'
 
-/** The side-view poses; `greet` is drawn by FrontHiker instead. */
-type SidePose = Exclude<AvatarPose, 'greet'>
+/** The side-view poses; `greet` and `hello` are drawn by FrontHiker instead. */
+type SidePose = Exclude<AvatarPose, 'greet' | 'hello'>
 
 interface PoseTransforms {
   backLeg: string
@@ -433,7 +434,7 @@ function Hiker({ equipped, walking, pose = 'stride', faintBody = false }: HikerP
   const look = parseAvatarLook(equipped.look)
   const body = faintBody ? 0.25 : undefined
   const side = heldPose(pose, walking)
-  const held = side === 'greet' ? 'stride' : side
+  const held = side === 'greet' || side === 'hello' ? 'stride' : side
   const POSE = POSES[held ?? 'stride']
   const working = held === 'working'
   const waving = held === 'wave'
@@ -525,6 +526,8 @@ const FRONT = {
   /** Each arm turns up at the side-view shoulder, then moves out to its own. */
   leftArm: 'translate(-6 0) rotate(145 19.5 23)',
   rightArm: 'translate(7 0) rotate(-145 19.5 23)',
+  /** `hello`: the left arm hangs, a little away from the body. */
+  leftArmDown: 'translate(-6 0) rotate(12 19.5 23)',
   leftLeg: 'translate(-3.2 0)',
   rightLeg: 'translate(3.2 0)',
   /**
@@ -536,15 +539,15 @@ const FRONT = {
 }
 
 /**
- * The hiker turned to face the viewer, both arms up to say hello: the
- * `greet` pose. Built from the side view's own pieces (the arms with their
+ * The hiker turned to face the viewer, both arms up to say hello (the
+ * `greet` pose) or only one, the other at its side (`hello`, the calm one). Built from the side view's own pieces (the arms with their
  * sleeves, the legs, the shoes, the jacket, the head) so the gear is drawn
  * once and looks the same in both views; only items that read differently
  * from the front (the cap, the packs) bring `facing` art.
  *
  * Each raised hand waves (`.avatar-waving`), outward on its own side.
  */
-function FrontHiker({ equipped }: { equipped: EquippedItems }) {
+function FrontHiker({ equipped, bothArms }: { equipped: EquippedItems; bothArms: boolean }) {
   const look = parseAvatarLook(equipped.look)
   const jacket = artOf(equipped.jacket)
   const pack = artOf(equipped.backpack)
@@ -564,7 +567,7 @@ function FrontHiker({ equipped }: { equipped: EquippedItems }) {
       )}
     </g>
   )
-  const arm = (transform: string, side: 'left' | 'right') => (
+  const arm = (transform: string, side?: 'left' | 'right') => (
     <g transform={transform}>
       <g data-waving={side}>
         <rect x="17" y="23" width="5" height="15" rx="2.5" fill={skinToneOf(look).color} />
@@ -587,7 +590,7 @@ function FrontHiker({ equipped }: { equipped: EquippedItems }) {
       <Worn id={equipped.jacket}>{jacket?.front}</Worn>
       <Worn id={equipped.backpack}>{pack?.facing?.front}</Worn>
 
-      {arm(FRONT.leftArm, 'left')}
+      {arm(bothArms ? FRONT.leftArm : FRONT.leftArmDown, bothArms ? 'left' : undefined)}
       {arm(FRONT.rightArm, 'right')}
 
       <HeadWithHat hat={equipped.hat} look={look} facing />
@@ -632,8 +635,8 @@ export function AvatarFigure({
       data-pose={heldPose(pose, walking) ?? undefined}
       {...(decorative ? { 'aria-hidden': true } : { role: 'img', 'aria-label': 'Your avatar' })}
     >
-      {heldPose(pose, walking) === 'greet' ? (
-        <FrontHiker equipped={equippedItems} />
+      {!walking && (pose === 'greet' || pose === 'hello') ? (
+        <FrontHiker equipped={equippedItems} bothArms={pose === 'greet'} />
       ) : (
         <Hiker equipped={equippedItems} walking={walking} pose={pose} />
       )}
