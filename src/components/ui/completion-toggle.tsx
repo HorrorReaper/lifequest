@@ -11,6 +11,8 @@ interface CompletionToggleProps {
   onCheckedChange: (checked: boolean) => void
   /** The item's own name; the label becomes "Complete …" or "Reopen …". */
   itemLabel: string
+  /** The whole name of the control, where "Complete …" does not say it. */
+  label?: string
   disabled?: boolean
   busy?: boolean
   /** It was ticked off just now: pop, draw the tick and let the leaves fly. */
@@ -40,6 +42,7 @@ export function CompletionToggle({
   checked,
   onCheckedChange,
   itemLabel,
+  label,
   disabled = false,
   busy = false,
   celebrating = false,
@@ -53,7 +56,7 @@ export function CompletionToggle({
       type="button"
       role="checkbox"
       aria-checked={checked}
-      aria-label={checked ? `Reopen ${itemLabel}` : `Complete ${itemLabel}`}
+      aria-label={label ?? (checked ? `Reopen ${itemLabel}` : `Complete ${itemLabel}`)}
       aria-busy={busy || undefined}
       disabled={disabled || busy}
       onClick={() => onCheckedChange(!checked)}

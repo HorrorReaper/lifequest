@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { SettlingPhase } from './TaskRow'
+
+/** An item just ticked off: its tick is playing, then its row closes. */
+export type SettlingPhase = 'ticked' | 'leaving'
 
 const TICK_MS = 720
 const CLOSE_MS = 240
@@ -7,7 +9,7 @@ const CLOSE_MS = 240
 const STILL_MS = 450
 
 /**
- * Keeps a task that was just ticked off where it is until its tick has
+ * Keeps an item that was just ticked off where it is until its tick has
  * played and its row has closed, instead of letting it jump to the done ones
  * on the tap itself.
  */

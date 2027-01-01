@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { HabitsSection } from '@/components/dashboard/HabitsSection'
 import type { DashboardHabit } from '@/lib/dashboard-habits'
 import { calculateHabitCheckInXp } from '@/lib/habit-xp'
+import { installLocalStorageStub } from '../../../test/local-storage-stub'
 
 const setHabitLogCompletion = vi.fn()
 const applyHabitCheckInReward = vi.fn()
@@ -21,6 +22,8 @@ vi.mock('@/lib/habit-check-in', () => ({
   applyHabitCheckInReward: (...a: unknown[]) => applyHabitCheckInReward(...a),
 }))
 
+const playTickSound = vi.fn()
+vi.mock('@/lib/check-sound', () => ({ playTickSound: () => playTickSound() }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({}) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }))
 
@@ -42,7 +45,8 @@ beforeEach(() => {
   setHabitLogCompletion.mockReset().mockResolvedValue({})
   applyHabitCheckInReward.mockReset().mockResolvedValue(null)
   createHabit.mockReset().mockResolvedValue({ id: 'new-habit' })
-  window.sessionStorage.clear()
+  installLocalStorageStub()
+  playTickSound.mockClear()
 })
 
 describe('HabitsSection', () => {
@@ -102,6 +106,17 @@ describe('HabitsSection', () => {
     // The section never computes XP itself; passing streak = 4 + 1 is what
     // makes calculateHabitCheckInXp agree with the /habits path.
     expect(calculateHabitCheckInXp(streak).xp).toBe(calculateHabitCheckInXp(5).xp)
+  })
+
+  it('plays the tick sound for a check-in, not for taking one back', () => {
+    const { unmount } = render(<HabitsSection userId="user-1" today="2026-08-31" habits={[habit()]} />)
+    fireEvent.click(screen.getByRole('button', { pressed: false }))
+    expect(playTickSound).toHaveBeenCalledTimes(1)
+    unmount()
+
+    render(<HabitsSection userId="user-1" today="2026-08-31" habits={[habit({ completed: true })]} />)
+    fireEvent.click(screen.getByRole('button', { pressed: true }))
+    expect(playTickSound).toHaveBeenCalledTimes(1)
   })
 
   it('reverses the reward when unchecking', async () => {

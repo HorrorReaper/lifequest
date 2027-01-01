@@ -22,7 +22,7 @@ export function SoundsCard() {
               Check-off sounds
             </Label>
             <p id="check-sounds-hint" className="text-xs leading-relaxed text-muted-foreground">
-              A short wooden knock when you tick a task off, and a few notes when everything for the day is done.
+              A short wooden knock when you tick off a task or a habit, and a few notes when everything for the day is done.
             </p>
           </div>
           <Switch

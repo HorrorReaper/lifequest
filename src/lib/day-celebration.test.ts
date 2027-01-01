@@ -13,7 +13,8 @@ describe('day celebration', () => {
     expect(claimDayCelebration('tasks', 'u1', '2027-01-01')).toBe(false)
     expect(claimDayCelebration('tasks', 'u2', '2027-01-01')).toBe(true)
     expect(claimDayCelebration('tasks', 'u1', '2027-01-02')).toBe(true)
-    expect(store.size).toBe(2)
+    expect(claimDayCelebration('habits', 'u1', '2027-01-02')).toBe(true)
+    expect(store.size).toBe(3)
   })
 
   it('can be claimed again after it was given back', () => {

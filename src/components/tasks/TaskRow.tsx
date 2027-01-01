@@ -5,30 +5,23 @@ import {
   CalendarClock,
   CalendarDays,
   Coins,
-  MoreHorizontal,
   Pencil,
   RotateCcw,
   Sun,
   Trash2,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import styles from '@/components/ui/check-row.module.css'
 import { CompletionToggle } from '@/components/ui/completion-toggle'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
+import { MoreMenu } from '@/components/ui/more-menu'
+import type { SettlingPhase } from '@/components/ui/use-settling'
 import { addDays } from '@/lib/dates'
 import { canBetOn, type TaskBet } from '@/lib/task-bets'
 import { formatTaskDate } from '@/lib/task-manager'
 import type { ManagedTask } from '@/lib/tasks'
 import { cn } from '@/lib/utils'
 import { PRIORITY_CIRCLE, TaskPriorityLabel } from './task-priority'
-import styles from './task-row.module.css'
-
-/** A task just ticked off: its tick is playing, then its row closes. */
-export type SettlingPhase = 'ticked' | 'leaving'
 
 /** What a row can do with its task. */
 export interface TaskRowActions {
@@ -169,52 +162,43 @@ export function TaskRow({
             </Button>
           )}
 
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              disabled={busy}
-              aria-label={`More for ${task.title}`}
-              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-popup-open:bg-muted data-popup-open:text-foreground"
-            >
-              <MoreHorizontal className="size-5" aria-hidden="true" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56 rounded-xl [&_[data-slot=dropdown-menu-item]]:min-h-11 [&_[data-slot=dropdown-menu-item]]:gap-2.5 [&_[data-slot=dropdown-menu-item]]:px-2.5 [&_[data-slot=dropdown-menu-item]]:text-[0.9375rem]">
-              {done ? (
-                <DropdownMenuItem onClick={() => onToggle(task, false)}>
-                  <RotateCcw />
-                  Reopen
-                </DropdownMenuItem>
-              ) : (
-                <>
-                  {movable && !offerToday && task.due_date !== todayKey && (
-                    <DropdownMenuItem onClick={() => onMove(task, todayKey)}>
-                      <Sun />
-                      Do today
-                    </DropdownMenuItem>
-                  )}
-                  {movable && task.due_date !== tomorrow && (
-                    <DropdownMenuItem onClick={() => onMove(task, tomorrow)}>
-                      <CalendarClock />
-                      Move to tomorrow
-                    </DropdownMenuItem>
-                  )}
-                  {betsEnabled && canBetOn(task, todayKey, bet) && (
-                    <DropdownMenuItem onClick={() => onBet(task)}>
-                      <Coins />
-                      Bet coins
-                    </DropdownMenuItem>
-                  )}
-                </>
-              )}
-              <DropdownMenuItem onClick={() => onEdit(task)}>
-                <Pencil />
-                Edit
+          <MoreMenu label={`More for ${task.title}`} disabled={busy}>
+            {done ? (
+              <DropdownMenuItem onClick={() => onToggle(task, false)}>
+                <RotateCcw />
+                Reopen
               </DropdownMenuItem>
-              <DropdownMenuItem variant="destructive" onClick={() => onDelete(task)}>
-                <Trash2 />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            ) : (
+              <>
+                {movable && !offerToday && task.due_date !== todayKey && (
+                  <DropdownMenuItem onClick={() => onMove(task, todayKey)}>
+                    <Sun />
+                    Do today
+                  </DropdownMenuItem>
+                )}
+                {movable && task.due_date !== tomorrow && (
+                  <DropdownMenuItem onClick={() => onMove(task, tomorrow)}>
+                    <CalendarClock />
+                    Move to tomorrow
+                  </DropdownMenuItem>
+                )}
+                {betsEnabled && canBetOn(task, todayKey, bet) && (
+                  <DropdownMenuItem onClick={() => onBet(task)}>
+                    <Coins />
+                    Bet coins
+                  </DropdownMenuItem>
+                )}
+              </>
+            )}
+            <DropdownMenuItem onClick={() => onEdit(task)}>
+              <Pencil />
+              Edit
+            </DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" onClick={() => onDelete(task)}>
+              <Trash2 />
+              Delete
+            </DropdownMenuItem>
+          </MoreMenu>
         </div>
       </div>
     </li>

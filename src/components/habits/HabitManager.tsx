@@ -1,39 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useReducedMotion } from "framer-motion";
-import {
-  DndContext,
-  KeyboardSensor,
-  MouseSensor,
-  TouchSensor,
-  closestCenter,
-  useSensor,
-  useSensors,
-  type DragEndEvent,
-} from "@dnd-kit/core";
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  useSortable,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import {
-  Archive,
-  CalendarDays,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Flame,
-  GripVertical,
-  History,
-  Loader2,
-  Plus,
-  RotateCcw,
-} from "lucide-react";
+import { useReducedMotion } from "framer-motion";
+import { Archive, ArrowUpDown, ChevronLeft, Plus, RotateCcw } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import {
   createHabit,
@@ -43,12 +13,12 @@ import {
   setHabitLogCompletion,
   updateHabit,
 } from "@/lib/habits";
+import { playTickSound } from "@/lib/check-sound";
 import { addDays, dateInTimezone, formatDateOnly } from "@/lib/dates";
 import { applyHabitCheckInReward } from "@/lib/habit-check-in";
 import { completesHabitDay } from "@/lib/habit-day-complete";
 import { useUserStore } from "@/lib/stores/user-store";
 import {
-  buildDateWindow,
   buildHabitSummary,
   habitLogKey,
   indexHabitLogs,
@@ -57,7 +27,10 @@ import {
 } from "@/lib/habit-manager";
 import type { Habit, HabitLog } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { SummitCard } from "@/components/scene/SummitCard";
+import { useDayCelebration } from "@/components/scene/use-day-celebration";
 import { Button } from "@/components/ui/button";
+import { CalmNote } from "@/components/ui/calm-note";
 import {
   Dialog,
   DialogContent,
@@ -66,24 +39,26 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { LoadState } from "@/components/ui/load-state";
+import { MoreMenu } from "@/components/ui/more-menu";
 import { PageHeader } from "@/components/ui/page-header";
+import { useSettling } from "@/components/ui/use-settling";
+import { ViewTabs, type ViewTab } from "@/components/ui/view-tabs";
 import { suggestHabits, type FocusAnswer } from "@/lib/focus-areas";
-import {
-  HabitEditorDialog,
-  habitTintClass,
-  type HabitEditorValue,
-} from "@/components/habits/HabitEditorDialog";
-import {
-  DAY_COMPLETE_BAR_CLASS,
-  DAY_COMPLETE_CHECK_CLASS,
-  DayCompleteAnnouncer,
-  DayCompleteBadge,
-  dayCompleteWave,
-  useDayCompleteCelebration,
-} from "@/components/habits/day-complete";
+import { ArchivedHabitList } from "@/components/habits/ArchivedHabitList";
+import { HabitEditorDialog, type HabitEditorValue } from "@/components/habits/HabitEditorDialog";
+import { HabitHistoryPicker } from "@/components/habits/HabitHistoryPicker";
+import { HabitRow } from "@/components/habits/HabitRow";
+import { SortableHabitList } from "@/components/habits/SortableHabitList";
+import { DAY_COMPLETE_BAR_CLASS, DayCompleteAnnouncer } from "@/components/habits/day-complete";
 
-type HabitView = "today" | "history" | "archived";
+type HabitView = "today" | "history";
+
+const VIEWS: ViewTab<HabitView>[] = [
+  { value: "today", label: "Today" },
+  { value: "history", label: "History" },
+];
 
 interface MutationFailure {
   message: string;
@@ -126,6 +101,8 @@ export function HabitManager({
   const [habits, setHabits] = useState<Habit[]>([]);
   const [logs, setLogs] = useState<HabitLog[]>([]);
   const [view, setView] = useState<HabitView>("today");
+  const [ordering, setOrdering] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [historyDate, setHistoryDate] = useState(() => addDays(today, -1));
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -136,20 +113,9 @@ export function HabitManager({
   const [archiveTarget, setArchiveTarget] = useState<Habit | null>(null);
   const addXp = useUserStore((state) => state.addXp);
   const setCoins = useUserStore((state) => state.setCoins);
-  const dayComplete = useDayCompleteCelebration(userId, today);
-
-  // A tap on a card opens it, so dragging has to be told apart from tapping:
-  // the mouse needs a few pixels of travel, a finger a long press (which
-  // also leaves a normal swipe free to scroll the page). The keyboard drags
-  // from the grip handle only; see SortableHabitCard.
-  const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
-  );
-  // Set for the length of a drag and one tick after it: the mouseup that
-  // drops a card is followed by a click on it, which must not open it.
-  const draggingRef = useRef(false);
+  const dayFinish = useDayCelebration("habits", userId, today);
+  const reduceMotion = useReducedMotion();
+  const { settling, settle, release } = useSettling(reduceMotion);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -191,8 +157,18 @@ export function HabitManager({
     (habit) => logIndex.get(habitLogKey(habit.id, today))?.completed
   ).length;
   const allDoneToday = activeHabits.length > 0 && doneToday === activeHabits.length;
-  const visibleDate = view === "today" ? today : historyDate;
-  const recentDates = useMemo(() => buildDateWindow(today, 14).reverse(), [today]);
+  // The header and the bar count a tick at once; in the list a habit stays
+  // where it is until its tick has played.
+  const doneIds = new Set(
+    activeHabits
+      .filter((habit) => {
+        const key = habitLogKey(habit.id, today);
+        return logIndex.get(key)?.completed && !settling.has(key);
+      })
+      .map((habit) => habit.id)
+  );
+  const dayFinished = activeHabits.length > 0 && doneIds.size === activeHabits.length;
+  const playing = dayFinished && dayFinish.celebrating;
 
   function setBusy(key: string, busy: boolean) {
     setBusyKeys((current) => {
@@ -232,7 +208,7 @@ export function HabitManager({
     // day filled in from the history view does not.
     const wasCompleted = previousLog?.completed ?? false;
     const completesDay =
-      date === today &&
+      view === "today" &&
       completesHabitDay({
         doneBefore: doneToday,
         doneAfter: doneToday + (completed && !wasCompleted ? 1 : 0) - (!completed && wasCompleted ? 1 : 0),
@@ -241,8 +217,14 @@ export function HabitManager({
 
     setFailure(null);
     setBusy(key, true);
-    // With the optimistic log, so the wave starts on the tap itself.
-    if (completesDay) dayComplete.celebrate();
+    if (completed) {
+      playTickSound();
+      settle(key);
+      if (completesDay) dayFinish.celebrate();
+    } else {
+      release(key);
+      dayFinish.end();
+    }
     setLogs((current) => [
       ...current.filter(
         (log) => !(log.habit_id === habit.id && log.log_date === date)
@@ -291,7 +273,8 @@ export function HabitManager({
       }
       notifyUpdated();
     } catch (error) {
-      if (completesDay) dayComplete.cancel();
+      release(key);
+      if (completesDay) dayFinish.cancel();
       setLogs((current) => {
         const withoutOptimistic = current.filter(
           (log) => !(log.habit_id === habit.id && log.log_date === date)
@@ -383,21 +366,8 @@ export function HabitManager({
     }
   }
 
-  function handleDragStart() {
-    draggingRef.current = true;
-  }
-
-  function releaseDrag() {
-    setTimeout(() => {
-      draggingRef.current = false;
-    }, 0);
-  }
-
-  function handleDragEnd(event: DragEndEvent) {
-    releaseDrag();
-    const activeId = String(event.active.id);
-    const overId = event.over ? String(event.over.id) : activeId;
-    const next = moveHabit(activeHabits, activeId, overId);
+  function handleMove(habitId: string, overHabitId: string) {
+    const next = moveHabit(activeHabits, habitId, overHabitId);
     if (next !== activeHabits) void persistOrder(next, habits);
   }
 
@@ -434,119 +404,213 @@ export function HabitManager({
   }
 
   function startEdit(habit: Habit) {
-    if (draggingRef.current) return;
     setFailure(null);
     setEditingHabit(habit);
     setEditorOpen(true);
   }
 
-  // The create button lives in the page header so it is reachable at the
-  // top of the page on every width. It used to float at the bottom of the
-  // list, where on a phone the fixed navigation covered it and took its taps.
-  const header = (
+  function changeView(next: HabitView) {
+    setView(next);
+    setOrdering(false);
+    // A celebration nobody was there for does not start later.
+    dayFinish.end();
+  }
+
+  function startOrdering() {
+    changeView("today");
+    setOrdering(true);
+  }
+
+  function openArchived() {
+    dayFinish.end();
+    setShowArchived(true);
+  }
+
+  function renderList(
+    items: Habit[],
+    {
+      heading,
+      date = today,
+      allDone = false,
+    }: { heading?: string; date?: string; allDone?: boolean } = {}
+  ) {
+    const inToday = view === "today";
+    return (
+      <SortableHabitList
+        heading={heading}
+        habits={items}
+        onMove={handleMove}
+        renderRow={(habit, index) => {
+          const key = habitLogKey(habit.id, date);
+          const log = logIndex.get(key);
+          const phase = settling.get(key);
+          const createdDate = dateInTimezone(new Date(habit.created_at), timezone);
+          return (
+            <HabitRow
+              key={habit.id}
+              habit={habit}
+              logs={logs}
+              timezone={timezone}
+              today={today}
+              date={date}
+              completed={log?.completed ?? false}
+              // Only Today moves a done habit elsewhere, so only there its row closes.
+              settling={inToday || phase === "ticked" ? phase : undefined}
+              allDone={allDone}
+              waveIndex={allDone && playing ? index : undefined}
+              ordering={ordering}
+              dragDisabled={!inToday || items.length < 2 || busyKeys.has("reorder")}
+              disabled={date > today || date < createdDate}
+              busy={busyKeys.has(key)}
+              onToggle={(completed) => void saveCompletion(habit, date, completed, log)}
+              onEdit={() => startEdit(habit)}
+            />
+          );
+        }}
+      />
+    );
+  }
+
+  function renderToday() {
+    if (ordering) return renderList(activeHabits, { heading: "Drag to change the order" });
+    if (dayFinished) {
+      const count =
+        activeHabits.length === 1 ? "Your habit is" : `All ${activeHabits.length} are`;
+      return (
+        <>
+          <SummitCard
+            title="All habits done today."
+            detail={`${count} checked off. See you tomorrow.`}
+            playing={playing}
+            onPlayed={dayFinish.end}
+          />
+          {renderList(activeHabits, { allDone: true })}
+        </>
+      );
+    }
+    const done = activeHabits.filter((habit) => doneIds.has(habit.id));
+    return (
+      <>
+        {renderList(activeHabits.filter((habit) => !doneIds.has(habit.id)))}
+        {done.length > 0 && renderList(done, { heading: "Done today" })}
+      </>
+    );
+  }
+
+  function renderHistory() {
+    const done = activeHabits.filter(
+      (habit) => logIndex.get(habitLogKey(habit.id, historyDate))?.completed
+    ).length;
+    const day = formatDateOnly(historyDate, { month: "short", day: "numeric" });
+    return (
+      <>
+        <HabitHistoryPicker today={today} selectedDate={historyDate} onChange={setHistoryDate} />
+        {renderList(activeHabits, {
+          heading: `${day}: ${done} of ${activeHabits.length} done`,
+          date: historyDate,
+        })}
+      </>
+    );
+  }
+
+  const header = showArchived ? (
     <PageHeader
-      eyebrow={formatDateOnly(today, { weekday: "long", month: "long", day: "numeric" })}
+      eyebrow={
+        <Button
+          variant="link"
+          onClick={() => setShowArchived(false)}
+          className="-ml-1 h-11 gap-1 px-1 font-semibold sm:h-11"
+        >
+          <ChevronLeft className="size-4" />
+          Habits
+        </Button>
+      }
+      title="Archived"
+      description="Paused habits keep their history."
+    />
+  ) : (
+    <PageHeader
       title="Habits"
       description={
-        loading || loadError
-          ? "Small daily actions, checked off once a day."
-          : activeHabits.length === 0
-            ? "Small daily actions, checked off once a day. Start with one."
-            : allDoneToday
-              ? <DayCompleteBadge celebrating={dayComplete.celebrating} />
-              : `${doneToday} of ${activeHabits.length} done today`
+        allDoneToday
+          ? "All done today"
+          : doneToday > 0
+            ? `${doneToday} of ${activeHabits.length} done today`
+            : formatDateOnly(today, { weekday: "long", month: "long", day: "numeric" })
       }
+      inlineActions
+      // In the header, so it is reachable at the top on every width: at the
+      // bottom of the list the fixed navigation covers it on a phone.
       actions={
-        <Button size="lg" onClick={startCreate} disabled={loading} className="h-12 px-5">
-          <Plus className="size-4" />
-          Add habit
-        </Button>
+        ordering ? (
+          <Button
+            onClick={() => setOrdering(false)}
+            className="h-11 rounded-xl px-4 font-semibold sm:h-11"
+          >
+            Done
+          </Button>
+        ) : (
+          <>
+            <MoreMenu label="More options" disabled={loading}>
+              {activeHabits.length > 1 && (
+                <DropdownMenuItem onClick={startOrdering}>
+                  <ArrowUpDown />
+                  Change order
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem onClick={openArchived}>
+                <Archive />
+                Archived habits
+              </DropdownMenuItem>
+            </MoreMenu>
+            <Button
+              onClick={startCreate}
+              disabled={loading}
+              className="h-11 rounded-xl px-4 font-semibold sm:h-11"
+            >
+              <Plus className="size-4" />
+              Add habit
+            </Button>
+          </>
+        )
       }
     />
   );
 
-  if (loading) {
-    return (
-      <div className="space-y-4">
-        {header}
-        <div className="grid min-h-72 place-items-center rounded-2xl border bg-card">
-          <div className="text-center" role="status">
-            <Loader2 className="mx-auto size-6 animate-spin text-primary" />
-            <p className="mt-3 text-sm text-muted-foreground">Loading habits…</p>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (loadError) {
-    return (
-      <div className="space-y-4">
-        {header}
-        <div role="alert" className="rounded-2xl border border-destructive/25 bg-destructive/5 p-6 text-center">
-          <p className="font-medium">Your habits could not be loaded.</p>
-          <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
-          <Button className="mt-4" onClick={() => void load()}>
-            Try again
-          </Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="space-y-4">
-      {header}
-      <DayCompleteAnnouncer celebrating={dayComplete.celebrating} />
-      {activeHabits.length > 0 && (
-        <div
-          role="progressbar"
-          aria-label="Habits done today"
-          aria-valuemin={0}
-          aria-valuemax={activeHabits.length}
-          aria-valuenow={doneToday}
-          className="h-2 overflow-hidden rounded-full bg-muted"
-        >
+      <div>
+        {header}
+        {!showArchived && activeHabits.length > 0 && (
+          // Opens with the day's first tick; an empty bar would only say "nothing yet".
           <div
             className={cn(
-              "h-full rounded-full transition-[width,background-color] duration-300",
-              allDoneToday ? DAY_COMPLETE_BAR_CLASS : "bg-primary"
-            )}
-            style={{ width: `${Math.round((doneToday / activeHabits.length) * 100)}%` }}
-          />
-        </div>
-      )}
-
-      <div
-        className="grid grid-cols-3 rounded-2xl border bg-muted/35 p-1"
-        role="tablist"
-        aria-label="Habit views"
-      >
-        {(
-          [
-            ["today", "Today", Check],
-            ["history", "History", History],
-            ["archived", "Archived", Archive],
-          ] as const
-        ).map(([value, label, Icon]) => (
-          <button
-            key={value}
-            type="button"
-            role="tab"
-            aria-selected={view === value}
-            onClick={() => setView(value)}
-            className={cn(
-              "flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              view === value
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground"
+              "grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none",
+              doneToday > 0 ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
             )}
           >
-            <Icon className="size-3.5" />
-            {label}
-          </button>
-        ))}
+            <div className="overflow-hidden">
+              <div
+                role="progressbar"
+                aria-label="Habits done today"
+                aria-valuemin={0}
+                aria-valuemax={activeHabits.length}
+                aria-valuenow={doneToday}
+                className="mt-3.5 h-2 overflow-hidden rounded-full bg-muted-foreground/20"
+              >
+                <div
+                  className={cn(
+                    "h-full rounded-full transition-[width,background-color] duration-300",
+                    allDoneToday ? DAY_COMPLETE_BAR_CLASS : "bg-primary"
+                  )}
+                  style={{ width: `${Math.round((doneToday / activeHabits.length) * 100)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
+      <DayCompleteAnnouncer celebrating={dayFinish.celebrating} />
 
       {failure && !editorOpen && (
         <div
@@ -575,95 +639,31 @@ export function HabitManager({
         </div>
       )}
 
-      {view === "history" && (
-        <HistoryPicker
-          today={today}
-          selectedDate={historyDate}
-          dates={recentDates}
-          onChange={setHistoryDate}
-        />
-      )}
-
-      {view === "archived" ? (
-        <HabitListEmptyState
-          visible={archivedHabits.length === 0}
-          title="No archived habits"
-          description="Habits you pause will stay here with their history intact."
-        >
-          <div className="space-y-3">
-            {archivedHabits.map((habit) => (
-              <ArchivedHabitCard
-                key={habit.id}
-                habit={habit}
-                busy={busyKeys.has(`restore-${habit.id}`)}
-                onRestore={() => void setArchived(habit, false)}
-              />
-            ))}
-          </div>
-        </HabitListEmptyState>
-      ) : (
-        <HabitListEmptyState
-          visible={activeHabits.length === 0}
-          title="No daily habits yet"
-          description="Choose one behavior worth repeating and make it easy to check off."
-          action={<Button onClick={startCreate}><Plus className="size-4" />Create habit</Button>}
-        >
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCenter}
-            onDragStart={handleDragStart}
-            onDragEnd={handleDragEnd}
-            onDragCancel={releaseDrag}
+      <LoadState label="habits" loading={loading} error={loadError} onRetry={() => void load()}>
+        {showArchived ? (
+          <ArchivedHabitList
+            habits={archivedHabits}
+            isRestoring={(habit) => busyKeys.has(`restore-${habit.id}`)}
+            onRestore={(habit) => void setArchived(habit, false)}
+          />
+        ) : activeHabits.length === 0 ? (
+          <CalmNote
+            title="No habits yet."
+            text="Pick one small thing worth repeating every day. You check it off here."
           >
-            <SortableContext
-              items={activeHabits.map((habit) => habit.id)}
-              strategy={verticalListSortingStrategy}
-            >
-              <div className="space-y-3">
-                {activeHabits.map((habit, index) => {
-                  const existingLog = logIndex.get(
-                    habitLogKey(habit.id, visibleDate)
-                  );
-                  const createdDate = dateInTimezone(
-                    new Date(habit.created_at),
-                    timezone
-                  );
-                  const isDisabled = (checkDate: string) =>
-                    busyKeys.has(habitLogKey(habit.id, checkDate)) ||
-                    checkDate > today ||
-                    checkDate < createdDate;
-                  return (
-                    <SortableHabitCard
-                      key={habit.id}
-                      habit={habit}
-                      logs={logs}
-                      timezone={timezone}
-                      today={today}
-                      date={visibleDate}
-                      completed={existingLog?.completed ?? false}
-                      dayComplete={visibleDate === today && allDoneToday}
-                      waveIndex={index}
-                      celebrating={dayComplete.celebrating}
-                      isDisabled={isDisabled}
-                      reorderDisabled={view !== "today" || busyKeys.has("reorder")}
-                      onToggle={(completed) =>
-                        void saveCompletion(
-                          habit,
-                          visibleDate,
-                          completed,
-                          existingLog
-                        )
-                      }
-                      onEdit={() => startEdit(habit)}
-                    />
-                  );
-                })}
-              </div>
-            </SortableContext>
-          </DndContext>
-        </HabitListEmptyState>
-      )}
-
+            <Button onClick={startCreate} className="h-11 rounded-xl px-4 font-semibold sm:h-11">
+              <Plus className="size-4" />
+              Add your first habit
+            </Button>
+          </CalmNote>
+        ) : (
+          <ViewTabs label="Habit views" tabs={VIEWS} value={view} onValueChange={changeView}>
+            <div className="space-y-5 pt-5">
+              {view === "today" ? renderToday() : renderHistory()}
+            </div>
+          </ViewTabs>
+        )}
+      </LoadState>
 
       <HabitEditorDialog
         open={editorOpen}
@@ -731,326 +731,5 @@ export function HabitManager({
         </DialogContent>
       </Dialog>
     </div>
-  );
-}
-
-function HabitListEmptyState({
-  visible,
-  title,
-  description,
-  action,
-  children,
-}: {
-  visible: boolean;
-  title: string;
-  description: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  if (!visible) return children;
-  return (
-    <div className="rounded-3xl border border-dashed bg-card/50 p-8 text-center">
-      <CalendarDays className="mx-auto size-7 text-muted-foreground" />
-      <p className="mt-3 font-medium">{title}</p>
-      <p className="mx-auto mt-1 max-w-md text-sm leading-6 text-muted-foreground">
-        {description}
-      </p>
-      {action && <div className="mt-4">{action}</div>}
-    </div>
-  );
-}
-
-function HistoryPicker({
-  today,
-  selectedDate,
-  dates,
-  onChange,
-}: {
-  today: string;
-  selectedDate: string;
-  dates: string[];
-  onChange: (date: string) => void;
-}) {
-  return (
-    <section className="space-y-3 rounded-3xl border bg-card p-4">
-      <div className="flex items-center justify-between gap-3">
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Previous day"
-          onClick={() => onChange(addDays(selectedDate, -1))}
-        >
-          <ChevronLeft className="size-4" />
-        </Button>
-        <label className="min-w-0 flex-1 text-center">
-          <span className="sr-only">History date</span>
-          <Input
-            type="date"
-            value={selectedDate}
-            max={today}
-            onChange={(event) => {
-              if (event.target.value && event.target.value <= today) {
-                onChange(event.target.value);
-              }
-            }}
-            className="mx-auto max-w-52 text-center"
-          />
-        </label>
-        <Button
-          variant="outline"
-          size="icon"
-          aria-label="Next day"
-          disabled={selectedDate >= today}
-          onClick={() => onChange(addDays(selectedDate, 1))}
-        >
-          <ChevronRight className="size-4" />
-        </Button>
-      </div>
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {dates.map((date) => (
-          <button
-            key={date}
-            type="button"
-            aria-pressed={selectedDate === date}
-            onClick={() => onChange(date)}
-            className={cn(
-              "min-w-14 rounded-xl border px-2 py-2 text-center text-xs transition-colors focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              selectedDate === date
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border/60 hover:bg-muted"
-            )}
-          >
-            <span className="block text-[0.65rem] opacity-75">
-              {formatDateOnly(date, { weekday: "short" })}
-            </span>
-            <span className="mt-0.5 block font-semibold">
-              {formatDateOnly(date, { day: "numeric" })}
-            </span>
-          </button>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-interface SortableHabitCardProps {
-  habit: Habit;
-  logs: HabitLog[];
-  timezone: string;
-  today: string;
-  date: string;
-  completed: boolean;
-  /** Every active habit is done today and the card shows today. */
-  dayComplete: boolean;
-  /** The card's place in the list, for the day-complete wave. */
-  waveIndex: number;
-  celebrating: boolean;
-  isDisabled: (date: string) => boolean;
-  reorderDisabled: boolean;
-  onToggle: (completed: boolean) => void;
-  /** Opens the habit's editor, which also archives and links to its stats. */
-  onEdit: () => void;
-}
-
-/**
- * One habit: the check-in circle, and the rest of the card as one button that
- * opens the habit. The whole card is also the drag source -- a long press on
- * touch, a short drag with the mouse -- while the grip is the keyboard's way
- * in. Only the pointer listeners go on the card: with the keyboard ones there
- * too, Enter or Space on the check-in circle would bubble up and pick the
- * card up instead of checking the habit off.
- */
-function SortableHabitCard({
-  habit,
-  logs,
-  timezone,
-  today,
-  date,
-  completed,
-  dayComplete,
-  waveIndex,
-  celebrating,
-  isDisabled,
-  reorderDisabled,
-  onToggle,
-  onEdit,
-}: SortableHabitCardProps) {
-  const reduceMotion = useReducedMotion();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({ id: habit.id, disabled: reorderDisabled });
-  const summary = buildHabitSummary({ habit, logs, today, timezone });
-  const isToday = date === today;
-  // Never checked in: the card asks for the first check-in instead of
-  // showing a "0 day streak", which reads like a habit already missed.
-  const isNew = !logs.some((log) => log.habit_id === habit.id && log.completed);
-  // dnd-kit types its listeners as bare Functions; they are the sensors'
-  // React event handlers (see the sensors in HabitManager).
-  const pointerListeners = reorderDisabled
-    ? undefined
-    : {
-        onMouseDown: listeners?.onMouseDown as React.MouseEventHandler | undefined,
-        onTouchStart: listeners?.onTouchStart as React.TouchEventHandler | undefined,
-      };
-
-  return (
-    <article
-      ref={setNodeRef}
-      {...pointerListeners}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.65 : 1,
-      }}
-      className={cn(
-        // select-none and no touch callout: a long press picks the card up
-        // rather than selecting its text or opening the browser's menu.
-        "rounded-3xl border bg-card p-4 transition-shadow select-none [-webkit-touch-callout:none]",
-        isDragging && "z-20 shadow-xl ring-2 ring-primary/20"
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          ref={setActivatorNodeRef}
-          {...attributes}
-          {...listeners}
-          disabled={reorderDisabled}
-          aria-label={`Drag ${habit.name} to reorder`}
-          className="-ml-1 flex min-h-10 touch-none items-center text-muted-foreground hover:text-foreground disabled:opacity-25"
-        >
-          <GripVertical className="size-4" />
-        </button>
-        <button
-          type="button"
-          role="checkbox"
-          onClick={() => onToggle(!completed)}
-          disabled={isDisabled(date)}
-          aria-checked={completed}
-          aria-label={
-            isToday
-              ? `${completed ? "Undo check-in for" : "Check in"} ${habit.name} today`
-              : `${completed ? "Undo check-in for" : "Check in"} ${habit.name} on ${formatDateOnly(date, { month: "long", day: "numeric" })}`
-          }
-          className="group/check -m-1.5 grid size-11 shrink-0 place-items-center rounded-full outline-none disabled:cursor-not-allowed"
-        >
-          {/* Done is the filled primary circle with a tick, in every habit
-              colour alike, so the state never depends on reading a hue. It
-              turns green only once every habit is done today. */}
-          <motion.span
-            {...dayCompleteWave(waveIndex, celebrating, reduceMotion)}
-            aria-hidden="true"
-            className={cn(
-              "grid size-8 place-items-center rounded-full border-2 transition-colors group-focus-visible/check:ring-3 group-focus-visible/check:ring-ring/50 group-disabled/check:opacity-45",
-              completed
-                ? dayComplete
-                  ? DAY_COMPLETE_CHECK_CLASS
-                  : "border-primary bg-primary text-primary-foreground"
-                : "border-muted-foreground/45 bg-transparent group-hover/check:border-primary"
-            )}
-          >
-            {completed && <Check className="size-4" strokeWidth={3} />}
-          </motion.span>
-        </button>
-        <button
-          type="button"
-          onClick={onEdit}
-          aria-label={`Edit ${habit.name}`}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <span
-            aria-hidden
-            className={cn(
-              "grid size-12 shrink-0 place-items-center rounded-2xl text-xl",
-              habitTintClass(habit.color)
-            )}
-          >
-            {habit.emoji}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span
-              title={habit.name}
-              className={cn(
-                "line-clamp-2 text-base leading-snug font-medium break-words",
-                completed && isToday && "text-muted-foreground"
-              )}
-            >
-              {habit.name}
-            </span>
-            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 text-sm text-muted-foreground">
-              <span>Daily</span>
-              <span aria-hidden>·</span>
-              {isNew ? (
-                <span className="font-medium text-primary">
-                  {isToday ? "Ready for its first check-in" : "No check-ins yet"}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <Flame className="size-3.5 text-orange-500" aria-hidden="true" />
-                  {summary.currentStreak} day streak
-                </span>
-              )}
-              {!isToday && (
-                <>
-                  <span aria-hidden>·</span>
-                  {formatDateOnly(date, { month: "short", day: "numeric" })}
-                </>
-              )}
-              {isToday && completed && (
-                <>
-                  <span aria-hidden>·</span>
-                  <span>Done today</span>
-                </>
-              )}
-            </span>
-
-          </span>
-        </button>
-      </div>
-    </article>
-  );
-}
-
-function ArchivedHabitCard({
-  habit,
-  busy,
-  onRestore,
-}: {
-  habit: Habit;
-  busy: boolean;
-  onRestore: () => void;
-}) {
-  return (
-    <article className="flex items-center gap-3 rounded-2xl border bg-card p-4">
-      <span
-        className={cn(
-          "grid size-11 shrink-0 place-items-center rounded-xl text-lg",
-          habitTintClass(habit.color)
-        )}
-      >
-        {habit.emoji}
-      </span>
-      <div className="min-w-0 flex-1">
-        {/* line-clamp (it sets its own display): on the inline link `truncate` did nothing and
-            a long name ran underneath the Restore button. */}
-        <Link
-          href={`/habits/${habit.id}`}
-          className="line-clamp-2 text-base leading-snug font-medium break-words hover:text-primary"
-        >
-          {habit.name}
-        </Link>
-        <p className="text-sm text-muted-foreground">History preserved</p>
-      </div>
-      <Button variant="outline" size="sm" disabled={busy} onClick={onRestore}>
-        {busy ? <Loader2 className="size-3.5 animate-spin" /> : <RotateCcw className="size-3.5" />}
-        Restore
-      </Button>
-    </article>
   );
 }

@@ -20,17 +20,20 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { SummitCard } from '@/components/scene/SummitCard'
+import { useDayCelebration } from '@/components/scene/use-day-celebration'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CalmNote } from '@/components/ui/calm-note'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { LoadState } from '@/components/ui/load-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { SearchInput } from '@/components/ui/search-input'
+import { useSettling } from '@/components/ui/use-settling'
 import { ViewTabs } from '@/components/ui/view-tabs'
 import { playTickSound } from '@/lib/check-sound'
 import { useUserStore } from '@/lib/stores/user-store'
 import { createClient } from '@/lib/supabase/client'
 import { formatDateOnly } from '@/lib/dates'
-import { claimDayCelebration, releaseDayCelebration } from '@/lib/day-celebration'
 import {
   completedOn,
   completesTaskDay,
@@ -70,7 +73,6 @@ import {
   type TaskEditorDraft,
 } from './TaskEditorDialog'
 import { TaskRow, type TaskRowActions } from './TaskRow'
-import { useSettling } from './use-settling'
 
 interface TaskManagerProps {
   userId: string
@@ -196,8 +198,7 @@ export function TaskManager({
   // Finishing the day is a thing of the user's own list; Work filters by
   // project, where "everything for today" would not be true.
   const celebratesDay = !compact && betsEnabled
-  const [celebrating, setCelebrating] = useState(false)
-  const endCelebration = useCallback(() => setCelebrating(false), [])
+  const dayFinish = useDayCelebration('tasks', userId, today)
   const loadedRef = useRef(false)
   const loadNumber = useRef(0)
 
@@ -371,22 +372,19 @@ export function TaskManager({
     // its task as it looked while open.
     const previous = { ...task, is_completed: !completed }
     setMutationError(null)
-    let celebrated = false
+    let completesDay = false
     if (completed) {
       playTickSound()
       settle(task.id)
-      if (
+      completesDay =
         celebratesDay &&
         view === 'today' &&
         !filtersActive({ search, priority }) &&
         completesTaskDay(tasks, task.id, today)
-      ) {
-        celebrated = claimDayCelebration('tasks', userId, today)
-        setCelebrating(celebrated)
-      }
+      if (completesDay) dayFinish.celebrate()
     } else {
       release(task.id)
-      setCelebrating(false)
+      dayFinish.end()
     }
     setTasks((current) =>
       current.map((item) =>
@@ -415,11 +413,7 @@ export function TaskManager({
         current.map((item) => (item.id === previous.id ? previous : item))
       )
       release(task.id)
-      if (celebrated) {
-        // Given back, so the retry that works gets its celebration.
-        setCelebrating(false)
-        releaseDayCelebration('tasks', userId)
-      }
+      if (completesDay) dayFinish.cancel()
       setMutationError({
         message: errorMessage(
           error,
@@ -569,7 +563,7 @@ export function TaskManager({
   const searching = filtersActive(filters)
   const doneToday = compact ? [] : tasksDoneToday(shownTasks, today, timezone)
   const dayFinished = celebratesDay && counts.today === 0 && doneToday.length > 0
-  const playing = dayFinished && celebrating
+  const playing = dayFinished && dayFinish.celebrating
 
   function resetFilters() {
     setSearch('')
@@ -579,7 +573,7 @@ export function TaskManager({
   function changeView(next: TaskView) {
     setView(next)
     // A celebration nobody was there for does not start later.
-    setCelebrating(false)
+    dayFinish.end()
   }
 
   const rowActions: TaskRowActions = {
@@ -675,7 +669,7 @@ export function TaskManager({
               title="That was everything for today."
               detail={`${doneToday.length === 1 ? 'One task' : `${doneToday.length} tasks`} finished. Enjoy the rest of it.`}
               playing={playing}
-              onPlayed={endCelebration}
+              onPlayed={dayFinish.end}
             />
           ) : (
             <>
@@ -771,7 +765,7 @@ export function TaskManager({
           </CardHeader>
           <CardContent className="space-y-3">
             {notices}
-            <LoadState loading={loading} error={loadError} onRetry={() => void load()}>
+            <LoadState label="tasks" loading={loading} error={loadError} onRetry={() => void load()}>
               {compactTasks.length > 0 ? (
                 renderList(compactTasks, { showDue: true })
               ) : (
@@ -841,7 +835,7 @@ export function TaskManager({
           {notices}
 
           {searching ? (
-            <LoadState loading={loading} error={loadError} onRetry={() => void load()}>
+            <LoadState label="tasks" loading={loading} error={loadError} onRetry={() => void load()}>
               {renderView()}
             </LoadState>
           ) : (
@@ -856,7 +850,7 @@ export function TaskManager({
               onValueChange={changeView}
             >
               <div className="space-y-5 pt-5">
-                <LoadState loading={loading} error={loadError} onRetry={() => void load()}>
+                <LoadState label="tasks" loading={loading} error={loadError} onRetry={() => void load()}>
                   {renderView()}
                 </LoadState>
               </div>
@@ -951,71 +945,6 @@ const EMPTY_VIEWS: Record<Exclude<TaskView, 'today'>, { title: string; text: str
   upcoming: { title: 'Nothing planned ahead.', text: 'Tasks with a later date show up here.' },
   'no-date': { title: 'Everything has a date.', text: 'Tasks without one wait here.' },
   completed: { title: 'Nothing done yet.', text: 'Tasks you tick off collect here.' },
-}
-
-/** An empty view, said in plain words on the page instead of a dashed box. */
-function CalmNote({
-  title,
-  text,
-  children,
-}: {
-  title: string
-  text: string
-  children?: React.ReactNode
-}) {
-  return (
-    <div className="px-1 pt-2">
-      <p className="text-lg font-semibold">{title}</p>
-      <p className="mt-0.5 text-[0.9375rem] text-muted-foreground">{text}</p>
-      {children && <div className="mt-4">{children}</div>}
-    </div>
-  )
-}
-
-function LoadState({
-  loading,
-  error,
-  onRetry,
-  children,
-}: {
-  loading: boolean
-  error: string | null
-  onRetry: () => void
-  children: React.ReactNode
-}) {
-  if (loading) {
-    return (
-      <div
-        className="h-48 animate-pulse rounded-2xl border bg-muted/50"
-        role="status"
-        aria-label="Loading tasks"
-      />
-    )
-  }
-  if (!error) return children
-  return (
-    <div
-      role="alert"
-      className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4"
-    >
-      <div className="flex gap-3">
-        <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-        <div>
-          <p className="text-sm font-medium">Could not load tasks</p>
-          <p className="mt-1 text-sm text-muted-foreground">{error}</p>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={onRetry}
-            className="mt-3"
-          >
-            Retry
-          </Button>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 function MutationErrorBanner({

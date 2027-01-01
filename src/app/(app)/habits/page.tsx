@@ -27,7 +27,7 @@ export default async function HabitsPage({
 
   return (
     <main className="min-h-svh bg-background p-4 pb-24 sm:p-8">
-      <div className="mx-auto max-w-3xl space-y-6">
+      <div className="mx-auto max-w-2xl">
         <HabitManager
           // Remounts when ?new=1 arrives again, so the + menu opens the form
           // even when you are already on this page.

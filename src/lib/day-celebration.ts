@@ -2,7 +2,7 @@
 // day, however often the last item is unticked and ticked again. The day is
 // the value and not part of the key, so nothing piles up in storage.
 
-export type DayCelebrationKind = 'tasks'
+export type DayCelebrationKind = 'tasks' | 'habits'
 
 function storageKey(kind: DayCelebrationKind, userId: string) {
   return `lifequest:day-celebrated:${kind}:${userId}`
