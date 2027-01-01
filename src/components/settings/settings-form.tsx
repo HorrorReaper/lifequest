@@ -11,6 +11,7 @@ import { DashboardSectionsCard } from '@/components/settings/DashboardSectionsCa
 import { GoogleCalendarCard } from '@/components/settings/GoogleCalendarCard'
 import { NotionConnectionCard } from '@/components/settings/NotionConnectionCard'
 import { PushReminderCard } from '@/components/settings/PushReminderCard'
+import { SoundsCard } from '@/components/settings/SoundsCard'
 import type { DashboardSectionVisibility } from '@/lib/dashboard-sections'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -247,6 +248,8 @@ export function SettingsForm({
         isAdmin={isAdmin}
         initial={dashboardSections}
       />
+
+      <SoundsCard />
 
       <PushReminderCard />
 

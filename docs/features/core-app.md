@@ -272,6 +272,7 @@ The top bar (level, XP, coins, streak) sits above the page on the same routes. T
 - Profile timezone (same grouped, runtime-derived picker as onboarding).
 - What you want help with ([Personalization](./personalization.md)).
 - Trail, white, system, or dark appearance. A device without a choice shows Trail, whatever its own light or dark setting.
+- Check-off sounds, on or off for this device (`src/components/settings/SoundsCard.tsx`, [Ticking off](./planning-tasks-habits.md#ticking-off)).
 - AI assistant consent.
 - Routine management where authorized.
 - Sign-out.

@@ -83,7 +83,7 @@ src/app/
 | `routines/` | Focused routine runner |
 | `settings/` | Settings and routine management |
 | `streak/` | Streak trail: day one, the goal and its flag, and the dashboard's goal row |
-| `tasks/` | Task manager, list, editor, delete dialog, bet dialog (`TaskBetDialog.tsx`, rules in `lib/task-bets.ts`) |
+| `tasks/` | Task manager, list, row, priority label, editor, delete dialog, bet dialog (`TaskBetDialog.tsx`, rules in `lib/task-bets.ts`) |
 | `template-builder/` | Journal template builder, including the insight-default select and the admin dialog for system template insight defaults |
 | `ui/` | Reusable LifeQuest controls |
 | `waitlist/` | Waitlist modal/form |
@@ -139,6 +139,8 @@ src/app/
 | Journal step layout | `components/ui/step-flow-shell.tsx`, `components/journal/entry-form.tsx` |
 | Journal completion page | `components/journal/journal-complete.tsx`, `components/ui/celebration-overlay.tsx` (shared glow, burst, ring), `components/ui/count-up.tsx` |
 | Evening recap | `lib/evening-recap.ts` (rules and reads), `components/journal/EveningRecapPage.tsx`, `components/scene/CampfireScene.tsx`, `components/journal/completion-entrance.ts` (start after celebrations, shared with the completion page) |
+| Finished-day scene | `components/scene/SummitCard.tsx`, `components/scene/SummitScene.tsx`, once a day through `components/scene/use-day-celebration.ts` and `lib/day-celebration.ts`; used by Tasks and Habits |
+| Check-off sounds | `lib/check-sound.ts`, switch in `components/settings/SoundsCard.tsx` |
 | Full-screen landscapes | `components/scene/SceneBox.tsx` (a drawing that keeps its proportions in any space, shared by the streak trail and the campfire) |
 | New journal field | `lib/field-registry.ts`, field renderer, template builder |
 | Tasks/habits | `components/tasks/`, `components/habits/`, corresponding `lib` modules |
@@ -158,7 +160,9 @@ src/app/
 | Blog | `content/blog/`, `public/blog/`, `app/blog/`, `app/sitemap.ts`, `app/robots.ts`, `lib/blog.ts`, `components/blog/`; see `docs/features/blog.md` |
 | Feedback and beta activation | `components/feedback/FeedbackDialog.tsx`, `lib/feedback.ts`, `components/admin/BetaActivation.tsx`, `lib/activation.ts` |
 | JARVIS kiosk | `app/jarvis/`, `components/jarvis/`, `lib/jarvis/`, `public/images/jarvis/backgrounds/`, `lib/auth-redirect.ts` (login return path); see `docs/features/jarvis.md` |
-| Shared page header, completion control | `components/ui/page-header.tsx`, `components/ui/completion-toggle.tsx` |
+| Shared page header, completion control | `components/ui/page-header.tsx`, `components/ui/completion-toggle.tsx` (its leaves in `check-burst.tsx`) |
+| Shared list views | `components/ui/view-tabs.tsx`, `search-input.tsx`, `more-menu.tsx` (the "..." menu), `load-state.tsx`, `calm-note.tsx` (empty view), `use-settling.ts` with `check-row.module.css` (a ticked row that closes) |
+| Direction of tabs and separators | The `data-horizontal` and `data-vertical` variants in `app/globals.css`; `components/ui/tabs.tsx` and `separator.tsx` have no layout without them |
 
 | Workout | `components/admin/workouts/`, `WorkoutHub.tsx` |
 | Nutrition | `components/admin/nutrition/`, `lib/nutrition/`, food API routes |

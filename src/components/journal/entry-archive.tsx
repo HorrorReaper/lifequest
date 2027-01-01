@@ -2,9 +2,10 @@
 
 import Link from 'next/link'
 import { useDeferredValue, useMemo, useState } from 'react'
-import { ArrowUpDown, Calendar, Search, SlidersHorizontal, X } from 'lucide-react'
+import { ArrowUpDown, Calendar, SlidersHorizontal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Card, CardContent } from '@/components/ui/card'
 import { insightTypeLabel, isInsightType } from '@/lib/insights'
 import type { InsightType } from '@/lib/types'
@@ -118,15 +119,12 @@ export function EntryArchive({ entries, templates }: EntryArchiveProps) {
     <div className="space-y-4">
       <div className="rounded-lg border bg-card p-3 shadow-sm">
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search entries, templates, or response text..."
-              className="h-10 pl-8 sm:h-9"
-            />
-          </div>
+          <SearchInput
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search entries, templates, or response text..."
+            className="h-10 sm:h-9"
+          />
           <Button
             type="button"
             variant="outline"

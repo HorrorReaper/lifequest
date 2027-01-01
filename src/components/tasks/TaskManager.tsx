@@ -8,38 +8,43 @@ import {
   useState,
 } from 'react'
 import { useRouter } from 'next/navigation'
+import { useReducedMotion } from 'framer-motion'
 import {
-  CalendarCheck,
-  CalendarClock,
-  CalendarDays,
-  CheckCircle2,
-  Circle,
   Coins,
   Inbox,
   ListTodo,
-  Pencil,
   Plus,
-  RotateCcw,
   Search,
-  Trash2,
   TriangleAlert,
   X,
 } from 'lucide-react'
+import { toast } from 'sonner'
+import { SummitCard } from '@/components/scene/SummitCard'
+import { useDayCelebration } from '@/components/scene/use-day-celebration'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { CalmNote } from '@/components/ui/calm-note'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { CompletionToggle } from '@/components/ui/completion-toggle'
-import { Input } from '@/components/ui/input'
+import { LoadState } from '@/components/ui/load-state'
+import { PageHeader } from '@/components/ui/page-header'
+import { SearchInput } from '@/components/ui/search-input'
+import { useSettling } from '@/components/ui/use-settling'
+import { ViewTabs } from '@/components/ui/view-tabs'
+import { playTickSound } from '@/lib/check-sound'
 import { useUserStore } from '@/lib/stores/user-store'
 import { createClient } from '@/lib/supabase/client'
-import { addDays } from '@/lib/dates'
+import { formatDateOnly } from '@/lib/dates'
 import {
+  completedOn,
+  completesTaskDay,
   countTaskViews,
-  filterTasks,
-  formatTaskDate,
+  filtersActive,
+  groupTasks,
   removeTaskLocally,
+  searchTasks,
   sortTasks,
   TASK_VIEW_LABELS,
+  tasksDoneToday,
   type TaskPriorityFilter,
   type TaskView,
 } from '@/lib/task-manager'
@@ -51,10 +56,8 @@ import {
   toggleTask,
   updateTask,
   type ManagedTask,
-  type TaskPriority,
 } from '@/lib/tasks'
 import {
-  canBetOn,
   describeSettledBet,
   fetchTaskBets,
   isDueDateLockedError,
@@ -63,13 +66,13 @@ import {
   settleTaskBets,
   type TaskBet,
 } from '@/lib/task-bets'
-import { cn } from '@/lib/utils'
 import { TaskBetDialog } from './TaskBetDialog'
 import { TaskDeleteDialog } from './TaskDeleteDialog'
 import {
   TaskEditorDialog,
   type TaskEditorDraft,
 } from './TaskEditorDialog'
+import { TaskRow, type TaskRowActions } from './TaskRow'
 
 interface TaskManagerProps {
   userId: string
@@ -80,6 +83,13 @@ interface TaskManagerProps {
    * over at a different moment than the rest of the application.
    */
   today: string
+  /**
+   * The profile timezone, for telling what was done today. The full layout
+   * needs it; the compact one shows no done tasks.
+   */
+  timezone?: string
+  /** The page's title. With it the manager renders the page header itself. */
+  title?: string
   compact?: boolean
   limit?: number
   onlyOpen?: boolean
@@ -96,7 +106,7 @@ interface TaskManagerProps {
 
 type RetryAction =
   | { kind: 'toggle'; taskId: string; completed: boolean }
-  | { kind: 'defer'; taskId: string }
+  | { kind: 'move'; taskId: string; dueDate: string | null }
   | { kind: 'delete'; task: ManagedTask }
 
 interface MutationError {
@@ -104,22 +114,22 @@ interface MutationError {
   retry: RetryAction
 }
 
-const priorityStyles: Record<TaskPriority, string> = {
-  high: 'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
-  medium:
-    'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-  low: 'border-blue-500/30 bg-blue-500/10 text-blue-700 dark:text-blue-300',
-}
+const VIEWS: TaskView[] = ['today', 'upcoming', 'no-date', 'completed']
 
-const views: Array<{
-  value: TaskView
-  icon: typeof Circle
-}> = [
-  { value: 'today', icon: Circle },
-  { value: 'upcoming', icon: CalendarDays },
-  { value: 'no-date', icon: Inbox },
-  { value: 'completed', icon: CheckCircle2 },
+const PRIORITY_FILTERS: Array<{ value: TaskPriorityFilter; label: string }> = [
+  { value: 'all', label: 'Any priority' },
+  { value: 'high', label: 'High' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'low', label: 'Low' },
 ]
+
+/** Tasks without a date offered on a day with nothing due. */
+const SUGGESTION_COUNT = 3
+
+/** A short note over the navigation. One at a time: a new one replaces it. */
+function notifyWithUndo(message: string, onUndo: () => void) {
+  toast(message, { id: 'task-note', action: { label: 'Undo', onClick: onUndo } })
+}
 
 /**
  * Drops `?new=1` once the form it opened is closed, so a reload does not
@@ -143,6 +153,8 @@ function errorMessage(error: unknown, fallback: string): string {
 export function TaskManager({
   userId,
   today,
+  timezone = 'UTC',
+  title,
   compact = false,
   limit,
   onlyOpen = false,
@@ -160,6 +172,7 @@ export function TaskManager({
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [view, setView] = useState<TaskView>('today')
+  const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
   const [priority, setPriority] = useState<TaskPriorityFilter>('all')
   const [editorOpen, setEditorOpen] = useState(initiallyOpen)
@@ -180,6 +193,14 @@ export function TaskManager({
   const [betPlacing, setBetPlacing] = useState(false)
   const [betError, setBetError] = useState<string | null>(null)
   const [betNotices, setBetNotices] = useState<string[]>([])
+  const reduceMotion = useReducedMotion()
+  const { settling, settle, release } = useSettling(reduceMotion)
+  // Finishing the day is a thing of the user's own list; Work filters by
+  // project, where "everything for today" would not be true.
+  const celebratesDay = !compact && betsEnabled
+  const dayFinish = useDayCelebration('tasks', userId, today)
+  const loadedRef = useRef(false)
+  const loadNumber = useRef(0)
 
   const loadBets = useCallback(async () => {
     try {
@@ -212,7 +233,11 @@ export function TaskManager({
   }, [betsEnabled, settleBets])
 
   const load = useCallback(async () => {
-    setLoading(true)
+    // Every change on this page asks for a reload too. Only the first load
+    // shows the placeholder: later ones would tear the list away from under
+    // a tick that is still playing.
+    const number = ++loadNumber.current
+    if (!loadedRef.current) setLoading(true)
     setLoadError(null)
     try {
       const data = await fetchTasks(supabase, userId, {
@@ -220,11 +245,16 @@ export function TaskManager({
         limit,
         ...(projectId ? { projectId } : {}),
       })
+      if (number !== loadNumber.current) return
+      loadedRef.current = true
       setTasks(data)
     } catch (error) {
-      setLoadError(errorMessage(error, 'Tasks could not be loaded.'))
+      if (number !== loadNumber.current) return
+      // A list that is already there stays; it is only a little older.
+      if (loadedRef.current) console.error('Tasks could not be refreshed', error)
+      else setLoadError(errorMessage(error, 'Tasks could not be loaded.'))
     } finally {
-      setLoading(false)
+      if (number === loadNumber.current) setLoading(false)
     }
   }, [limit, onlyOpen, projectId, supabase, userId])
 
@@ -315,7 +345,8 @@ export function TaskManager({
     }
   }
 
-  async function awardXp(task: ManagedTask) {
+  /** Pays the task's XP, once per task. True when it paid. */
+  async function awardXp(task: ManagedTask): Promise<boolean> {
     try {
       const result = await awardTaskCompletionXp(
         supabase,
@@ -323,8 +354,10 @@ export function TaskManager({
         task
       )
       if (result.awarded) addXp(5, result.previousTotal)
+      return result.awarded
     } catch (error) {
       console.error('Failed to award task XP', error)
+      return false
     }
   }
 
@@ -335,11 +368,29 @@ export function TaskManager({
   ) {
     const key = `toggle:${task.id}`
     if (!beginMutation(key)) return
-    const previous = task
+    // Built rather than taken over: a row that is still settling hands over
+    // its task as it looked while open.
+    const previous = { ...task, is_completed: !completed }
     setMutationError(null)
+    let completesDay = false
+    if (completed) {
+      playTickSound()
+      settle(task.id)
+      completesDay =
+        celebratesDay &&
+        view === 'today' &&
+        !filtersActive({ search, priority }) &&
+        completesTaskDay(tasks, task.id, today)
+      if (completesDay) dayFinish.celebrate()
+    } else {
+      release(task.id)
+      dayFinish.end()
+    }
     setTasks((current) =>
       current.map((item) =>
-        item.id === task.id ? { ...item, is_completed: completed } : item
+        item.id === task.id
+          ? { ...item, is_completed: completed, updated_at: new Date().toISOString() }
+          : item
       )
     )
 
@@ -348,14 +399,21 @@ export function TaskManager({
       setTasks((current) =>
         current.map((item) => (item.id === updated.id ? updated : item))
       )
-      if (completed && awardCompletionXp) await awardXp(updated)
-      // Completing settles an open bet in the database; report it now.
-      if (completed && bets.get(task.id)?.status === 'open') await settleBets()
+      if (completed) {
+        const paid = awardCompletionXp && (await awardXp(updated))
+        if (!compact) {
+          notifyWithUndo(paid ? '+5 XP' : 'Task done', () => void performToggle(updated, false))
+        }
+        // Completing settles an open bet in the database; report it now.
+        if (bets.get(task.id)?.status === 'open') await settleBets()
+      }
       notifyDataUpdated()
     } catch (error) {
       setTasks((current) =>
         current.map((item) => (item.id === previous.id ? previous : item))
       )
+      release(task.id)
+      if (completesDay) dayFinish.cancel()
       setMutationError({
         message: errorMessage(
           error,
@@ -370,17 +428,20 @@ export function TaskManager({
     }
   }
 
-  async function performDefer(task: ManagedTask, isRetry = false) {
-    const key = `defer:${task.id}`
+  async function performMove(
+    task: ManagedTask,
+    dueDate: string | null,
+    { isRetry = false, undoable = true } = {}
+  ) {
+    const key = `move:${task.id}`
     if (!beginMutation(key)) return
-    const previous = task
-    const dueDate = addDays(today, 1)
-    setMutationError(null)
-    setTasks((current) =>
+    const previousDate = task.due_date
+    const withDate = (date: string | null) => (current: ManagedTask[]) =>
       current.map((item) =>
-        item.id === task.id ? { ...item, due_date: dueDate } : item
+        item.id === task.id ? { ...item, due_date: date } : item
       )
-    )
+    setMutationError(null)
+    setTasks(withDate(dueDate))
 
     try {
       const updated = await updateTask(supabase, task.id, {
@@ -389,19 +450,23 @@ export function TaskManager({
       setTasks((current) =>
         current.map((item) => (item.id === updated.id ? updated : item))
       )
+      if (undoable && !compact) {
+        notifyWithUndo(
+          dueDate === today ? 'Added to today' : 'Moved to tomorrow',
+          () => void performMove(updated, previousDate, { undoable: false })
+        )
+      }
       notifyDataUpdated()
     } catch (error) {
-      setTasks((current) =>
-        current.map((item) => (item.id === previous.id ? previous : item))
-      )
+      setTasks(withDate(previousDate))
       setMutationError({
         message: errorMessage(
           error,
           isRetry
-            ? 'The task still could not be deferred.'
+            ? 'The task still could not be moved.'
             : 'The task stayed on its original date.'
         ),
-        retry: { kind: 'defer', taskId: task.id },
+        retry: { kind: 'move', taskId: task.id, dueDate },
       })
     } finally {
       endMutation(key)
@@ -473,51 +538,210 @@ export function TaskManager({
 
     if (action.kind === 'toggle') {
       await performToggle(currentTask, action.completed, true)
-    } else if (action.kind === 'defer') {
-      await performDefer(currentTask, true)
+    } else if (action.kind === 'move') {
+      await performMove(currentTask, action.dueDate, { isRetry: true })
     } else {
       await performDelete(currentTask, true)
     }
   }
 
-  const counts = useMemo(
-    () => countTaskViews(tasks, today),
-    [tasks, today]
-  )
-  const displayedTasks = useMemo(
+  // A task that is still settling counts as open until its row has closed.
+  const shownTasks = useMemo(
     () =>
-      compact
-        ? sortTasks(tasks).slice(0, limit)
-        : filterTasks(tasks, view, { search, priority }, today),
-    [compact, limit, priority, search, tasks, today, view]
+      settling.size === 0
+        ? tasks
+        : tasks.map((task) =>
+            settling.has(task.id) ? { ...task, is_completed: false } : task
+          ),
+    [settling, tasks]
   )
-
-  const filtersActive = Boolean(search.trim()) || priority !== 'all'
+  const counts = useMemo(
+    () => countTaskViews(shownTasks, today),
+    [shownTasks, today]
+  )
+  const filters = { search, priority }
+  const searching = filtersActive(filters)
+  const doneToday = compact ? [] : tasksDoneToday(shownTasks, today, timezone)
+  const dayFinished = celebratesDay && counts.today === 0 && doneToday.length > 0
+  const playing = dayFinished && dayFinish.celebrating
 
   function resetFilters() {
     setSearch('')
     setPriority('all')
   }
 
-  const taskRows = (
-    <TaskRows
-      tasks={displayedTasks}
-      compact={compact}
-      todayKey={today}
-      plannedTaskIds={plannedTaskIds}
-      mutationKeys={mutationKeys}
-      bets={bets}
-      betsEnabled={betsEnabled}
-      onBet={(task) => {
-        setBetError(null)
-        setBetTask(task)
-      }}
-      onToggle={(task) => void performToggle(task, !task.is_completed)}
-      onEdit={openEdit}
-      onDefer={(task) => void performDefer(task)}
-      onDelete={setDeleteCandidate}
-    />
+  function changeView(next: TaskView) {
+    setView(next)
+    // A celebration nobody was there for does not start later.
+    dayFinish.end()
+  }
+
+  const rowActions: TaskRowActions = {
+    onToggle: (task, completed) => void performToggle(task, completed),
+    onEdit: openEdit,
+    onMove: (task, dueDate) => void performMove(task, dueDate),
+    onBet: (task) => {
+      setBetError(null)
+      setBetTask(task)
+    },
+    onDelete: setDeleteCandidate,
+  }
+
+  function renderList(
+    items: ManagedTask[],
+    options: {
+      heading?: string | null
+      showDue?: boolean
+      offerToday?: boolean
+      allDone?: boolean
+      waving?: boolean
+    } = {}
+  ) {
+    const { heading, showDue = false, offerToday = false, allDone = false, waving = false } = options
+    return (
+      <section key={heading ?? 'list'} aria-label={heading ?? undefined}>
+        {heading && (
+          <h2 className="mb-2 px-1 text-sm font-semibold text-muted-foreground">{heading}</h2>
+        )}
+        <ul className="divide-y divide-border/70 rounded-2xl border bg-card">
+          {items.map((task, index) => {
+            const doneOn = completedOn(task, timezone)
+            return (
+              <TaskRow
+                key={task.id}
+                task={task}
+                todayKey={today}
+                doneOn={doneOn === today ? null : doneOn}
+                showDue={showDue}
+                offerToday={offerToday}
+                showDescription={!compact}
+                planned={plannedTaskIds.includes(task.id)}
+                busy={[...mutationKeys].some((key) => key.endsWith(`:${task.id}`))}
+                bet={bets.get(task.id)}
+                betsEnabled={betsEnabled}
+                settling={settling.get(task.id)}
+                allDone={allDone}
+                waveIndex={waving ? index : undefined}
+                {...rowActions}
+              />
+            )
+          })}
+        </ul>
+      </section>
+    )
+  }
+
+  function renderView() {
+    if (searching) {
+      const found = searchTasks(shownTasks, filters)
+      return found.length > 0 ? (
+        renderList(found, { heading: `${found.length} found in all tasks`, showDue: true })
+      ) : (
+        <CalmNote title="No matching tasks" text="Nothing matches your search and priority.">
+          <Button type="button" variant="outline" onClick={resetFilters}>
+            <X className="size-4" />
+            Clear search and filter
+          </Button>
+        </CalmNote>
+      )
+    }
+
+    const groups = groupTasks(shownTasks, view, today, timezone).map((group) =>
+      renderList(group.tasks, {
+        heading: group.label,
+        showDue: view === 'upcoming' && group.key !== 'tomorrow',
+        offerToday: view === 'no-date',
+      })
+    )
+    if (view !== 'today') {
+      return groups.length > 0 ? groups : <CalmNote {...EMPTY_VIEWS[view]} />
+    }
+
+    const undated = sortTasks(
+      shownTasks.filter((task) => !task.is_completed && !task.due_date)
+    )
+    return (
+      <>
+        {groups}
+        {groups.length === 0 &&
+          (dayFinished ? (
+            <SummitCard
+              title="That was everything for today."
+              detail={`${doneToday.length === 1 ? 'One task' : `${doneToday.length} tasks`} finished. Enjoy the rest of it.`}
+              playing={playing}
+              onPlayed={dayFinish.end}
+            />
+          ) : (
+            <>
+              <CalmNote
+                title="Nothing due today."
+                text={
+                  undated.length > 0
+                    ? 'Pick one of these, or leave the day free.'
+                    : 'Enjoy the free day, or add something.'
+                }
+              />
+              {undated.length > 0 &&
+                renderList(undated.slice(0, SUGGESTION_COUNT), {
+                  heading: 'Waiting without a date',
+                  offerToday: true,
+                })}
+              {undated.length > SUGGESTION_COUNT && (
+                <Button type="button" variant="ghost" onClick={() => changeView('no-date')}>
+                  All {undated.length} without a date
+                </Button>
+              )}
+            </>
+          ))}
+        {doneToday.length > 0 &&
+          renderList(doneToday, {
+            heading: 'Done today',
+            allDone: dayFinished,
+            waving: playing,
+          })}
+      </>
+    )
+  }
+
+  const notices = (
+    <>
+      <BetNotices notices={betNotices} onDismiss={() => setBetNotices([])} />
+      <MutationErrorBanner
+        error={mutationError}
+        onDismiss={() => setMutationError(null)}
+        onRetry={() => void retryMutation()}
+      />
+    </>
   )
+
+  const actions = (
+    <>
+      <Button
+        type="button"
+        size="icon"
+        variant="ghost"
+        aria-label={searchOpen ? 'Close search' : 'Search tasks'}
+        aria-expanded={searchOpen}
+        onClick={() => {
+          if (searchOpen) resetFilters()
+          setSearchOpen(!searchOpen)
+        }}
+        className="size-11 text-muted-foreground aria-expanded:bg-muted aria-expanded:text-foreground sm:size-11"
+      >
+        {searchOpen ? <X className="size-5" /> : <Search className="size-5" />}
+      </Button>
+      <Button onClick={openCreate} className="h-11 rounded-xl px-4 font-semibold sm:h-11">
+        <Plus className="size-4" />
+        Add task
+      </Button>
+    </>
+  )
+
+  const compactTasks = compact
+    ? sortTasks(
+        onlyOpen ? shownTasks.filter((task) => !task.is_completed) : shownTasks
+      ).slice(0, limit)
+    : []
 
   return (
     <>
@@ -530,8 +754,8 @@ export function TaskManager({
             <CardTitle className="flex items-center gap-2 text-lg">
               <ListTodo className="size-5" />
               Tasks
-              {tasks.length > 0 && (
-                <Badge variant="secondary">{tasks.length} open</Badge>
+              {compactTasks.length > 0 && (
+                <Badge variant="secondary">{compactTasks.length} open</Badge>
               )}
             </CardTitle>
             <Button size="sm" onClick={openCreate}>
@@ -540,154 +764,99 @@ export function TaskManager({
             </Button>
           </CardHeader>
           <CardContent className="space-y-3">
-            <BetNotices
-              notices={betNotices}
-              onDismiss={() => setBetNotices([])}
-            />
-            <TaskStatus
-              loading={loading}
-              loadError={loadError}
-              empty={displayedTasks.length === 0}
-              compact
-              onRetry={() => void load()}
-            >
-              {taskRows}
-            </TaskStatus>
-            <MutationErrorBanner
-              error={mutationError}
-              onDismiss={() => setMutationError(null)}
-              onRetry={() => void retryMutation()}
-            />
+            {notices}
+            <LoadState label="tasks" loading={loading} error={loadError} onRetry={() => void load()}>
+              {compactTasks.length > 0 ? (
+                renderList(compactTasks, { showDue: true })
+              ) : (
+                <div className="rounded-2xl border border-dashed px-5 py-9 text-center">
+                  <Inbox className="mx-auto size-8 text-muted-foreground/60" />
+                  <p className="mt-3 text-sm font-medium">No open tasks</p>
+                </div>
+              )}
+            </LoadState>
           </CardContent>
         </Card>
       ) : (
-        <section className="space-y-5" aria-label="Task manager">
-          <div
-            role="tablist"
-            aria-label="Task views"
-            className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-          >
-            {views.map(({ value, icon: Icon }) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={view === value}
-                onClick={() => setView(value)}
-                className={cn(
-                  'flex min-h-16 items-center gap-3 rounded-2xl border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  view === value &&
-                    'border-blue-500/40 bg-blue-500/10 text-blue-700 dark:text-blue-300'
-                )}
-              >
-                <Icon className="size-5 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">
-                    {TASK_VIEW_LABELS[value]}
-                  </span>
-                  <span className="text-xs opacity-70">
-                    {counts[value]} {counts[value] === 1 ? 'task' : 'tasks'}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
+        <div className="space-y-4">
+          {title ? (
+            <PageHeader
+              title={title}
+              description={
+                loading || loadError || (counts.today === 0 && !dayFinished)
+                  ? formatDateOnly(today, { weekday: 'long', month: 'long', day: 'numeric' })
+                  : dayFinished
+                    ? 'Done for today'
+                    : `${counts.today} left for today`
+              }
+              actions={actions}
+              inlineActions
+            />
+          ) : (
+            <div className="flex items-center justify-end gap-2">{actions}</div>
+          )}
+          {/* Kept mounted: a live region only announces text that changes inside it. */}
+          <span role="status" className="sr-only">
+            {playing ? 'All tasks for today are done' : ''}
+          </span>
 
-          <Card className="overflow-hidden">
-            <CardHeader className="gap-4 border-b">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="text-xl">
-                    {TASK_VIEW_LABELS[view]}
-                  </CardTitle>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {view === 'today' &&
-                      'Today’s commitments, including anything overdue.'}
-                    {view === 'upcoming' &&
-                      'What is scheduled after today.'}
-                    {view === 'no-date' &&
-                      'Important work that still needs a place.'}
-                    {view === 'completed' &&
-                      'Finished work you can reopen when needed.'}
-                  </p>
-                </div>
-                <Button onClick={openCreate} className="h-11">
-                  <Plus className="size-4" />
-                  Add task
-                </Button>
-              </div>
-
-              <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_180px]">
-                <label className="relative">
-                  <span className="sr-only">Search tasks</span>
-                  <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search title or description"
-                    className="h-11 pl-9"
-                  />
-                </label>
-                <label>
-                  <span className="sr-only">Filter by priority</span>
-                  <select
-                    value={priority}
-                    onChange={(event) =>
-                      setPriority(event.target.value as TaskPriorityFilter)
-                    }
-                    className="h-11 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    <option value="all">All priorities</option>
-                    <option value="high">High priority</option>
-                    <option value="medium">Medium priority</option>
-                    <option value="low">Low priority</option>
-                  </select>
-                </label>
-              </div>
-              {filtersActive && (
-                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-                  <span>
-                    Showing {displayedTasks.length} of {counts[view]}{' '}
-                    {counts[view] === 1 ? 'task' : 'tasks'} in{' '}
-                    {TASK_VIEW_LABELS[view]}
-                  </span>
+          {searchOpen && (
+            <div className="space-y-2.5">
+              <SearchInput
+                autoFocus
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape') return
+                  resetFilters()
+                  setSearchOpen(false)
+                }}
+                aria-label="Search all tasks"
+                placeholder="Search all tasks"
+                className="h-11 rounded-xl bg-card sm:h-11"
+              />
+              <div role="group" aria-label="Priority" className="flex flex-wrap gap-1.5">
+                {PRIORITY_FILTERS.map((option) => (
                   <Button
+                    key={option.value}
                     type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={resetFilters}
+                    variant={priority === option.value ? 'default' : 'outline'}
+                    aria-pressed={priority === option.value}
+                    onClick={() => setPriority(option.value)}
+                    className="h-10 rounded-full px-3.5 sm:h-9"
                   >
-                    <X className="size-4" />
-                    Clear search and filter
+                    {option.label}
                   </Button>
-                </div>
-              )}
-            </CardHeader>
-            <CardContent className="space-y-4 p-3 sm:p-5">
-              <BetNotices
-                notices={betNotices}
-                onDismiss={() => setBetNotices([])}
-              />
-              <MutationErrorBanner
-                error={mutationError}
-                onDismiss={() => setMutationError(null)}
-                onRetry={() => void retryMutation()}
-              />
-              <TaskStatus
-                loading={loading}
-                loadError={loadError}
-                empty={displayedTasks.length === 0}
-                searchActive={filtersActive}
-                view={view}
-                onRetry={() => void load()}
-                onResetFilters={resetFilters}
-                onCreate={openCreate}
-              >
-                {taskRows}
-              </TaskStatus>
-            </CardContent>
-          </Card>
-        </section>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {notices}
+
+          {searching ? (
+            <LoadState label="tasks" loading={loading} error={loadError} onRetry={() => void load()}>
+              {renderView()}
+            </LoadState>
+          ) : (
+            <ViewTabs
+              label="Task views"
+              tabs={VIEWS.map((value) => ({
+                value,
+                label: TASK_VIEW_LABELS[value],
+                count: value === 'completed' ? undefined : counts[value],
+              }))}
+              value={view}
+              onValueChange={changeView}
+            >
+              <div className="space-y-5 pt-5">
+                <LoadState label="tasks" loading={loading} error={loadError} onRetry={() => void load()}>
+                  {renderView()}
+                </LoadState>
+              </div>
+            </ViewTabs>
+          )}
+        </div>
       )}
 
       <TaskEditorDialog
@@ -735,211 +904,6 @@ export function TaskManager({
   )
 }
 
-interface TaskRowsProps {
-  tasks: ManagedTask[]
-  compact: boolean
-  todayKey: string
-  plannedTaskIds: readonly string[]
-  mutationKeys: Set<string>
-  bets: Map<string, TaskBet>
-  betsEnabled: boolean
-  onBet: (task: ManagedTask) => void
-  onToggle: (task: ManagedTask) => void
-  onEdit: (task: ManagedTask) => void
-  onDefer: (task: ManagedTask) => void
-  onDelete: (task: ManagedTask) => void
-}
-
-function TaskRows({
-  tasks,
-  compact,
-  todayKey,
-  plannedTaskIds,
-  mutationKeys,
-  bets,
-  betsEnabled,
-  onBet,
-  onToggle,
-  onEdit,
-  onDefer,
-  onDelete,
-}: TaskRowsProps) {
-  return (
-    <ul className="space-y-2">
-      {tasks.map((task) => {
-        const mutating = [...mutationKeys].some((key) =>
-          key.endsWith(`:${task.id}`)
-        )
-        const overdue =
-          Boolean(task.due_date) &&
-          !task.is_completed &&
-          task.due_date! < todayKey
-        const bet = bets.get(task.id)
-        const betOpen = bet?.status === 'open'
-
-        return (
-          <li
-            key={task.id}
-            className={cn(
-              'group rounded-2xl border bg-background p-3 transition-colors sm:p-4',
-              task.is_completed && 'bg-muted/30'
-            )}
-          >
-            <div className="flex items-start gap-3">
-              <CompletionToggle
-                checked={task.is_completed}
-                onCheckedChange={() => onToggle(task)}
-                busy={mutating}
-                itemLabel={task.title}
-              />
-              <div className="min-w-0 flex-1">
-                <p
-                  className={cn(
-                    'pt-0.5 text-base font-medium leading-6 break-words',
-                    task.is_completed &&
-                      'text-muted-foreground line-through'
-                  )}
-                >
-                  {task.title}
-                </p>
-                {!compact && task.description && (
-                  <p className="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-muted-foreground">
-                    {task.description}
-                  </p>
-                )}
-                <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className={cn(
-                      'h-6 capitalize',
-                      priorityStyles[task.priority]
-                    )}
-                  >
-                    {task.priority}
-                  </Badge>
-                  {task.due_date && (
-                    <span
-                      className={cn(
-                        'inline-flex items-center gap-1 text-sm text-muted-foreground',
-                        overdue && 'font-medium text-destructive'
-                      )}
-                    >
-                      <CalendarDays className="size-3.5" aria-hidden="true" />
-                      {overdue ? 'Overdue · due ' : 'Due '}
-                      {task.due_date === todayKey
-                        ? 'today'
-                        : formatTaskDate(task.due_date)}
-                    </span>
-                  )}
-                  {bet && <BetBadge bet={bet} />}
-                  {!task.is_completed && plannedTaskIds.includes(task.id) && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-sm font-medium text-primary">
-                      <CalendarCheck className="size-3.5" aria-hidden="true" />
-                      In today&apos;s plan
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
-              {task.is_completed ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => onToggle(task)}
-                  disabled={mutating}
-                  className="min-h-10"
-                >
-                  <RotateCcw className="size-4" />
-                  Reopen
-                </Button>
-              ) : (
-                <>
-                  {betsEnabled && canBetOn(task, todayKey, bet) && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onBet(task)}
-                      disabled={mutating}
-                      className="min-h-10 text-amber-700 hover:text-amber-800 dark:text-amber-300"
-                      aria-label={`Bet coins on ${task.title}`}
-                    >
-                      <Coins className="size-4" />
-                      Bet
-                    </Button>
-                  )}
-                  {/* The due date is what an open bet is on, so it stays. */}
-                  {!betOpen && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => onDefer(task)}
-                      disabled={mutating}
-                      className="min-h-10"
-                    >
-                      <CalendarClock className="size-4" />
-                      Tomorrow
-                    </Button>
-                  )}
-                </>
-              )}
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                onClick={() => onEdit(task)}
-                disabled={mutating}
-                className="size-10"
-                aria-label={`Edit ${task.title}`}
-              >
-                <Pencil className="size-4" />
-              </Button>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant="ghost"
-                onClick={() => onDelete(task)}
-                disabled={mutating}
-                className="size-10 text-muted-foreground hover:text-destructive"
-                aria-label={`Delete ${task.title}`}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </div>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-/** A task's bet: what is at stake while it runs, and how it went. */
-function BetBadge({ bet }: { bet: TaskBet }) {
-  if (bet.status === 'open') {
-    return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-sm font-medium text-amber-800 dark:text-amber-200">
-        <Coins className="size-3.5" aria-hidden="true" />
-        Bet {bet.stake} · win {bet.stake * 2}
-      </span>
-    )
-  }
-  return bet.status === 'won' ? (
-    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-sm font-medium text-emerald-800 dark:text-emerald-200">
-      <Coins className="size-3.5" aria-hidden="true" />
-      Won {bet.payout}
-    </span>
-  ) : (
-    <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-sm font-medium text-muted-foreground">
-      <Coins className="size-3.5" aria-hidden="true" />
-      Lost {bet.stake}
-    </span>
-  )
-}
-
 /** How newly settled bets went, until dismissed. */
 function BetNotices({
   notices,
@@ -977,118 +941,10 @@ function BetNotices({
   )
 }
 
-interface TaskStatusProps {
-  loading: boolean
-  loadError: string | null
-  empty: boolean
-  compact?: boolean
-  searchActive?: boolean
-  view?: TaskView
-  onRetry: () => void
-  onResetFilters?: () => void
-  onCreate?: () => void
-  children: React.ReactNode
-}
-
-function TaskStatus({
-  loading,
-  loadError,
-  empty,
-  compact = false,
-  searchActive = false,
-  view = 'today',
-  onRetry,
-  onResetFilters,
-  onCreate,
-  children,
-}: TaskStatusProps) {
-  if (loading) {
-    return (
-      <div className="space-y-2" aria-label="Loading tasks">
-        {[0, 1, 2].slice(0, compact ? 2 : 3).map((item) => (
-          <div
-            key={item}
-            className="h-24 animate-pulse rounded-2xl border bg-muted/50"
-          />
-        ))}
-      </div>
-    )
-  }
-
-  if (loadError) {
-    return (
-      <div
-        role="alert"
-        className="rounded-2xl border border-destructive/30 bg-destructive/10 p-4"
-      >
-        <div className="flex gap-3">
-          <TriangleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
-          <div>
-            <p className="text-sm font-medium">Could not load tasks</p>
-            <p className="mt-1 text-sm text-muted-foreground">{loadError}</p>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={onRetry}
-              className="mt-3"
-            >
-              Retry
-            </Button>
-          </div>
-        </div>
-      </div>
-    )
-  }
-
-  if (empty) {
-    return (
-      <div className="rounded-2xl border border-dashed px-5 py-9 text-center">
-        <Inbox className="mx-auto size-8 text-muted-foreground/60" />
-        <p className="mt-3 text-sm font-medium">
-          {searchActive
-            ? 'No matching tasks'
-            : compact
-              ? 'No open tasks'
-              : `Nothing in ${TASK_VIEW_LABELS[view]}`}
-        </p>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {searchActive
-            ? 'Nothing here matches your search or priority filter.'
-            : view === 'completed'
-              ? 'Completed tasks will collect here.'
-              : view === 'upcoming'
-                ? 'Tasks due after today show up here.'
-                : view === 'no-date'
-                  ? 'Tasks without a due date wait here until they get one.'
-                  : 'Nothing is due today. Add a task when something needs doing.'}
-        </p>
-        {searchActive && onResetFilters ? (
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onResetFilters}
-            className="mt-4"
-          >
-            <X className="size-4" />
-            Clear search and filter
-          </Button>
-        ) : (
-          !compact &&
-          view !== 'completed' &&
-          onCreate && (
-            <Button type="button" onClick={onCreate} className="mt-4">
-              <Plus className="size-4" />
-              Add task
-            </Button>
-          )
-        )}
-      </div>
-
-    )
-  }
-
-  return children
+const EMPTY_VIEWS: Record<Exclude<TaskView, 'today'>, { title: string; text: string }> = {
+  upcoming: { title: 'Nothing planned ahead.', text: 'Tasks with a later date show up here.' },
+  'no-date': { title: 'Everything has a date.', text: 'Tasks without one wait here.' },
+  completed: { title: 'Nothing done yet.', text: 'Tasks you tick off collect here.' },
 }
 
 function MutationErrorBanner({

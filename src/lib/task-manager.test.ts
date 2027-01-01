@@ -2,13 +2,17 @@ import { describe, expect, it } from 'vitest'
 import { localDateKey, parseLocalDate } from '@/lib/dates'
 import type { ManagedTask } from './tasks'
 import {
+  completedOn,
+  completesTaskDay,
   countTaskViews,
-  filterTasks,
   formatTaskDate,
+  groupTasks,
   patchTaskLocally,
   removeTaskLocally,
+  searchTasks,
   sortTasks,
   taskViewForDate,
+  tasksDoneToday,
 } from './task-manager'
 
 function task(
@@ -78,7 +82,7 @@ describe('task manager grouping and filters', () => {
       'low',
     ])
 
-    const matching = filterTasks(
+    const matching = searchTasks(
       [
         task('6', {
           title: 'Write launch brief',
@@ -93,12 +97,79 @@ describe('task manager grouping and filters', () => {
           priority: 'low',
         }),
       ],
-      'today',
-      { search: 'positioning', priority: 'high' },
-      today
+      { search: 'positioning', priority: 'high' }
     )
 
     expect(matching.map((item) => item.id)).toEqual(['6'])
+  })
+
+  it('searches every view, done tasks last', () => {
+    expect(searchTasks(tasks, { search: 'task', priority: 'all' }).map((item) => item.id)).toEqual([
+      '2', '4', '3', '1', '5',
+    ])
+  })
+})
+
+describe('task groups', () => {
+  const today = '2026-07-25'
+  const ids = (groups: ReturnType<typeof groupTasks>) =>
+    groups.map((group) => [group.label, group.tasks.map((item) => item.id)])
+
+  it('puts overdue tasks first and by priority within each group', () => {
+    const tasks = [
+      task('1', { due_date: today, priority: 'low' }),
+      task('2', { due_date: today, priority: 'high' }),
+      task('3', { due_date: '2026-07-20' }),
+    ]
+    expect(ids(groupTasks(tasks, 'today', today, 'UTC'))).toEqual([
+      ['From earlier', ['3']],
+      ['Today', ['2', '1']],
+    ])
+    // On its own, today's list needs no heading.
+    expect(ids(groupTasks(tasks.slice(0, 2), 'today', today, 'UTC'))).toEqual([[null, ['2', '1']]])
+  })
+
+  it('splits what is ahead into tomorrow, the next days and later, by date', () => {
+    const tasks = [
+      task('1', { due_date: '2026-08-02', priority: 'high' }),
+      task('2', { due_date: '2026-08-01' }),
+      task('3', { due_date: '2026-07-28', priority: 'low' }),
+      task('4', { due_date: '2026-07-26' }),
+    ]
+    expect(ids(groupTasks(tasks, 'upcoming', today, 'UTC'))).toEqual([
+      ['Tomorrow', ['4']],
+      ['Next 7 days', ['3', '2']],
+      ['Later', ['1']],
+    ])
+  })
+
+  it('tells what was done today in the profile timezone', () => {
+    const tasks = [
+      // 01:30 on the 25th in Berlin, still the 24th in UTC.
+      task('1', { is_completed: true, updated_at: '2026-07-24T23:30:00Z' }),
+      task('2', { is_completed: true, updated_at: '2026-07-25T09:00:00Z', due_date: '2026-08-10' }),
+      task('3', { is_completed: true, updated_at: '2026-07-20T09:00:00Z' }),
+      task('4', { updated_at: '2026-07-25T09:00:00Z' }),
+    ]
+    expect(tasksDoneToday(tasks, today, 'Europe/Berlin').map((item) => item.id)).toEqual(['2', '1'])
+    expect(tasksDoneToday(tasks, today, 'UTC').map((item) => item.id)).toEqual(['2'])
+    expect(completedOn(tasks[3], 'UTC')).toBeNull()
+    expect(ids(groupTasks(tasks, 'completed', today, 'UTC'))).toEqual([
+      ['Today', ['2']],
+      ['Earlier', ['1', '3']],
+    ])
+  })
+
+  it('knows the check-off that leaves nothing open for today', () => {
+    const tasks = [
+      task('1', { due_date: today }),
+      task('2', { due_date: today, is_completed: true }),
+      task('3', { due_date: '2026-07-26' }),
+      task('4'),
+    ]
+    expect(completesTaskDay(tasks, '1', today)).toBe(true)
+    expect(completesTaskDay(tasks, '3', today)).toBe(false)
+    expect(completesTaskDay([...tasks, task('5', { due_date: '2026-07-01' })], '1', today)).toBe(false)
   })
 })
 

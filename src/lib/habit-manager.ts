@@ -91,3 +91,27 @@ export function patchHabitOptimistically(
     rollback: habits,
   };
 }
+
+/** How many days the dots in a habit's row look back, today included. */
+const RECENT_DAYS = 7;
+
+/**
+ * A habit's last days, oldest first and ending today, for the dots in its
+ * row. Days before it was created are left out: they were never missed. Empty
+ * when nothing was done in that time, because a row of hollow dots says
+ * nothing but that.
+ */
+export function recentHabitDays({
+  createdDate,
+  completionDates,
+  today,
+}: {
+  createdDate: string;
+  completionDates: ReadonlySet<string>;
+  today: string;
+}) {
+  const days = buildDateWindow(today, RECENT_DAYS)
+    .filter((date) => date >= createdDate || completionDates.has(date))
+    .map((date) => ({ date, done: completionDates.has(date) }));
+  return days.some((day) => day.done) ? days : [];
+}

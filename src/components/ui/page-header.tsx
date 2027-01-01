@@ -13,6 +13,8 @@ interface PageHeaderProps {
    * where the fixed navigation covers it on a phone.
    */
   actions?: React.ReactNode
+  /** Keep the actions beside the title on phones too, for a short title. */
+  inlineActions?: boolean
   className?: string
 }
 
@@ -28,12 +30,15 @@ export function PageHeader({
   eyebrow,
   description,
   actions,
+  inlineActions = false,
   className,
 }: PageHeaderProps) {
   return (
     <header
       className={cn(
-        "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
+        inlineActions
+          ? "flex items-start justify-between gap-3"
+          : "flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between",
         className
       )}
     >

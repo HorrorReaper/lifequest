@@ -7,6 +7,7 @@ import {
   moveHabit,
   moveHabitByOffset,
   patchHabitOptimistically,
+  recentHabitDays,
 } from "@/lib/habit-manager";
 import type { Habit, HabitLog } from "@/lib/types";
 
@@ -121,5 +122,37 @@ describe("habit manager state derivation", () => {
     });
     expect(restored.next[0].is_archived).toBe(false);
     expect(restored.rollback).toBe(archived.next);
+  });
+});
+
+describe("recentHabitDays", () => {
+  const today = "2026-08-09";
+
+  it("looks back seven days, oldest first", () => {
+    const days = recentHabitDays({
+      createdDate: "2026-07-01",
+      completionDates: new Set(["2026-08-02", "2026-08-03", "2026-08-09"]),
+      today,
+    });
+    expect(days.map((day) => day.date)).toEqual(buildDateWindow(today, 7));
+    expect(days.map((day) => day.done)).toEqual([true, false, false, false, false, false, true]);
+  });
+
+  it("leaves out the days before the habit existed", () => {
+    const days = recentHabitDays({
+      createdDate: "2026-08-08",
+      completionDates: new Set(["2026-08-08"]),
+      today,
+    });
+    expect(days).toEqual([
+      { date: "2026-08-08", done: true },
+      { date: "2026-08-09", done: false },
+    ]);
+  });
+
+  it("is empty when nothing was done in that time", () => {
+    expect(
+      recentHabitDays({ createdDate: "2026-07-01", completionDates: new Set(["2026-08-02"]), today: "2026-08-10" })
+    ).toEqual([]);
   });
 });

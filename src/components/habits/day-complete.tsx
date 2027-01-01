@@ -1,19 +1,17 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, type CSSProperties } from 'react'
 import { motion, useReducedMotion, type MotionProps } from 'framer-motion'
 import { Check } from 'lucide-react'
-import {
-  claimDayCompleteCelebration,
-  releaseDayCompleteCelebration,
-} from '@/lib/habit-day-complete'
+import { useDayCelebration } from '@/components/scene/use-day-celebration'
 import { cn } from '@/lib/utils'
 
-// The "all habits done" moment, shared by the dashboard's Habits section and
-// /habits: once the last habit of the day is ticked off, the check marks pop
-// one after another and turn green, the progress bar turns green, and the
-// count gives way to "All done today". The green stays for as long as the
-// day is complete; the wave plays once per day (see habit-day-complete.ts).
+// The "all habits done" moment on the dashboard's Habits section: once the
+// last habit of the day is ticked off, the check marks pop one after another
+// and turn green, the progress bar turns green, and the count gives way to
+// "All done today". The green stays for as long as the day is complete; the
+// wave plays once per day (see day-celebration.ts). /habits shares the
+// colour of the bar and the announcement.
 
 /** A done check mark while the whole day is done. */
 export const DAY_COMPLETE_CHECK_CLASS =
@@ -31,32 +29,17 @@ const WAVE_STEP_S = 0.09
 const CELEBRATION_MS = 2000
 
 /**
- * Whether the wave is playing, plus the two calls a check-in makes: `celebrate`
- * when it completes the day (it plays at most once per user and day), and
- * `cancel` when that check-in then fails to save.
+ * The day's celebration on the dashboard, which ends by itself once the wave
+ * has played. /habits plays the hiker's climb instead and ends it there.
  */
 export function useDayCompleteCelebration(userId: string, today: string) {
-  const [celebrating, setCelebrating] = useState(false)
-  // Whether this tab holds today's claim, so a failed save can give it back.
-  const claimed = useRef(false)
+  const { celebrating, celebrate, cancel, end } = useDayCelebration('habits', userId, today)
 
   useEffect(() => {
     if (!celebrating) return
-    const timer = setTimeout(() => setCelebrating(false), CELEBRATION_MS)
+    const timer = setTimeout(end, CELEBRATION_MS)
     return () => clearTimeout(timer)
-  }, [celebrating])
-
-  const celebrate = useCallback(() => {
-    if (!claimDayCompleteCelebration(userId, today)) return
-    claimed.current = true
-    setCelebrating(true)
-  }, [userId, today])
-
-  const cancel = useCallback(() => {
-    if (claimed.current) releaseDayCompleteCelebration(userId, today)
-    claimed.current = false
-    setCelebrating(false)
-  }, [userId, today])
+  }, [celebrating, end])
 
   return { celebrating, celebrate, cancel }
 }

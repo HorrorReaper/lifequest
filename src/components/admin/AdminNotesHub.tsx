@@ -33,7 +33,6 @@ import {
   Plus,
   RefreshCw,
   Save,
-  Search,
   Tag,
   X,
 } from 'lucide-react'
@@ -54,6 +53,7 @@ import {
 } from '@/lib/knowledge/wiki-links'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SearchInput } from '@/components/ui/search-input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { AdminPageHeader } from './AdminPageHeader'
@@ -736,15 +736,12 @@ export function AdminNotesHub({ userId, initialNoteId, returnHref }: { userId: s
                 <FolderPlus />
               </Button>
             </div>
-            <div className="relative mt-3">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                className="pl-9"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search notes"
-              />
-            </div>
+            <SearchInput
+              wrapperClassName="mt-3"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search notes"
+            />
           </div>
 
           <div className="rounded-[1.5rem] bg-card p-2 ring-1 ring-border">

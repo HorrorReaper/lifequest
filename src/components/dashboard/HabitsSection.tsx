@@ -9,6 +9,7 @@ import { createHabit, setHabitLogCompletion } from '@/lib/habits'
 import { applyHabitCheckInReward } from '@/lib/habit-check-in'
 import { useUserStore } from '@/lib/stores/user-store'
 import { openHabitsFirst, type DashboardHabit } from '@/lib/dashboard-habits'
+import { playTickSound } from '@/lib/check-sound'
 import { completesHabitDay } from '@/lib/habit-day-complete'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -104,6 +105,7 @@ export function HabitsSection({ userId, today, habits }: HabitsSectionProps) {
     setBusyId(habit.id)
     setError(null)
     // With the optimistic tick, so the wave starts on the tap itself.
+    if (completed) playTickSound()
     if (completesDay) dayComplete.celebrate()
     setCompletedIds((current) => {
       const next = new Set(current)

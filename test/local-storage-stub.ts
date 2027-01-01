@@ -2,7 +2,7 @@
 // implementation in this project's Vitest setup (throws/undefined without
 // --localstorage-file), so window.localStorage is unusable as-is. A minimal
 // in-memory stand-in keeps component tests self-contained rather than
-// changing shared Vitest config.
+// changing shared Vitest config. Returns what it holds, for tests that look inside.
 export function installLocalStorageStub() {
   const store = new Map<string, string>()
   Object.defineProperty(window, 'localStorage', {
@@ -14,4 +14,5 @@ export function installLocalStorageStub() {
       clear: () => store.clear(),
     },
   })
+  return store
 }

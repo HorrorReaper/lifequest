@@ -182,21 +182,52 @@ The priorities step offers the outcomes of the Weekly Plan in a "This week" row.
 
 ### Views and sorting
 
-Tasks are grouped into:
+`TaskManager` renders the whole page: header, views, rows and dialogs. The header says how many tasks are left for today, "Done for today", or the date on a day with nothing due. The views are underlined tabs (`ViewTabs` in `src/components/ui/view-tabs.tsx`) with the number of open tasks:
 
-- Today, including overdue incomplete tasks.
-- Upcoming.
-- No Date.
-- Completed.
+| View | Groups |
+| --- | --- |
+| Today | "From earlier" (overdue open tasks) and "Today", then "Done today" |
+| Upcoming | "Tomorrow", "Next 7 days", "Later", by date |
+| No date | One list; each row offers "Do today" |
+| Done | "Today" and "Earlier", latest first |
 
-Users can search title and description and filter by priority. Priority order is explicit: high, medium, then low.
+Apart from Upcoming and Done, tasks are ordered by priority: high, medium, low. The groups come from `groupTasks` in `src/lib/task-manager.ts`. An overdue task is not called overdue: its row says "From Dec 30".
+
+On a day with nothing due and nothing done, Today says so and offers up to three tasks without a date ("Waiting without a date"). After a finished day it offers none.
+
+The search button in the header opens the search field and the priority filter ("Any priority", "High", "Medium", "Low"). Searching looks through title and description of every task, in all views, open ones first (`searchTasks`); closing it clears both.
+
+### Rows
+
+A row (`src/components/tasks/TaskRow.tsx`) has the check circle, the task, and a "More for <title>" menu. Pressing the task opens the editor. The menu holds "Do today", "Move to tomorrow", "Bet coins", "Edit" and "Delete", each only where it applies; a done task has "Reopen" and "Delete" besides "Edit".
+
+Every open task shows its priority twice: a flag with the word and the colour of its circle (`src/components/tasks/task-priority.tsx`), so the colour is never the only sign. The row also shows the description on one line, the due date where no heading says it already, a bet, and "In today's plan" when today's plan has a block for the task (`plannedTaskIds`, read on the server page). Planning a task never changes its due date.
+
+The check circle is `CompletionToggle` (`src/components/ui/completion-toggle.tsx`): a single `role="checkbox"` button named "Complete <title>" or "Reopen <title>" with a 44px hit area. The Checkbox primitive it replaced paired its box with a hidden native input, which accessibility tooling listed as a second, unnamed checkbox.
+
+### Ticking off
+
+Ticking a task pops the circle, sends out a few leaves (`src/components/ui/check-burst.tsx`) and strikes the title through, with a short wooden knock. The row stays in place for that moment, then closes and the task moves to "Done today" (`src/components/ui/use-settling.ts`). Under reduced motion only the tick and the line show, and the row moves without closing. A note says "+5 XP", or "Task done" when it paid nothing, with "Undo" (on `/tasks` only, which mounts the `Toaster`).
+
+The sounds are synthesised in `src/lib/check-sound.ts`, so no file is loaded. They are on by default and switched off per device under [Settings](./core-app.md#settings) (`lifequest:check-sounds` in `localStorage`). The dashboard's Tasks and Habits sections play the same knock.
+
+### Finishing the day
+
+Ticking the last open task of the Today view, overdue ones included, plays a closing scene in place of the list: the user's avatar, in the gear worn, walks up a hill to the rising sun and throws up their arms, four notes sound, and the check circles of "Done today" turn green one after another. The page scrolls to it. "That was everything for today." stays as a still picture for the rest of the day, also after a reload. There is no overlay and no extra reward.
+
+- Only ticking starts it. Moving or deleting the last task does not, and neither does a tick while searching or in another view. Work never plays it.
+- It plays once per user and day (`src/lib/day-celebration.ts`, in `localStorage`), so unticking and reticking does not repeat it. If the tick fails to save, the claim is given back and the retry plays it.
+- Screen readers hear "All tasks for today are done" once, from a live region.
+- Under reduced motion the finished picture appears at once.
+
+The scene is `SummitCard` with `SummitScene` in `src/components/scene/`. `completesTaskDay` and `tasksDoneToday` in `src/lib/task-manager.ts` decide when a day is finished.
 
 ### Supported operations
 
 - Create and edit title, description, priority, and due date. The dialog asks for the title first; the description sits under a collapsed "Details (optional)" that opens by itself when the task already has one. The due date is four buttons, "Today", "Tomorrow", "Choose date" and "No date" (`DueDateField` in `src/components/tasks/DueDateField.tsx`, computed from the profile day passed in as `today`), with a line under them saying what will be saved ("Due tomorrow. Planning it into a day is separate."). Only "Choose date" shows the calendar, and it stays selected once pressed, also on a task already due today or tomorrow.
 - `/tasks?new=1` opens the create dialog directly (the quick action sheet's "Task").
 - Complete and reopen.
-- Defer an incomplete task to tomorrow (not while a bet runs on it).
+- Move an open task to today or tomorrow, with "Undo" (not while a bet runs on it).
 - Bet coins that a task gets done by its due date, see [Task bets](#task-bets).
 - Delete after confirmation.
 - Retry a failed mutation.
@@ -205,19 +236,15 @@ The editor uses a full-height sheet on mobile and a centered dialog on desktop.
 
 The popover is capped to the height Base UI measures as available (`--available-height`) and scrolls inside it, so in a short window (200 % zoom) the calendar stays on screen instead of flipping up past the top edge. The calendar popover is layered above the dialog on its positioned wrapper (`PopoverPrimitive.Positioner` in `src/components/ui/popover.tsx`, `z-[90]`), not only on the inner popup. With the layer on the popup alone, the wrapper stayed at the page's base layer: the calendar opened behind the task dialog and clicks on its days hit the dialog's priority buttons. Select, dropdown and tooltip positioners use the same layer. Below `sm` the field is the native date input.
 
-Each row has exactly one completion control, `CompletionToggle` (`src/components/ui/completion-toggle.tsx`): a single `role="checkbox"` button named "Complete <title>" or "Reopen <title>" with a 44px hit area. The Checkbox primitive it replaced paired its box with a hidden native input, which accessibility tooling listed as a second, unnamed checkbox. Rows show "Due today" / "Due Oct 30" / "Overdue · due …" and, separately, "In today's plan" when today's plan has a block for the task (`plannedTaskIds`, read on the server page). Planning a task never changes its due date.
-
-With a search or priority filter active, a line shows "Showing N of M tasks in <view>" with "Clear search and filter", and an empty result says "Nothing here matches your search or priority filter" with the same button. An empty view without filters says what belongs there and offers "Add task".
-
 ### Dates
 
 Task due dates are stored as `YYYY-MM-DD`. Helpers parse date-only values at local noon so that neither a positive nor a negative UTC offset can shift them into an adjacent day.
 
-`taskViewForDate`, `filterTasks`, and `countTaskViews` take the current day as a required argument, and `TaskManager` receives it as a prop resolved from the profile timezone on the server. Do not reintroduce a `localDateKey()` default: it silently swaps the profile day for the device day, which is how the Today column used to roll over at a different moment than the dashboard and habits.
+`taskViewForDate`, `groupTasks`, `tasksDoneToday`, `completesTaskDay`, and `countTaskViews` take the current day as a required argument, and `TaskManager` receives it as a prop resolved from the profile timezone on the server. Do not reintroduce a `localDateKey()` default: it silently swaps the profile day for the device day, which is how the Today column used to roll over at a different moment than the dashboard and habits.
 
 ### Mutation behavior and XP
 
-Task mutations use locks to prevent repeated submission, optimistic updates where helpful, rollback on failure, and visible error/retry state.
+Task mutations use locks to prevent repeated submission, optimistic updates where helpful, rollback on failure, and a visible error with "Retry". The loading placeholder shows only for the first load; the reload after a change is silent, so the list stays in place, and a failed reload keeps the list that is there.
 
 Completing an ordinary task awards 5 XP once, through `completeTaskWithReward` in `src/lib/tasks.ts` wherever a check-off is offered (task list, dashboard section, Next up). Reopening keeps the XP, and completing again does not pay twice. The client checks for an existing `xp_events` row with the task as its source before applying the reward. Create dialogs guard submit with a ref set before the first `await`, so a double tap creates one task. This check and the subsequent writes are not one atomic RPC, so the database remains the correct place for any future stronger idempotency guarantee.
 
@@ -228,10 +255,10 @@ The public task manager deliberately exposes only durable basic fields. Project 
 A user can stake coins that an open task gets done by the end of its due day, in the profile timezone. Done in time pays back twice the stake. Tables, functions and triggers are in `supabase/migrations/20261119120000_task_bets.sql`; the client side is `src/lib/task-bets.ts`, `TaskBetDialog.tsx` and `TaskManager.tsx` in `src/components/tasks/`.
 
 - **Where.** On the user's own task lists (`/tasks` and the dashboard's task list), where tasks earn rewards. Not in Work (`projectId` set or `awardCompletionXp` off).
-- **Which tasks.** Open, due today or later, and never bet on before (`canBetOn`). Such a task shows a "Bet" action (amber, coin icon) next to "Tomorrow".
-- **Placing.** "Bet" opens `TaskBetDialog`: "Bet on this task", the task and its deadline ("by the end of today" or of its date), a stake from 1 to 20 coins with − and + buttons and "5 coins", "10 coins", "20 coins", "If done in time +N coins", "Your coins" and a line on losing ("If it is not done by then, or the task is deleted, the stake is gone. The due date is locked while the bet runs."). The stake starts at 10, or at the balance when that is lower. More than the balance shows "Not enough coins for this bet." and disables "Bet N coins". `place_task_bet` checks everything again on the server and takes the stake from `city_states.coins`; a refusal shows its reason in the dialog (`PLACE_BET_MESSAGES`: stake, task gone, already done, no date or past, "This task already had its bet.", "That makes 3 bets today. Try again tomorrow.", not enough coins). The new balance goes to the top bar (`setCoins`).
-- **Running.** The row shows "Bet 20 · win 40" and no "Tomorrow". The editor disables the due date with "The due date is locked while a bet runs on this task.", and the database refuses any due date change for a task with an open bet (`bet:due_date_locked`, shown in those words).
-- **Won.** Completing the task on or before its due day settles the bet in the same database update (trigger `tasks_settle_bet_on_completion`) and pays twice the stake. Completing it later loses. The badge then reads "Won 40" or "Lost 20".
+- **Which tasks.** Open, due today or later, and never bet on before (`canBetOn`). Such a task has "Bet coins" in its row menu.
+- **Placing.** "Bet coins" opens `TaskBetDialog`: "Bet on this task", the task and its deadline ("by the end of today" or of its date), a stake from 1 to 20 coins with − and + buttons and "5 coins", "10 coins", "20 coins", "If done in time +N coins", "Your coins" and a line on losing ("If it is not done by then, or the task is deleted, the stake is gone. The due date is locked while the bet runs."). The stake starts at 10, or at the balance when that is lower. More than the balance shows "Not enough coins for this bet." and disables "Bet N coins". `place_task_bet` checks everything again on the server and takes the stake from `city_states.coins`; a refusal shows its reason in the dialog (`PLACE_BET_MESSAGES`: stake, task gone, already done, no date or past, "This task already had its bet.", "That makes 3 bets today. Try again tomorrow.", not enough coins). The new balance goes to the top bar (`setCoins`).
+- **Running.** The row shows "Bet 20 · win 40", and its menu cannot move the task. The editor disables the due date with "The due date is locked while a bet runs on this task.", and the database refuses any due date change for a task with an open bet (`bet:due_date_locked`, shown in those words).
+- **Won.** Completing the task on or before its due day settles the bet in the same database update (trigger `tasks_settle_bet_on_completion`) and pays twice the stake. Completing it later loses. The row then reads "Won 40" or "Lost 20".
 - **Lost.** A bet whose due day has passed is lost the next time a task list loads (`settle_task_bets`). Deleting the task loses it too (`tasks_lose_bet_on_delete`); the bet keeps the task's title.
 - **Results.** `settle_task_bets` returns each settled bet once (`seen_at`). The task list calls it on load and right after a task with an open bet is completed, and shows "You won 40 coins on “…”." or "You lost 20 coins on “…”." in an amber notice until dismissed, with the balance updated.
 - **Against farming.** One bet per task, ever (a reopened task cannot be bet on again, and reopening keeps a win), and at most three new bets per local day. Completion is the user's own check-off, so a bet is a promise to oneself; the limits cap what a dishonest check-off can earn.
@@ -242,11 +269,15 @@ A user can stake coins that an open task gets done by the end of its due day, in
 
 ### Views
 
-- **Today** — active habits and today's completion.
-- **History** — active habits with historical context.
-- **Archived** — archived habits that can be restored.
+`HabitManager` renders the page: header, views and dialogs. The header says "N of M done today", "All done today", or the date while nothing is done. With the first check-in a progress bar opens under it.
 
-Each habit card shows its icon, its name on up to two lines, "Daily", and either the current streak or, before its first check-in, "Ready for its first check-in". The check-in control is a single `role="checkbox"` button ("Check in <name> today" / "Undo check-in for <name> today"); done is always the filled primary circle with a tick, whatever the habit's colour, and turns green only while the whole day is done (see [All habits done](#all-habits-done)).
+- **Today** lists the open habits, and under "Done today" the ones checked off.
+- **History** shows one day at a time: fourteen days as buttons, older ones through the date field. The heading counts what was done that day ("Dec 31: 4 of 6 done").
+- **Archived habits** is in the "More options" menu beside "Add habit" and lists paused habits with "Restore".
+
+A row (`src/components/habits/HabitRow.tsx`) shows the check circle, the icon and the name on up to two lines. On Today it also shows the last seven days as dots, with today as a ring until it is done, and from two days on the streak ("9 days"). Days before the habit was created have no dot. A habit with nothing done in that time shows neither: no row of empty dots, no zero (`recentHabitDays` in `src/lib/habit-manager.ts`).
+
+The check circle is the same `CompletionToggle` as on [Tasks](#rows), named "Check in <name> today" or "Undo check-in for <name> today", with the day in place of "today" in History. Done is always the filled primary circle with a tick, whatever the habit's colour, and turns green only while the whole day is done (see [All habits done](#all-habits-done)). Checking in plays the same leaves and knock as a task, and the row moves to "Done today" once its tick has played ([Ticking off](#ticking-off)). In History the row stays where it is.
 
 "Add habit" is a button in the page header (`PageHeader` in `src/components/ui/page-header.tsx`). It used to float at the bottom of the list, where on a phone the fixed navigation covered it and took its taps. `/habits?new=1` opens the create dialog directly.
 
@@ -256,9 +287,9 @@ Each habit card shows its icon, its name on up to two lines, "Daily", and either
 - A "Daily habit" note: checked off once a day, and days before creation never count as missed. Habits are daily only for the first beta; flexible weekdays and weekly targets ("3× a week") are a later extension and are not offered.
 - Check or uncheck today.
 - Check a past, non-future day after the habit's creation date.
-- Reorder by dragging the card (on the Today tab): a long press (250 ms) on touch, so a normal swipe still scrolls, or a 6 px mouse drag. The grip handle on every card is the keyboard route (Space to pick up, arrows to move). The new order is saved as `sort_order`.
+- Reorder by dragging a row within its list on Today: a long press (250 ms) on touch, so a normal swipe still scrolls, or a 6 px mouse drag. "Change order" in the "More options" menu shows all habits in one list with a grip each, which is also the keyboard route (Space to pick up, arrows to move); "Done" leaves it. The new order is saved as `sort_order`.
 - The create dialog on `/habits` shows "Ideas for you" when the user said what they want help with: up to three habits they do not have yet; a tap fills in the form ([Personalization](./personalization.md)).
-- Tapping a card (anywhere but the check-in circle and the grip) opens it in `HabitEditorDialog`. In edit mode the dialog also links to the habit's stats page (`/habits/[habitId]`, "Details & stats") and offers "Archive habit". Archiving hands over to the existing confirmation dialog, so it stays two steps. The cards carry no separate edit/archive icons or up/down buttons.
+- Pressing a row (anywhere but the check circle) opens it in `HabitEditorDialog`. In edit mode the dialog also links to the habit's stats page (`/habits/[habitId]`, "Details & stats") and offers "Archive habit". Archiving hands over to the existing confirmation dialog, so it stays two steps. The rows carry no separate edit or archive icons.
 - Archive with confirmation. Long names wrap in the confirmation title and are clamped to two lines in the Archived list, clear of the Restore button. On a phone the editor's Save/Cancel footer sticks to the sheet's bottom edge and covers its padding, so the form never shows underneath it.
 - Restore.
 - Retry failed mutations after optimistic rollback.
@@ -275,15 +306,20 @@ The optional skill category set on a habit is copied onto its XP events, feeding
 
 ### All habits done
 
-Ticking off the last open habit of today, on `/habits` or in the dashboard's Habits section, plays a short wave: the check marks pop one after another from the top, each turning green as it is reached, the progress bar turns green, and the day's count ("2 of 3 done today" / "2 of 3 today") gives way to an "All done today" badge that pops in. Screen readers hear "All habits done today" once, from a live region. There is no overlay and no extra reward.
+Checking off the last open habit of today is celebrated on both surfaces, once per user and day.
 
-- "All" means every active (not archived) habit. A past day filled in from the History view does not count, and neither does a habit checked off anywhere else (routines, the journal's habit-tracker field, the chat).
-- The wave starts with the optimistic tick. If that check-in fails to save, the celebration is given back, so the retry plays it.
-- It plays once per user and day: the first completion claims the day in `sessionStorage`, shared by both surfaces, so unticking and reticking the last habit does not replay it. Without usable storage it plays on every completion rather than never.
-- The green end state (green check marks, on the dashboard also green-outlined rows, a green bar, "All done today") shows whenever every habit is done today, also after a reload, without the wave. Unticking a habit returns everything to normal.
-- Under reduced motion there is no pop; the colours change directly.
+- **On `/habits`** the hiker climbs to the sun in place of the open list, as on [Tasks](#finishing-the-day): "All habits done today." with "All 6 are checked off. See you tomorrow.". Once they are up, the check circles pop one after another from the top. The habits stay in one list in their own order, and the picture stays for the rest of the day.
+- **In the dashboard's Habits section** there is no scene. The check marks pop one after another, each turning green as it is reached, and the day's count gives way to an "All done today" badge that pops in.
 
-The decision and the once-a-day claim are in `src/lib/habit-day-complete.ts` (`completesHabitDay`, `claimDayCompleteCelebration`, `releaseDayCompleteCelebration`); the hook, the wave's motion props, the badge and the announcer that both surfaces use are in `src/components/habits/day-complete.tsx`.
+On both, the progress bar turns green, and screen readers hear "All habits done today" once, from a live region. There is no overlay and no extra reward.
+
+- "All" means every active (not archived) habit. A day filled in from History does not count, and neither does a habit checked off anywhere else (routines, the journal's habit-tracker field, the chat).
+- The first completion claims the day in `localStorage` (`src/lib/day-celebration.ts`), shared by both surfaces, so unticking and reticking the last habit does not replay it, and a day finished on the dashboard shows the still picture on `/habits`. Without usable storage it plays on every completion rather than never.
+- If the check-in fails to save, the claim is given back, so the retry plays it.
+- The green end state shows whenever every habit is done today, also after a reload. Unticking a habit returns everything to normal.
+- Under reduced motion there is no pop and no climb; the colours change directly.
+
+`completesHabitDay` in `src/lib/habit-day-complete.ts` decides when a check-in finishes the day. `useDayCelebration` in `src/components/scene/use-day-celebration.ts` runs the celebration for Tasks and Habits alike; the dashboard's wave and badge are in `src/components/habits/day-complete.tsx`.
 
 ### Timezone
 
