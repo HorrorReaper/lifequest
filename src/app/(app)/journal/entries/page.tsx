@@ -31,7 +31,7 @@ export default async function JournalEntriesPage() {
           value_json,
           insight_type,
           topic_tags,
-          template_fields(label)
+          template_fields(label, field_type, sort_order)
         )
       `
       )

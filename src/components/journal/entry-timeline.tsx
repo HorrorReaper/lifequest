@@ -2,39 +2,13 @@ import Link from 'next/link'
 import { Card } from '@/components/ui/card'
 import { IconTile } from '@/components/ui/icon-tile'
 import { formatDateOnly } from '@/lib/dates'
-import { JournalEntry, JournalResponse } from '@/lib/types'
+import { entryExcerpt } from '@/lib/entry-excerpt'
+import { JournalEntry } from '@/lib/types'
 import { BookOpenText, ChevronRight } from 'lucide-react'
 import { insightTypeLabel, isInsightType } from '@/lib/insights'
 
 interface EntryTimelineProps {
   entries: JournalEntry[]
-}
-
-function valueJsonPreview(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
-
-  const candidate = value as {
-    title?: unknown
-    note?: unknown
-    action_text?: unknown
-  }
-  const parts = [candidate.title, candidate.note, candidate.action_text]
-    .filter((part): part is string => typeof part === 'string' && part.trim().length > 0)
-    .map((part) => part.trim())
-
-  return parts[0] ?? null
-}
-
-function responsePreview(response: JournalResponse) {
-  if (response.value_text?.trim()) return response.value_text.trim()
-  return valueJsonPreview(response.value_json)
-}
-
-function entryPreview(entry: JournalEntry) {
-  return [...(entry.journal_responses ?? [])]
-    .sort((a, b) => (a.template_fields?.sort_order ?? 0) - (b.template_fields?.sort_order ?? 0))
-    .map(responsePreview)
-    .find((preview): preview is string => Boolean(preview))
 }
 
 export function EntryTimeline({ entries }: EntryTimelineProps) {
@@ -92,7 +66,7 @@ export function EntryTimeline({ entries }: EntryTimelineProps) {
                       day: 'numeric',
                     })}
                     {' · '}
-                    {entryPreview(entry) ?? 'A quiet reflection saved for this day.'}
+                    {entryExcerpt(entry.journal_responses) ?? 'A quiet reflection saved for this day.'}
                   </span>
                 </span>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { EntryTimeline } from '@/components/journal/entry-timeline'
-import type { JournalEntry, JournalResponse } from '@/lib/types'
+import type { JournalEntry, JournalResponse, TemplateField } from '@/lib/types'
 
 function response(overrides: Partial<JournalResponse> = {}): JournalResponse {
   return {
@@ -16,6 +16,7 @@ function response(overrides: Partial<JournalResponse> = {}): JournalResponse {
     topic_tags: [],
     insight_marked_at: null,
     insight_is_favorite: false,
+    template_fields: { field_type: 'textarea', sort_order: 1 } as TemplateField,
     ...overrides,
   }
 }
