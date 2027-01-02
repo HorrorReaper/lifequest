@@ -13,6 +13,10 @@ const { routerPush } = vi.hoisted(() => ({ routerPush: vi.fn() }))
 const scrollTo = vi.fn()
 const insertedTables: string[] = []
 const inserted: Array<{ table: string; payload: unknown }> = []
+const upserted: Array<{ table: string; payload: unknown }> = []
+const updated: Array<{ table: string; payload: unknown }> = []
+/** Rows a list read returns, by table. */
+const listResults: Record<string, unknown[]> = {}
 
 vi.mock('next/font/google', () => ({ Fraunces: () => ({ variable: 'display' }) }))
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => fakeClient() }))
@@ -50,18 +54,20 @@ function fakeClient() {
     auth: { getUser: async () => ({ data: { user: { id: 'user-1' } } }) },
     from(table: string) {
       const builder: Record<string, unknown> = {}
-      for (const method of ['select', 'insert', 'update', 'delete', 'upsert', 'eq', 'in']) {
+      for (const method of ['select', 'insert', 'update', 'delete', 'upsert', 'eq', 'in', 'order']) {
         builder[method] = (payload: unknown) => {
           if (method === 'insert') {
             insertedTables.push(table)
             inserted.push({ table, payload })
           }
+          if (method === 'upsert') upserted.push({ table, payload })
+          if (method === 'update') updated.push({ table, payload })
           return builder
         }
       }
       builder.single = async () => ({ data: singleResults[table] ?? null, error: null })
       builder.then = (resolve: (value: unknown) => unknown) =>
-        Promise.resolve({ data: [], error: null }).then(resolve)
+        Promise.resolve({ data: listResults[table] ?? [], error: null }).then(resolve)
       return builder
     },
   }
@@ -157,6 +163,10 @@ beforeEach(() => {
   requestNotionSync.mockReset()
   requestCalendarSync.mockReset()
   insertedTables.length = 0
+  inserted.length = 0
+  upserted.length = 0
+  updated.length = 0
+  for (const table of Object.keys(listResults)) delete listResults[table]
   routerPush.mockClear()
   scrollTo.mockClear()
   window.scrollTo = scrollTo as unknown as typeof window.scrollTo
@@ -509,6 +519,189 @@ describe('EntryForm Google Calendar sync', () => {
     await save()
     expect(await screen.findByText('Reflection saved')).toBeTruthy()
     expect(requestCalendarSync).not.toHaveBeenCalled()
+  })
+})
+
+describe('EntryForm side effects of an edit', () => {
+  type Responses = React.ComponentProps<typeof EntryForm>['existingResponses']
+
+  function field(id: string, field_type: string, config = {}) {
+    return { ...numberField, id, field_type, label: id, config } as TemplateField
+  }
+
+  function stored(values: Record<string, unknown>) {
+    return Object.fromEntries(
+      Object.entries(values).map(([id, value_json]) => [id, { field_id: id, value_json }])
+    ) as unknown as Responses
+  }
+
+  function renderEdit(fields: TemplateField[], values: Record<string, unknown>) {
+    renderForm({
+      fields,
+      existingEntryId: 'entry-old',
+      existingResponses: stored(values),
+      entryDate: '2026-10-20',
+    })
+  }
+
+  const rowsOf = (writes: typeof inserted, table: string) =>
+    writes.filter((write) => write.table === table).flatMap((write) => write.payload)
+
+  const tasksField = field('field-tasks', 'tasks')
+  const savedTask = { tempId: 't1', title: 'Call the bank', priority: 'medium', due_date: null }
+
+  function addTask(title: string) {
+    fireEvent.change(screen.getByPlaceholderText('Add a task...'), { target: { value: title } })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+  }
+
+  it('creates no task again when the entry is only saved', async () => {
+    renderEdit([tasksField], { 'field-tasks': [savedTask] })
+    await save()
+
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(rowsOf(inserted, 'tasks')).toEqual([])
+  })
+
+  it('creates only the task that was added in the edit', async () => {
+    renderEdit([tasksField], { 'field-tasks': [savedTask] })
+    addTask('Book the dentist')
+    await save()
+
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(rowsOf(inserted, 'tasks')).toEqual([
+      expect.objectContaining({ title: 'Book the dentist', entry_id: 'entry-old' }),
+    ])
+  })
+
+  it('creates the tasks of a new entry once, also when saving is retried', async () => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const profile = singleResults.profiles
+    // The profile is read after the tasks are stored: without it the save fails.
+    Object.defineProperty(singleResults, 'profiles', {
+      configurable: true,
+      get: () => {
+        throw new Error('offline')
+      },
+    })
+    try {
+      renderForm({ fields: [tasksField] })
+      addTask('Call the bank')
+      await save()
+      await screen.findByRole('alert')
+    } finally {
+      Object.defineProperty(singleResults, 'profiles', {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: profile,
+      })
+      consoleError.mockRestore()
+    }
+    await save()
+
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(rowsOf(inserted, 'tasks')).toHaveLength(1)
+  })
+
+  const habitsField = field('field-habits', 'habit_tracker', { showAll: true })
+  const habit = (id: string, name: string) => ({ id, name, emoji: '💧', is_archived: false })
+
+  it('leaves the habit logs alone when the selection did not change', async () => {
+    renderEdit([habitsField], { 'field-habits': ['h1'] })
+    await save()
+
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(rowsOf(upserted, 'habit_logs')).toEqual([])
+    expect(rowsOf(updated, 'habit_logs')).toEqual([])
+  })
+
+  it('logs a habit checked in an edit for the day of the entry', async () => {
+    listResults.habits = [habit('h1', 'Water'), habit('h2', 'Walk')]
+    renderEdit([habitsField], { 'field-habits': ['h1'] })
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Mark Walk complete' }))
+    await save()
+
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(rowsOf(upserted, 'habit_logs')).toEqual([
+      expect.objectContaining({ habit_id: 'h1', log_date: '2026-10-20' }),
+      expect.objectContaining({ habit_id: 'h2', log_date: '2026-10-20' }),
+    ])
+  })
+
+  it('unchecks the last habit of an entry', async () => {
+    listResults.habits = [habit('h1', 'Water')]
+    listResults.habit_logs = [{ habit_id: 'h1' }]
+    renderEdit([habitsField], { 'field-habits': ['h1'] })
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Mark Water incomplete' }))
+    await save()
+
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(rowsOf(updated, 'habit_logs')).toEqual([{ completed: false }])
+    expect(rowsOf(upserted, 'habit_logs')).toEqual([])
+  })
+
+  it('logs the habits of a new entry under the user day, not the browser one', async () => {
+    vi.setSystemTime(new Date('2026-11-01T12:30:00Z'))
+    renderForm({
+      fields: [habitsField],
+      existingResponses: stored({ 'field-habits': ['h1'] }),
+      timezone: 'Pacific/Kiritimati',
+    })
+    await save()
+
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    expect(rowsOf(upserted, 'habit_logs')).toEqual([
+      expect.objectContaining({ habit_id: 'h1', log_date: '2026-11-02' }),
+    ])
+  })
+
+  it('logs two habit fields together, so neither unchecks the other', async () => {
+    renderForm({
+      fields: [habitsField, field('field-habits-2', 'habit_tracker', { showAll: true })],
+      existingResponses: stored({ 'field-habits': ['h1'], 'field-habits-2': ['h2'] }),
+    })
+    fireEvent.click(screen.getByRole('button', { name: /continue|next/i }))
+    await save()
+
+    expect(await screen.findByText('Reflection saved')).toBeTruthy()
+    const writes = upserted.filter((write) => write.table === 'habit_logs')
+    expect(writes).toHaveLength(1)
+    expect(writes[0].payload).toEqual([
+      expect.objectContaining({ habit_id: 'h1' }),
+      expect.objectContaining({ habit_id: 'h2' }),
+    ])
+  })
+
+  const plannerField = field('field-plan', 'day_planner')
+  const plan = {
+    plan_date: '2026-10-21',
+    blocks: [
+      { id: 'b1', start_time: '09:00', end_time: '10:00', title: 'Write', category: 'deep_work' },
+    ],
+  }
+
+  it('keeps the day plan as it is when the entry holds the same plan', async () => {
+    renderEdit([plannerField], { 'field-plan': plan })
+    await save()
+
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(rowsOf(upserted, 'day_plans')).toEqual([])
+    expect(requestCalendarSync).not.toHaveBeenCalled()
+  })
+
+  it('stores the day plan when a block was added in the edit', async () => {
+    renderEdit([plannerField], { 'field-plan': plan })
+    fireEvent.change(screen.getByPlaceholderText('What will you do?'), {
+      target: { value: 'Review' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    await save()
+
+    expect(await screen.findByText('Changes saved')).toBeTruthy()
+    expect(rowsOf(upserted, 'day_plans')).toEqual([
+      expect.objectContaining({ plan_date: '2026-10-21', entry_id: 'entry-old' }),
+    ])
   })
 })
 

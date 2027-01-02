@@ -150,13 +150,21 @@ The existing final submission pipeline performs the following work as applicable
 2. Replace stored field responses when editing.
 3. Store the current response set.
 4. Synchronize structured learning fields to the learning library.
-5. Apply habit field check-ins.
-6. Create tasks emitted by task fields.
+5. Apply habit field check-ins for the day of the entry.
+6. Create the tasks that were added in task fields.
 7. Upsert day-plan data emitted by planner fields.
 8. Record entry XP and update profile progression.
 9. Update streak, streak-freeze, milestone, and streak-history state.
 
 Steps 8 and 9 run only for a new entry. Every entry is complete from its first save (drafts live in local storage), so saving an edit (`existingEntryId`) stores the changed responses and their side effects (steps 1 to 7) and keeps the entry's `xp_earned`, the profile XP and the streak as they were. The success screen then says "Changes saved" and shows no XP. Before this, an edit recorded the entry XP a second time and set `last_journal_date` to today, so editing an older entry kept a streak alive without a new entry.
+
+Steps 5 to 7 write only what the edit changed, because habits, tasks and plans can have moved on since the entry was written:
+
+- **Habits** are logged for the entry's date, not for the day of the edit, and only when the selection changed. Unchecking a habit, also the last one, sets the log this entry made to not completed. All habit fields of a template are logged together in one call of `logHabits` (`src/lib/habits.ts`), which unchecks what the entry logged and no longer lists.
+- **Tasks** are created once. A draft whose `tempId` was already stored with the entry is skipped, and so is one that an earlier, failed attempt to save the form created. Removing a task from the entry does not delete it from Tasks.
+- **Day plan** is stored only when the field differs from the saved answer, so an edit does not replace a plan that was changed in the planner in the meantime.
+
+Before this, every edit created the entry's tasks again, logged its habits for today and put its old day plan back.
 
 Morning and evening completion can award an additional daily bonus. Streak milestones award larger bonuses at configured thresholds, once on the day the milestone is reached; a further entry that day earns no second bonus (see [Gamification](./gamification.md#streaks)). A save that grows the streak also raises the streak celebration (see [Gamification](./gamification.md#streak-celebration)).
 
