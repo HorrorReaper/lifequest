@@ -35,9 +35,9 @@ vi.mock("@/lib/tasks", () => ({
   createTask: (...args: unknown[]) => createTask(...args),
 }));
 
-const recordStreakDay = vi.fn();
-vi.mock("@/lib/streak-day", () => ({
-  recordStreakDay: (...args: unknown[]) => recordStreakDay(...args),
+const recordPlannedDay = vi.fn();
+vi.mock("@/lib/plan-xp", () => ({
+  recordPlannedDay: (...args: unknown[]) => recordPlannedDay(...args),
 }));
 
 const requestCalendarSync = vi.fn();
@@ -76,7 +76,7 @@ const defaultProps = {
 beforeEach(() => {
   sessionStorage.clear();
   upsertDayPlan.mockResolvedValue({ id: "plan-1" });
-  recordStreakDay.mockResolvedValue({ streak: 1, xpEarned: 0, totalXp: 0, celebration: null });
+  recordPlannedDay.mockResolvedValue({ streak: 1, xpEarned: 0, totalXp: 0, celebration: null });
   vi.stubGlobal("scrollTo", vi.fn());
 });
 
@@ -126,6 +126,29 @@ describe("TodayPlanner", () => {
   /** Reopens the picker of a filled main focus, where its block length is. */
   const reopenMain = () =>
     fireEvent.click(screen.getByRole("button", { name: /Change your main focus/ }));
+
+  it("starts the first block after the current time when today is planned late", () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-07-25T14:32:00Z") });
+    try {
+      render(<TodayPlanner {...defaultProps} timezone="UTC" />);
+      pickMood();
+      next();
+      pickMainTask();
+      next();
+      expect(screen.getByLabelText(/^Write launch brief, 14:45 to/)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks a first plan only what matters and when, and says what it earns", () => {
+    render(<TodayPlanner {...defaultProps} flow="first" />);
+    expect(screen.getByRole("heading", { name: "What matters most today?" })).toBeTruthy();
+    expect(screen.getByText(/Step 1 of 2/)).toBeTruthy();
+    pickMainTask();
+    next();
+    expect(screen.getByRole("button", { name: "Save plan · +15 XP" })).toBeTruthy();
+  });
 
   it("marks the current time on the timeline of today's plan", () => {
     const today = new Date().toISOString().slice(0, 10);
@@ -255,7 +278,7 @@ describe("TodayPlanner", () => {
     pickMainTask();
     next();
     fireEvent.click(
-      screen.getByRole("button", { name: "Save plan" })
+      screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ })
     );
 
     await waitFor(() => expect(upsertDayPlan).toHaveBeenCalledTimes(1));
@@ -272,16 +295,16 @@ describe("TodayPlanner", () => {
     next();
     pickMainTask();
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
-    await waitFor(() => expect(recordStreakDay).toHaveBeenCalledTimes(1));
-    expect(recordStreakDay.mock.calls[0][1]).toEqual({
+    await waitFor(() => expect(recordPlannedDay).toHaveBeenCalledTimes(1));
+    expect(recordPlannedDay.mock.calls[0][1]).toEqual({
       userId: "user-1",
-      today: "2026-07-25",
-      sourceId: "plan-1",
+      date: "2026-07-25",
+      planId: "plan-1",
     });
     expect(upsertDayPlan.mock.invocationCallOrder[0]).toBeLessThan(
-      recordStreakDay.mock.invocationCallOrder[0]
+      recordPlannedDay.mock.invocationCallOrder[0]
     );
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
   });
@@ -289,13 +312,13 @@ describe("TodayPlanner", () => {
   it("celebrates a streak the saved plan grew, and shows the new length at once", async () => {
     useUserStore.setState({ currentStreak: 4, bestStreak: 4, pendingStreak: null, totalXp: 100 });
     const celebration = { from: 4, to: 5, usedFreeze: false, bonusXp: 0 };
-    recordStreakDay.mockResolvedValueOnce({ streak: 5, xpEarned: 0, totalXp: 100, celebration });
+    recordPlannedDay.mockResolvedValueOnce({ streak: 5, xpEarned: 0, totalXp: 100, celebration });
     render(<TodayPlanner {...defaultProps} />);
     pickMood();
     next();
     pickMainTask();
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
     await waitFor(() => expect(useUserStore.getState().pendingStreak).toEqual(celebration));
     expect(useUserStore.getState().currentStreak).toBe(5);
@@ -304,13 +327,13 @@ describe("TodayPlanner", () => {
 
   it("does not celebrate a save on a day that already counted", async () => {
     useUserStore.setState({ currentStreak: 7, bestStreak: 7, pendingStreak: null, totalXp: 150 });
-    recordStreakDay.mockResolvedValueOnce({ streak: 7, xpEarned: 0, totalXp: 150, celebration: null });
+    recordPlannedDay.mockResolvedValueOnce({ streak: 7, xpEarned: 0, totalXp: 150, celebration: null });
     render(<TodayPlanner {...defaultProps} />);
     pickMood();
     next();
     pickMainTask();
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
     expect(useUserStore.getState().pendingStreak).toBeNull();
@@ -318,14 +341,14 @@ describe("TodayPlanner", () => {
   });
 
   it("keeps the saved plan when the streak cannot be counted", async () => {
-    recordStreakDay.mockRejectedValueOnce(new Error("offline"));
+    recordPlannedDay.mockRejectedValueOnce(new Error("offline"));
     const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
     render(<TodayPlanner {...defaultProps} />);
     pickMood();
     next();
     pickMainTask();
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
     expect(screen.queryByText(/could not be saved/)).toBeNull();
@@ -657,7 +680,7 @@ describe("TodayPlanner", () => {
     expect(screen.getByRole("button", { name: /Change your main focus: Draft the pitch/ })).toBeTruthy();
 
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
     await waitFor(() => expect(upsertDayPlan).toHaveBeenCalledTimes(1));
     const saved = upsertDayPlan.mock.calls[0][2];
     expect(saved.notes).toContain("task-new");
@@ -758,7 +781,7 @@ describe("TodayPlanner", () => {
       screen.getByLabelText(/Write launch brief, \d\d:\d\d to \d\d:\d\d/)
     ).toBeTruthy();
     fireEvent.click(
-      screen.getByRole("button", { name: "Save plan" })
+      screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ })
     );
 
     await waitFor(() => expect(upsertDayPlan).toHaveBeenCalledTimes(1));
@@ -905,7 +928,7 @@ describe("TodayPlanner", () => {
     // The timeline is the last step: no day hours to set, no review after it.
     expect(screen.queryByRole("button", { name: "Edit day hours" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Next" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Save plan" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ })).toBeTruthy();
     expect(screen.queryByText(/scheduled/)).toBeNull();
     expect(screen.queryByText("Also today")).toBeNull();
     expect(screen.queryByText("Draft · not saved")).toBeNull();
@@ -1076,7 +1099,7 @@ describe("TodayPlanner", () => {
     expect(screen.getByLabelText("Lunch with Sam, 12:00 to 13:00")).toBeTruthy();
     expect(createTask).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
     await waitFor(() => expect(upsertDayPlan).toHaveBeenCalledTimes(1));
     expect(
       upsertDayPlan.mock.calls[0][2].blocks.find(
@@ -1107,9 +1130,13 @@ describe("TodayPlanner", () => {
     expect(within(dialog()).getByLabelText("Starts")).toHaveProperty("value", "10:00");
   });
 
-  it("shows the whole day from midnight, without day hours, a day-end reminder or a time summary", () => {
+  it("covers the whole day, with the free hours before the first block folded", () => {
     render(<TodayPlanner {...timelineProps} />);
     gotoTimeline();
+
+    // On a phone eight empty hours pushed the plan itself off the screen.
+    expect(screen.queryByLabelText("Add something between 00:00 and 08:00")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /00:00–08:00 · 8h free/ }));
 
     expect(screen.getByLabelText("Add something between 00:00 and 08:00")).toBeTruthy();
     expect(screen.getByLabelText("Add something between 11:45 and 23:59")).toBeTruthy();
@@ -1126,6 +1153,7 @@ describe("TodayPlanner", () => {
   it("draws a block as tall as it is long, and where it starts", () => {
     render(<TodayPlanner {...timelineProps} />);
     gotoTimeline();
+    fireEvent.click(screen.getByRole("button", { name: /00:00–08:00 · 8h free/ }));
 
     const px = (el: HTMLElement, prop: "height" | "top") =>
       Number.parseFloat(el.style[prop]);
@@ -1139,7 +1167,7 @@ describe("TodayPlanner", () => {
     expect(px(a, "height") / px(b, "height")).toBeCloseTo(60 / 45, 5);
     expect(px(b, "height")).toBeCloseTo(px(c, "height"), 5);
 
-    // The day opens at midnight, so the first block sits eight hours down and
+    // The day starts at midnight, so the first block sits eight hours down and
     // the others are offset by their real distance from it.
     expect(px(a, "top")).toBeCloseTo(8 * 60 * 1.2, 5);
     expect((px(b, "top") - px(a, "top")) / px(a, "height")).toBeCloseTo(75 / 60, 5);
@@ -1196,6 +1224,7 @@ describe("TodayPlanner", () => {
   it("previews only the hour it would offer, where the pointer is", () => {
     render(<TodayPlanner {...timelineProps} />);
     gotoTimeline();
+    fireEvent.click(screen.getByRole("button", { name: /00:00–08:00 · 8h free/ }));
 
     const gap = screen.getByLabelText("Add something between 11:45 and 23:59");
     // jsdom reports a zero-origin rect, so clientY is the offset from the top
@@ -1416,7 +1445,7 @@ describe("TodayPlanner", () => {
       expect(screen.getByText("All day: Holiday")).toBeTruthy();
       expect(screen.getByText("A block overlaps a calendar event.")).toBeTruthy();
 
-      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
       expect(upsertDayPlan).not.toHaveBeenCalled();
       expect(screen.getByRole("alert").textContent).toContain(
         "A block overlaps a calendar event. Choose “Space them out”, or move the block."
@@ -1427,7 +1456,7 @@ describe("TodayPlanner", () => {
       expect(screen.getByLabelText("Training, 11:45 to 12:30")).toBeTruthy();
       expect(screen.queryByText("A block overlaps a calendar event.")).toBeNull();
 
-      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
       await waitFor(() => expect(upsertDayPlan).toHaveBeenCalledTimes(1));
     });
 
@@ -1472,7 +1501,7 @@ describe("TodayPlanner", () => {
       });
       // A nudge elsewhere makes the plan dirty so Save is available.
       fireEvent.keyDown(screen.getByLabelText("Training, 11:00 to 11:45"), { key: "ArrowDown" });
-      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
       expect(upsertDayPlan).not.toHaveBeenCalled();
       expect(screen.getByRole("alert").textContent).toContain(
         "A block overlaps a calendar event."
@@ -1497,7 +1526,7 @@ describe("TodayPlanner", () => {
       key: "ArrowDown",
     });
     expect(screen.getByText("Unsaved changes")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
     await waitFor(() => expect(upsertDayPlan).toHaveBeenCalledTimes(1));
     expect(upsertDayPlan.mock.calls[0][2].blocks[0]).toMatchObject({
@@ -1515,7 +1544,7 @@ describe("TodayPlanner", () => {
     fireEvent.keyDown(screen.getByLabelText("Write launch brief, 08:00 to 09:00"), {
       key: "ArrowDown",
     });
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
     await waitFor(() => expect(screen.getByText(/Not saved\./)).toBeTruthy());
     expect(screen.getByText("Not saved")).toBeTruthy();
@@ -1535,7 +1564,7 @@ describe("TodayPlanner", () => {
     render(<TodayPlanner {...timelineProps} />);
     gotoTimeline();
 
-    const save = screen.getByRole("button", { name: "Save plan" });
+    const save = screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ });
     fireEvent.click(save);
     fireEvent.click(save);
     finish({});
@@ -1551,7 +1580,7 @@ describe("TodayPlanner", () => {
     gotoTimeline();
     reserveHabit("12:00");
 
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
     await waitFor(() =>
       expect(screen.getByText(/could not be saved/)).toBeTruthy()
     );
@@ -1704,7 +1733,7 @@ describe("TodayPlanner", () => {
     next();
     pickMainTask();
     next();
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
     expect(requestCalendarSync).toHaveBeenCalledTimes(1);
   });
@@ -1714,11 +1743,11 @@ describe("TodayPlanner", () => {
     upsertDayPlan.mockRejectedValueOnce(new Error("offline"));
     render(<TodayPlanner {...timelineProps} startAt="timeline" />);
     fireEvent.keyDown(screen.getByLabelText("Write launch brief, 08:00 to 09:00"), { key: "ArrowDown" });
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
     await waitFor(() => expect(screen.getByText(/Not saved\./)).toBeTruthy());
     expect(requestCalendarSync).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
     await waitFor(() => expect(screen.getByText(/Saved at/)).toBeTruthy());
     expect(requestCalendarSync).toHaveBeenCalledTimes(1);
     quiet.mockRestore();
@@ -1814,7 +1843,7 @@ describe("TodayPlanner flows", () => {
       expect(typeof metadata.planned_ahead_at).toBe("string");
       expect(metadata.ritual_completed_at).toBeNull();
       expect(metadata.outcomes[0].title).toBe("Ship the release");
-      expect(recordStreakDay).not.toHaveBeenCalled();
+      expect(recordPlannedDay).not.toHaveBeenCalled();
       expect(requestCalendarSync).toHaveBeenCalledTimes(1);
     });
 
@@ -1834,7 +1863,7 @@ describe("TodayPlanner flows", () => {
       fireEvent.keyDown(screen.getByLabelText("Write launch brief, 09:00 to 10:30"), {
         key: "ArrowDown",
       });
-      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
       await waitFor(() => expect(upsertDayPlan).toHaveBeenCalled());
       const metadata = savedMetadata();
@@ -1866,13 +1895,13 @@ describe("TodayPlanner flows", () => {
       expect(screen.getByText("Planned last night. Start your day with it, or adjust it first.")).toBeTruthy();
       expect(screen.getByText("Calm and focused")).toBeTruthy();
       expect(within(screen.getByRole("list", { name: "Timeline" })).getByText("Write launch brief")).toBeTruthy();
-      expect(screen.getByRole("button", { name: "Start my day" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /^Start my day( · \+15 XP)?$/ })).toBeTruthy();
     });
 
     it("Start my day confirms the plan with the new mood and gratitude and counts the streak", async () => {
       render(<TodayPlanner {...checkinProps} />);
       answerMoodAndGratitude();
-      fireEvent.click(screen.getByRole("button", { name: "Start my day" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Start my day( · \+15 XP)?$/ }));
 
       await waitFor(() => expect(push).toHaveBeenCalledWith("/dashboard"));
       expect(upsertDayPlan.mock.calls[0][2].plan_date).toBe("2026-07-25");
@@ -1882,7 +1911,7 @@ describe("TodayPlanner flows", () => {
       expect(metadata.gratitude).toEqual(["Sunshine"]);
       expect(typeof metadata.ritual_completed_at).toBe("string");
       expect(metadata.planned_ahead_at).toBe("2026-07-24T20:00:00.000Z");
-      expect(recordStreakDay).toHaveBeenCalledTimes(1);
+      expect(recordPlannedDay).toHaveBeenCalledTimes(1);
     });
 
     it("Adjust plan continues in the full ritual at the priorities and saves from the timeline", async () => {
@@ -1893,9 +1922,9 @@ describe("TodayPlanner flows", () => {
       expect(screen.getByRole("heading", { name: "Set your priorities" })).toBeTruthy();
       expect(screen.getByText(/Step 4 of 5/)).toBeTruthy();
       next();
-      fireEvent.click(screen.getByRole("button", { name: "Save plan" }));
+      fireEvent.click(screen.getByRole("button", { name: /^Save plan( · \+15 XP)?$/ }));
 
-      await waitFor(() => expect(recordStreakDay).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(recordPlannedDay).toHaveBeenCalledTimes(1));
       expect(typeof savedMetadata().ritual_completed_at).toBe("string");
     });
 

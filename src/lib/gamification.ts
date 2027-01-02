@@ -33,9 +33,15 @@ export function xpToNextLevel(xp: number): number {
 /*export function getXpProgress(xp: number): number {
   return (xp % 500) / 500
 }*/
+/**
+ * How far into the current level `xp` is. Level 1 starts at 0, not at
+ * xpForLevel(1): everyone is on it from the first point, so counting from 50
+ * left the bar empty for the first 50 XP and drew it full where it was not
+ * clamped.
+ */
 export function getXpProgress(xp: number): { current: number; next: number; pct: number } {
   const level = getLevel(xp);
-  const current = xpForLevel(level);
+  const current = level === 1 ? 0 : xpForLevel(level);
   const next = xpForLevel(level + 1);
   const pct = next === current ? 100 : Math.round(((xp - current) / (next - current)) * 100);
   return { current, next, pct };

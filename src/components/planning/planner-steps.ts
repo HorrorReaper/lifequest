@@ -33,14 +33,16 @@ export type PlanDay = "today" | "tomorrow";
 /**
  * Which steps the planner runs: the full ritual for today, the evening's
  * planning of tomorrow, or the morning check-in that confirms a plan made
- * the evening before.
+ * the evening before. `first` is today's plan for someone who has never
+ * planned a day: what matters and when, without the questions around it.
  */
-export type PlannerFlow = "today" | "tomorrow" | "checkin";
+export type PlannerFlow = "today" | "tomorrow" | "checkin" | "first";
 
 const FLOW_STEPS: Record<PlannerFlow, readonly PlannerStepId[]> = {
   today: PLANNER_STEP_IDS,
   tomorrow: ["intention", "priorities", "timeline"],
   checkin: ["mood", "gratitude", "overview"],
+  first: ["priorities", "timeline"],
 };
 
 export function plannerStepsFor(flow: PlannerFlow): readonly PlannerStepId[] {
@@ -48,7 +50,7 @@ export function plannerStepsFor(flow: PlannerFlow): readonly PlannerStepId[] {
 }
 
 export function isPlannerFlow(value: unknown): value is PlannerFlow {
-  return value === "today" || value === "tomorrow" || value === "checkin";
+  return typeof value === "string" && Object.hasOwn(FLOW_STEPS, value);
 }
 
 /** Only the exact string "tomorrow" plans tomorrow; anything else is today. */
@@ -105,8 +107,8 @@ export function resolvePlannerStep(value: unknown): PlannerStepId | null {
  * without one thing to be grateful for it stops at gratitude, and without a
  * main focus it stops at the priorities.
  *
- * Each flow asks for its own answers: tomorrow only a main focus, the
- * check-in a mood and one gratitude line.
+ * Each flow asks for its own answers: tomorrow and a first plan only a main
+ * focus, the check-in a mood and one gratitude line.
  */
 export function furthestStepFor(
   metadata: TodayPlanMetadata,
@@ -114,7 +116,7 @@ export function furthestStepFor(
 ): PlannerStepId {
   const main = metadata.outcomes.find((outcome) => outcome.role === "must_win");
   const hasMain = Boolean(main?.title.trim());
-  if (flow === "tomorrow") return hasMain ? "timeline" : "priorities";
+  if (flow === "tomorrow" || flow === "first") return hasMain ? "timeline" : "priorities";
   if (!metadata.mood) return "mood";
   if (gratitudeToSave(metadata.gratitude).length === 0) return "gratitude";
   if (flow === "checkin") return "overview";
@@ -138,18 +140,23 @@ export function earlierStep(
  * Tomorrow: the evening flow, on the timeline once that day has a plan.
  * Today: the check-in when the plan was made the evening before and is not
  * confirmed yet (unless the full ritual was asked for with `?step=ritual`),
- * the editor when the day has blocks, otherwise the full ritual.
+ * the editor when the day has blocks, otherwise the full ritual -- or the
+ * short one while nothing was ever planned, even when a link asks for the
+ * ritual: the welcome card does, and its reader is who the short one is for.
  */
 export function plannerEntryFor({
   day,
   metadata,
   blocks,
   requestedStep,
+  plannedBefore = true,
 }: {
   day: PlanDay;
   metadata: TodayPlanMetadata | null;
   blocks: readonly unknown[];
   requestedStep?: string;
+  /** Whether any other day was ever planned. */
+  plannedBefore?: boolean;
 }): { flow: PlannerFlow; startAt: "timeline" | undefined } {
   if (day === "tomorrow") {
     return { flow: "tomorrow", startAt: isPlanStarted(blocks, metadata) ? "timeline" : undefined };
@@ -159,6 +166,9 @@ export function plannerEntryFor({
       return { flow: "checkin", startAt: undefined };
     }
     if (blocks.length > 0) return { flow: "today", startAt: "timeline" };
+  }
+  if (!plannedBefore && !isPlanStarted(blocks, metadata)) {
+    return { flow: "first", startAt: undefined };
   }
   return { flow: "today", startAt: undefined };
 }

@@ -61,6 +61,7 @@ export async function TodayPlanScreen({
     templatesResult,
     entriesResult,
     planResult,
+    otherPlansResult,
   ] = await Promise.all([
     supabase
       .from("tasks")
@@ -106,6 +107,12 @@ export async function TodayPlanScreen({
       .eq("user_id", user.id)
       .eq("plan_date", planDate)
       .maybeSingle(),
+    supabase
+      .from("day_plans")
+      .select("plan_date")
+      .eq("user_id", user.id)
+      .neq("plan_date", planDate)
+      .limit(1),
   ]);
 
   // A failed read must not become an empty plan that can overwrite saved work.
@@ -182,6 +189,8 @@ export async function TodayPlanScreen({
     metadata: storedMetadata,
     blocks,
     requestedStep,
+    // A failed read counts as planned before: the full ritual is the safe one.
+    plannedBefore: Boolean(otherPlansResult.error) || (otherPlansResult.data ?? []).length > 0,
   });
 
   // Carry-over: the evening flow takes today's Evening Review focus and the
@@ -253,7 +262,8 @@ export async function TodayPlanScreen({
       // Tomorrow: the evening flow, on the timeline once it has a plan.
       // Today: the check-in for a plan made the evening before, the editor
       // for a day with blocks (the full ritual is `?step=ritual`), otherwise
-      // the ritual from the start. See plannerEntryFor.
+      // the ritual from the start, or its short form for a first plan. See
+      // plannerEntryFor.
       startAt={entry.startAt}
 
     />

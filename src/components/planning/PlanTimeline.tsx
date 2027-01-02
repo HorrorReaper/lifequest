@@ -166,13 +166,19 @@ export function PlanTimeline({
   const [dragging, setDragging] = useState<string | null>(null);
   const [dragOrigin, setDragOrigin] = useState<DragOrigin | null>(null);
   const [preview, setPreview] = useState<GapPreview | null>(null);
-  // Open by default: the whole day at scale is what someone planning it came
-  // to see. Long stretches of free time can still be folded away.
-  const [showFullDay, setShowFullDay] = useState(true);
+  // "day", the default, draws everything at scale except the free hours before
+  // the first block: on a phone they pushed the day itself off the screen.
+  // "full" opens those too, "compact" folds every long free stretch.
+  const [view, setView] = useState<"day" | "full" | "compact">("day");
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set());
 
   const { startMinutes, endMinutes } = timelineWindow(blocks, dayStart, dayEnd, fixedEvents);
   const gaps = findTimelineGaps(blocks, startMinutes, endMinutes, fixedEvents);
+  // Only ahead of something: with nothing planned it would fold the whole day.
+  const leadingGap =
+    gaps[0]?.startMinutes === startMinutes && gaps[0].endMinutes < endMinutes
+      ? startMinutes
+      : null;
   const foldable = gaps.some(
     (gap) => gap.endMinutes - gap.startMinutes >= COMPRESS_FREE_MINUTES
   );
@@ -184,7 +190,10 @@ export function PlanTimeline({
       blocks,
       startMinutes,
       endMinutes,
-      (gapStart) => showFullDay || expanded.has(gapStart),
+      (gapStart) =>
+        view === "full" ||
+        (view === "day" && gapStart !== leadingGap) ||
+        expanded.has(gapStart),
       fixedEvents
     );
   const height = segmentsHeight(segments);
@@ -434,7 +443,7 @@ export function PlanTimeline({
       }`
     : "";
 
-  const anyOpened = showFullDay || expanded.size > 0;
+  const anyOpened = view !== "compact" || expanded.size > 0;
 
   return (
     // The day gets a surface of its own -- the one card on the step -- so
@@ -453,10 +462,10 @@ export function PlanTimeline({
             variant="ghost"
             onClick={() => {
               if (anyOpened) {
-                setShowFullDay(false);
+                setView("compact");
                 setExpanded(new Set());
               } else {
-                setShowFullDay(true);
+                setView("full");
               }
             }}
             className="-mr-2 shrink-0 text-muted-foreground"

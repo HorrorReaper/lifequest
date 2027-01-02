@@ -155,6 +155,9 @@ export interface TodayPlanBlockProblems {
   fixedOverlapBlockIds: string[];
 }
 
+/** What confirming a day's plan earns, once per day. */
+export const DAILY_PLAN_XP = 15;
+
 export function createDefaultTodayPlanMetadata(): TodayPlanMetadata {
   return {
     version: 1,
@@ -1353,10 +1356,17 @@ function defaultId() {
 export function buildTodayPlanSchedule({
   blocks,
   metadata,
+  nowMinutes,
   idFactory = defaultId,
 }: {
   blocks: DayPlanBlock[];
   metadata: TodayPlanMetadata;
+  /**
+   * The current minute of the day when the planned day is today. New blocks
+   * start after it, so a plan made at 15:00 does not begin at 08:00. Blocks
+   * that already have a time keep it. Leave out for any other day.
+   */
+  nowMinutes?: number;
   idFactory?: () => string;
 }): DayPlanBlock[] {
   // A priority's block follows the priority. Going back to swap the main
@@ -1386,6 +1396,9 @@ export function buildTodayPlanSchedule({
   // The first generated block may begin exactly when the day does; anything
   // after an existing block needs the transition gap and the grid.
   let cursor = next.length > 0 ? nextGridStart(latestEnd) : dayStart;
+  if (nowMinutes !== undefined && cursor <= nowMinutes) {
+    cursor = nextGridStart(nowMinutes);
+  }
 
   function append(
     title: string,
