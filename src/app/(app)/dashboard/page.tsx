@@ -55,6 +55,7 @@ import { EveningReviewPrompt } from '@/components/dashboard/EveningReviewPrompt'
 import { WeeklyReviewPrompt } from '@/components/dashboard/WeeklyReviewPrompt'
 import { WeeklyPlanPrompt } from '@/components/dashboard/WeeklyPlanPrompt'
 import { ThisWeekSection } from '@/components/dashboard/ThisWeekSection'
+import { WhenReadySection } from '@/components/dashboard/WhenReadySection'
 import { fetchWeeklyPlan, weeklyPlanHref } from '@/lib/weekly-plan'
 import { plannedWeekStart, weeklyEntryExists, weeklyPlanExists } from '@/lib/weekly-rituals'
 import {
@@ -629,7 +630,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         />
 
         {shows('this_week') && (
-          <ThisWeekSection week={weekPlan} planHref={weeklyPlanHref(rituals.weekly_plan, today)} />
+          <ThisWeekSection week={weekPlan} />
         )}
 
         {shows('today_plan') && (
@@ -662,7 +663,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         ))}
 
 
-        {shows('goals') && (
+        {shows('goals') && activeGoals.length > 0 && (
           // scroll-mt clears the sticky top bar when #goals is the target.
           <div id="goals" className="scroll-mt-20">
             <GoalsDashboardWidget
@@ -720,6 +721,20 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             activeCustom={activeCustomQuests}
           />
         )}
+
+        {/* Sections with nothing in them yet, as one short list instead of
+            an empty card each. Hidden sections are not offered here either. */}
+        <WhenReadySection
+          userId={user.id}
+          weekPlanHref={
+            shows('this_week') && weekPlan.state === 'open'
+              ? weeklyPlanHref(rituals.weekly_plan, today)
+              : null
+          }
+          offerGoal={shows('goals') && activeGoals.length === 0}
+          offerMetric={shows('scorecard') && metrics.length === 0}
+          goalFormRequested={openGoalForm}
+        />
 
         <p className="flex flex-wrap items-center justify-center gap-x-2 pt-2 text-sm text-muted-foreground">
           Something unclear or not working?

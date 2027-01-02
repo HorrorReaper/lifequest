@@ -4,11 +4,11 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Archive, CheckCircle2, Loader2, Plus, Sparkles, Target } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
-import { createGoal, GOAL_CATEGORIES, updateGoalStatus } from '@/lib/goals'
+import { GOAL_CATEGORIES, updateGoalStatus } from '@/lib/goals'
 import { createCustomQuest } from '@/lib/quests'
 import type { Goal, GoalCategory } from '@/lib/types'
 import { Button } from '@/components/ui/button'
-import { GoalEditorDialog, type GoalEditorValue } from '@/components/dashboard/GoalEditorDialog'
+import { GoalCreateDialog } from '@/components/dashboard/GoalCreateDialog'
 import { SectionAddButton } from '@/components/dashboard/SectionAddButton'
 import { cn } from '@/lib/utils'
 
@@ -61,8 +61,6 @@ export function GoalsDashboardWidget({
   const [goals, setGoals] = useState(initialGoals)
   // initiallyOpen comes from GOAL_FORM_HREF (e.g. a challenge's goals day).
   const [dialogOpen, setDialogOpen] = useState(initiallyOpen)
-  const [creating, setCreating] = useState(false)
-  const [createError, setCreateError] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
   const [generatingGoalId, setGeneratingGoalId] = useState<string | null>(null)
   const [addingSuggestionKey, setAddingSuggestionKey] = useState<string | null>(null)
@@ -70,30 +68,7 @@ export function GoalsDashboardWidget({
   const [error, setError] = useState<string | null>(null)
 
   function openDialog() {
-    setCreateError(null)
     setDialogOpen(true)
-  }
-
-  async function handleCreate(value: GoalEditorValue) {
-    setCreating(true)
-    setCreateError(null)
-
-    try {
-      const goal = await createGoal(supabase, userId, {
-        title: value.title,
-        why: value.why,
-        category: value.category,
-        target_date: value.targetDate || null,
-      })
-      setGoals((current) => [goal, ...current])
-      setDialogOpen(false)
-      router.refresh()
-    } catch (err) {
-      console.error('Failed to create goal:', err)
-      setCreateError('Could not create this goal. Please try again.')
-    } finally {
-      setCreating(false)
-    }
   }
 
   async function handleStatus(goal: Goal, status: 'completed' | 'archived') {
@@ -314,12 +289,11 @@ export function GoalsDashboardWidget({
         </ul>
       )}
 
-      <GoalEditorDialog
+      <GoalCreateDialog
         open={dialogOpen}
-        busy={creating}
-        error={createError}
         onOpenChange={setDialogOpen}
-        onSubmit={handleCreate}
+        userId={userId}
+        onCreated={(goal) => setGoals((current) => [goal, ...current])}
       />
     </div>
   )

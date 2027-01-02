@@ -11,7 +11,6 @@ import {
 import { cn } from '@/lib/utils'
 import { SectionHeadingLink } from '@/components/dashboard/ClickableSection'
 import { SectionAddButton } from '@/components/dashboard/SectionAddButton'
-import { MetricCreateLauncher } from '@/components/metrics/MetricCreateLauncher'
 import { MetricLogDialog } from '@/components/metrics/MetricLogDialog'
 
 interface ScorecardSectionProps {
@@ -135,13 +134,14 @@ function ScorecardRowItem({
  * A row's name and value open the metric page; the "+" opens the log dialog
  * (which writes from the client and refreshes the page). A metric with a
  * target also gets a progress bar and counts towards the "N of M met" total.
- * Without metrics the section shows the create-metric empty state, so new
- * users can find the feature.
+ * Nothing without metrics: the way to a first one is in WhenReadySection.
  *
  * Not a `ClickableSection`: a whole-section link cannot contain row links and
  * buttons. The heading is the link to the metrics list.
  */
 export function ScorecardSection({ rows, userId, today }: ScorecardSectionProps) {
+  if (rows.length === 0) return null
+
   const withTarget = rows.filter((row) => row.targetValue !== null)
 
   return (
@@ -162,17 +162,11 @@ export function ScorecardSection({ rows, userId, today }: ScorecardSectionProps)
         )}
       </div>
 
-      {rows.length === 0 ? (
-        <div className="mt-4">
-          <MetricCreateLauncher userId={userId} initiallyOpen={false} variant="empty" />
-        </div>
-      ) : (
-        <ul className="mt-4 space-y-3">
-          {rows.map((row) => (
-            <ScorecardRowItem key={row.metricId} row={row} userId={userId} today={today} />
-          ))}
-        </ul>
-      )}
+      <ul className="mt-4 space-y-3">
+        {rows.map((row) => (
+          <ScorecardRowItem key={row.metricId} row={row} userId={userId} today={today} />
+        ))}
+      </ul>
     </section>
   )
 }

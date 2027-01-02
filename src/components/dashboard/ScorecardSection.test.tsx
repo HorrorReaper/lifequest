@@ -30,20 +30,10 @@ function renderSection(rows: ScorecardRow[]) {
 afterEach(cleanup)
 
 describe('ScorecardSection', () => {
-  it('shows the empty state instead of nothing when there are no metrics', () => {
-    renderSection([])
+  it('renders nothing when there are no metrics', () => {
+    const { container } = renderSection([])
 
-    expect(screen.getByText('Track a number over time')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Create your first metric' })).toBeTruthy()
-    expect(screen.queryByText(/ met$/)).toBeNull()
-  })
-
-  it('opens the create dialog from the empty state', () => {
-    renderSection([])
-
-    fireEvent.click(screen.getByRole('button', { name: 'Create your first metric' }))
-
-    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(container.innerHTML).toBe('')
   })
 
   it('shows the latest value against the target', () => {
