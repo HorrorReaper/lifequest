@@ -7,6 +7,7 @@ import {
   isDailyPlanWindow,
   isRitualWindow,
   ritualDismissKey,
+  scheduledReminders,
 } from '@/lib/rituals'
 import { WEEKLY_PLAN_TEMPLATE_ID, WEEKLY_REVIEW_TEMPLATE_ID } from '@/lib/weekly-rituals'
 
@@ -171,5 +172,31 @@ describe('ritualDismissKey', () => {
   it('names the key by ritual and period', () => {
     expect(ritualDismissKey('evening_review', '2026-09-20')).toBe('lifequest-ritual-evening_review-dismissed-2026-09-20')
     expect(ritualDismissKey('weekly_plan', '2026-09-14')).toBe('lifequest-ritual-weekly_plan-dismissed-2026-09-14')
+  })
+})
+
+describe('scheduledReminders', () => {
+  const settings = {
+    ...DEFAULT_RITUAL_SETTINGS,
+    evening_review: { ...DEFAULT_RITUAL_SETTINGS.evening_review, templateId: 'tpl-evening' },
+  }
+
+  it('lists both reminders with the time they go out', () => {
+    expect(scheduledReminders(settings)).toEqual([
+      { kind: 'daily_plan', time: '08:00' },
+      { kind: 'evening_review', time: '20:00' },
+    ])
+  })
+
+  it('leaves out a reminder the server would not send every day', () => {
+    const { daily_plan, evening_review } = settings
+    const evening = [{ kind: 'evening_review', time: '20:00' }]
+    const morning = [{ kind: 'daily_plan', time: '08:00' }]
+
+    expect(scheduledReminders({ daily_plan: { ...daily_plan, enabled: false }, evening_review })).toEqual(evening)
+    expect(scheduledReminders({ daily_plan: { ...daily_plan, reminderMinutes: null }, evening_review })).toEqual(evening)
+    expect(scheduledReminders({ daily_plan, evening_review: { ...evening_review, enabled: false } })).toEqual(morning)
+    expect(scheduledReminders({ daily_plan, evening_review: { ...evening_review, templateId: null } })).toEqual(morning)
+    expect(scheduledReminders({ daily_plan, evening_review: { ...evening_review, weekday: 4 } })).toEqual(morning)
   })
 })

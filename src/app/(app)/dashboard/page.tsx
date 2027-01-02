@@ -7,6 +7,7 @@ import { DashboardGreeting } from '@/components/dashboard/DashboardGreeting'
 import { TrailPageSpine } from '@/components/dashboard/TrailPageSpine'
 import { TodayPlanSection } from '@/components/dashboard/TodayPlanSection'
 import { NextUpCard } from '@/components/dashboard/NextUpCard'
+import { ReminderOfferCard } from '@/components/dashboard/ReminderOfferCard'
 import { FeedbackDialog } from '@/components/feedback/FeedbackDialog'
 import { isPlanDateStarted, plannedTaskIds } from '@/lib/day-plans'
 import { HabitsSection } from '@/components/dashboard/HabitsSection'
@@ -64,6 +65,7 @@ import {
   isRitualWindow,
   normalizeRitualSettings,
   ritualDismissKey,
+  scheduledReminders,
   type RitualSetting,
 } from '@/lib/rituals'
 import { MetricDashboardWidget } from '@/components/dashboard/MetricDashboardWidget'
@@ -170,15 +172,24 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const shows = (id: string) =>
     (id === 'goals' && openGoalForm) || isSectionVisible(sectionPrefs, id)
 
-  const [avatarState, { data: ritualRows }, streakGoal] = await Promise.all([
+  const [avatarState, { data: ritualRows }, streakGoal, { count: reminderDevices }] = await Promise.all([
     fetchAvatarState(supabase, user.id),
     // Which prompts run, when, and where they lead. Read on every load so an
     // admin's change at /admin/rituals is live on the next dashboard visit;
     // a missing or malformed row falls back to the code's defaults.
     supabase.from('ritual_settings').select('*'),
     fetchStreakGoal(supabase, user.id),
+    // A device row exists only while it has a reminder on.
+    supabase
+      .from('push_subscriptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', user.id),
   ])
   const rituals = normalizeRitualSettings(ritualRows)
+  // Reminders are offered once the first plan or entry is made, to someone
+  // who has none on any device. A failed count (null) offers nothing.
+  const offeredReminders =
+    profile.last_journal_date !== null && reminderDevices === 0 ? scheduledReminders(rituals) : []
 
   // Its own sequential await, so skipping it shortens the page load rather
   // than only the page.
@@ -592,6 +603,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           planTomorrow={planTomorrow}
           today={today}
         />
+        <ReminderOfferCard userId={user.id} reminders={offeredReminders} />
         <DailyPlanPrompt
           today={today}
           planCommitted={planCommitted || !dailyPlanWindow}

@@ -23,6 +23,10 @@ export interface PushPayload {
   tag?: string
 }
 
+/** Shown when the browser or the user refused the notification permission. */
+export const PUSH_BLOCKED_MESSAGE =
+  'Notifications are blocked for LifeQuest. Allow them in your browser or system settings, then try again.'
+
 const BASE64URL = /^[A-Za-z0-9_-]+={0,2}$/
 
 /**

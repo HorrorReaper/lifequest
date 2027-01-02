@@ -12,7 +12,7 @@ Opting in, the service worker, a test notification and both scheduled reminders 
 - Turning one on (`enablePush(reminder)` in `src/lib/push-client.ts`) asks for notification permission (from the tap, as browsers require), registers `/sw.js`, subscribes with the VAPID public key if the browser has no subscription yet, and stores it with `save_push_subscription(…, p_reminder)`, which adds that reminder to the device's row. A subscription this call created and could not store is undone, so a switch never shows on for a device the server does not know; one the other reminder already uses stays.
 - Turning one off while the other is on (`disableReminder`) only clears its column. Turning off the last one deletes the row and unsubscribes the browser (`disablePush`).
 - The switches read the device's row (`readReminders`): both show off while the browser has no subscription, no permission, or no row (another account took the endpoint over since).
-- This card is the only place to turn reminders on; onboarding does not ask about them.
+- Reminders are turned on here or through the one-time [offer on the dashboard](#the-offer-on-the-dashboard); they are turned off only here. Onboarding does not ask about them.
 - Devices opted in before the morning reminder existed have the evening review on and the morning reminder off.
 - While either is on, "Send test notification" calls `POST /api/push/test`, which pushes "Notifications work. …" to every device the user has opted in. Tapping it opens `/dashboard`.
 - The switch reads as on only when the browser has a subscription and permission is `granted`.
@@ -25,6 +25,21 @@ States the card explains instead of showing the switch:
 | No service worker, `PushManager` or `Notification` API | "This browser does not support notifications." |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` not set | The switch is disabled with "Push notifications are not configured on the server yet." |
 | Permission denied | How to allow notifications in the browser or system settings |
+
+### The offer on the dashboard
+
+`ReminderOfferCard` (`src/components/dashboard/ReminderOfferCard.tsx`) asks "Want a reminder tomorrow?" below Next up, because a new user rarely finds the switches in Settings. The dashboard offers it when both hold:
+
+- The user has made a first plan or entry (`profiles.last_journal_date` is set).
+- None of their devices has a reminder on (no row in `push_subscriptions`). If that count cannot be read, nothing is offered.
+
+It lists the reminders the server sends every day with the current ritual settings, with their time (`scheduledReminders` in `src/lib/rituals.ts`): "Plan your day" at the Daily Plan's reminder time and "Evening review" from that ritual's start. One that is switched off or has no template or time is left out.
+
+- Both switches start on. "Remind me" calls `enablePush` for each one left on, and only then does the browser ask for permission. Afterwards the card says "You will be reminded on this device." and is gone on the next load.
+- "Not now" hides it for good for this user in this browser (`lifequest-reminder-offer-dismissed-<user id>` in `localStorage`).
+- If the permission is refused, the card says how to allow notifications. It does not come back while they are blocked.
+- On an iPhone or iPad outside the home-screen app it shows how to install LifeQuest (`IosInstallHint`, shared with Settings) instead of the switches. The installed app has its own storage, so it makes the offer again there.
+- In a browser without notifications, or without a VAPID key, nothing shows.
 
 ## Service worker
 
@@ -141,4 +156,5 @@ Push needs a secure context. `localhost` counts as one in Chrome and Firefox; Sa
 - `src/app/api/push/reminders/route.test.ts`: cron secret, missing configuration, both claims and their payloads, GET from Vercel Cron, one claim failing while the other's reminders still go out, the old address.
 - `scripts/verify-push-reminders.mjs`: the three migrations against an in-memory PostgreSQL (PGlite): RLS on devices, moving a shared endpoint, per-reminder switches (adding one, a row needing one on, a moved browser starting over), who is due in the evening (window, timezone fallback, finished review, evening switch off) and in the morning (reminder time, committed plan, unreadable plan note, no reminder time), no second reminder the same day, disabled ritual, and that only the service role may claim. Run with `LIFEQUEST_PGLITE_MODULE` pointing at a separately installed `@electric-sql/pglite`.
 - `src/components/settings/PushReminderCard.test.tsx`: each switch on its own, off with the other still on and off for the last one, denied, state read from the server, iOS install hint, unsupported browser, missing key.
+- `src/components/dashboard/ReminderOfferCard.test.tsx`: both or one reminder turned on after the tap, "Not now" remembered, refused permission, a failed save tried again, the iPhone hint, and the cases that show nothing; `scheduledReminders` in `src/lib/rituals.test.ts`.
 - `src/components/admin/RitualsHub.test.tsx` and `src/lib/rituals.test.ts`: the Daily Plan's reminder time in the admin form and in `normalizeRitualSettings`.
