@@ -22,7 +22,6 @@ import { requestCalendarSync } from '@/lib/integrations/google-calendar/request-
 import { Button } from '@/components/ui/button'
 import { StepFlowShell } from '@/components/ui/step-flow-shell'
 import { logHabits } from "@/lib/habits";
-import { format } from "date-fns";
 import {
   JournalTemplate,
   TemplateField,
@@ -192,6 +191,21 @@ function learningValueFromField(value: FieldValue | undefined): LearningFieldVal
   }
 }
 
+/** The habits checked in any habit field, each once and in a stable order. */
+function completedHabitIds(fields: TemplateField[], values: Record<string, FieldValue>) {
+  const ids = fields
+    .filter((field) => field.field_type === 'habit_tracker')
+    .flatMap((field) => (values[field.id]?.value_json ?? []) as string[])
+  return [...new Set(ids)].sort()
+}
+
+function taskDraftIds(fields: TemplateField[], values?: Record<string, FieldValue>) {
+  return fields
+    .filter((field) => field.field_type === 'tasks')
+    .flatMap((field) => (values?.[field.id]?.value_json ?? []) as DraftTask[])
+    .map((task) => task.tempId)
+}
+
 function createInitialValues(
   fields: TemplateField[],
   existingResponses?: Record<string, FieldValue>
@@ -273,6 +287,11 @@ export function EntryForm({
   // updates that entry rather than creating a second one, and files its
   // metrics under the day the entry was saved on even if midnight has passed.
   const savedEntry = useRef<{ id: string; date: string } | null>(null)
+  // Drafts that already became tasks: those stored with an edited entry, and
+  // those of an earlier attempt to save this form. They are not created again.
+  const [createdTaskIds] = useState(
+    () => new Set(existingEntryId ? taskDraftIds(fields, existingResponses) : [])
+  )
 
   const fieldIds = useMemo(() => new Set(fields.map((field) => field.id)), [fields])
   // A metric whose source field is one of this template's fields is fed by
@@ -670,7 +689,29 @@ export function EntryForm({
         return
       }
 
+      // Habits belong to the day of the entry. All habit fields are logged
+      // together: logHabits unchecks what this entry logged and no longer
+      // lists, so one field at a time would undo the one before. An edit that
+      // leaves the selection alone writes nothing, because a habit may have
+      // been corrected on the habits page since.
+      const habitIds = completedHabitIds(fields, values)
+      const habitsChanged =
+        !existingEntryId ||
+        JSON.stringify(habitIds) !==
+          JSON.stringify(completedHabitIds(fields, existingResponses ?? {}))
+      // Without a selection there is only something to do for a stored entry.
+      if (habitsChanged && (habitIds.length > 0 || updatingEntry)) {
+        await logHabits(
+          supabase,
+          user.id,
+          entryId!,
+          entryDate ?? savedEntry.current?.date ?? today,
+          habitIds
+        )
+      }
+
       // 2) Find tasks fields and persist their tasks
+      const newTaskIds: string[] = []
       const taskInserts: Array<{
         user_id: string
         entry_id: string
@@ -681,36 +722,20 @@ export function EntryForm({
       }> = []
 
       for (const field of fields) {
-        if (field.field_type !== 'tasks' && field.field_type !== 'habit_tracker') continue
+        if (field.field_type !== 'tasks') continue
 
-        if (field.field_type === 'habit_tracker') {
-          const completedIds = (values[field.id]?.value_json ?? []) as string[]
-          if (completedIds.length === 0) continue
-
-          await logHabits(
-            supabase,
-            user.id,
-            entryId!,
-            format(new Date(), 'yyyy-MM-dd'),
-            completedIds
-          )
-
-          continue
-        }
-
-        if (field.field_type === 'tasks') {
-          const drafts = (values[field.id]?.value_json ?? []) as DraftTask[]
-          for (const t of drafts) {
-            if (!t.title?.trim()) continue
-            taskInserts.push({
-              user_id: user.id,
-              entry_id: entryId!,
-              field_id: field.id,
-              title: t.title,
-              priority: t.priority,
-              due_date: t.due_date,
-            })
-          }
+        const drafts = (values[field.id]?.value_json ?? []) as DraftTask[]
+        for (const t of drafts) {
+          if (!t.title?.trim() || createdTaskIds.has(t.tempId)) continue
+          newTaskIds.push(t.tempId)
+          taskInserts.push({
+            user_id: user.id,
+            entry_id: entryId!,
+            field_id: field.id,
+            title: t.title,
+            priority: t.priority,
+            due_date: t.due_date,
+          })
         }
       }
 
@@ -718,6 +743,7 @@ export function EntryForm({
         const taskClient = supabase as unknown as TaskInsertClient
         const { error: tasksError } = await taskClient.from('tasks').insert(taskInserts)
         if (tasksError) console.error('Failed to insert tasks:', tasksError)
+        else newTaskIds.forEach((id) => createdTaskIds.add(id))
       }
 
       // Persist any Day Planner fields
@@ -728,6 +754,15 @@ export function EntryForm({
           (values[field.id]?.value_json as { plan_date: string; blocks: DayPlanBlock[] } | null) ??
           null
         if (!planValue || !planValue.plan_date || (planValue.blocks?.length ?? 0) === 0) continue
+        // The day may have been replanned in the planner since this entry was
+        // written: an edit that did not touch the plan must not put it back.
+        if (
+          existingEntryId &&
+          JSON.stringify(planValue) ===
+            JSON.stringify(existingResponses?.[field.id]?.value_json ?? null)
+        ) {
+          continue
+        }
 
         await upsertDayPlan(supabase, user.id, {
           plan_date: planValue.plan_date,
