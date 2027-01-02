@@ -35,7 +35,9 @@ import {
 } from "@/lib/mood-reasons";
 import { TodayPriorities } from "@/components/planning/TodayPriorities";
 import { PlanGratitude } from "@/components/planning/PlanGratitude";
-import { recordStreakDay } from "@/lib/streak-day";
+import { dateInTimezone } from "@/lib/dates";
+import { minutesNowInTimezone } from "@/lib/jarvis/plan";
+import { recordPlannedDay } from "@/lib/plan-xp";
 import { useUserStore } from "@/lib/stores/user-store";
 import { PlanTimeline } from "@/components/planning/PlanTimeline";
 import {
@@ -62,6 +64,7 @@ import type {
 } from "@/lib/types";
 import {
   buildTodayPlanSchedule,
+  DAILY_PLAN_XP,
   createDefaultTodayPlanMetadata,
   findTodayPlanBlockProblems,
   gratitudeToSave,
@@ -221,10 +224,16 @@ const TOMORROW_TITLES: Partial<Record<PlannerStepId, string>> = {
   timeline: "Shape tomorrow",
 };
 
+/** The first plan opens on its priorities, so they ask rather than instruct. */
+const FIRST_TITLES: Partial<Record<PlannerStepId, string>> = {
+  priorities: "What matters most today?",
+};
+
 function stepCopy(flow: PlannerFlow, id: PlannerStepId) {
   const copy = STEP_COPY[id];
-  const title = flow === "tomorrow" ? TOMORROW_TITLES[id] ?? copy.title : copy.title;
-  return { ...copy, title };
+  const titles =
+    flow === "tomorrow" ? TOMORROW_TITLES : flow === "first" ? FIRST_TITLES : {};
+  return { ...copy, title: titles[id] ?? copy.title };
 }
 
 /**
@@ -797,6 +806,14 @@ export function TodayPlanner({
     return null;
   }
 
+  /** The current minute of the planned day; undefined unless that day is today. */
+  function minutesIntoPlannedDay() {
+    const zone = timezone ?? "UTC";
+    return dateInTimezone(new Date(), zone) === date
+      ? minutesNowInTimezone(Date.now(), zone)
+      : undefined;
+  }
+
   function goNext() {
     const error = validateCurrentStep();
     if (error) {
@@ -808,7 +825,11 @@ export function TodayPlanner({
     // times and only follows a changed choice.
     if (stepId === "priorities") {
       setBlocks((current) =>
-        buildTodayPlanSchedule({ blocks: current, metadata })
+        buildTodayPlanSchedule({
+          blocks: current,
+          metadata,
+          nowMinutes: minutesIntoPlannedDay(),
+        })
       );
     }
     setStepError(null);
@@ -928,14 +949,14 @@ export function TodayPlanner({
           parsedNotes.legacyNotes
         ),
       });
-      // A planned day counts for the streak like a journal entry. The plan
-      // is already saved at this point, so a failure here is logged and
+      // A planned day earns XP and counts for the streak like a journal
+      // entry. The plan is already saved at this point, so a failure here is logged and
       // does not undo or block it.
       try {
-        const settled = await recordStreakDay(supabase, {
+        const settled = await recordPlannedDay(supabase, {
           userId,
-          today: date,
-          sourceId: saved?.id ?? null,
+          date,
+          planId: saved?.id ?? null,
         });
         // The top bar and the celebration follow at once, as after a
         // journal entry. StreakOverlay lives in the app layout, so it opens
@@ -946,7 +967,7 @@ export function TodayPlanner({
         updateStreak(settled.streak);
         if (settled.celebration) notifyStreakExtended(settled.celebration);
       } catch (streakError) {
-        console.error("Failed to count the planned day for the streak", streakError);
+        console.error("Failed to count the planned day", streakError);
       }
       sessionStorage.removeItem(draftKey(userId, date));
       // The plan's blocks go to Google Calendar for an admin who connected it
@@ -1064,6 +1085,12 @@ export function TodayPlanner({
     setStep(plannerStepsFor("today").indexOf("priorities"));
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+
+  // Said before saving, as the journal does; a day confirmed earlier has
+  // already been paid for.
+  const reward = parsedNotes.metadata?.ritual_completed_at
+    ? ""
+    : ` · +${DAILY_PLAN_XP} XP`;
 
   const journalTitles = journalAnchorTitles(journals);
   const anchorOptions: TodayPlanAnchor[] = [
@@ -1190,12 +1217,12 @@ export function TodayPlanner({
       ) : flow === "checkin" ? (
         <Button type="button" size="lg" onClick={() => void startMyDay()} disabled={saving} className="h-12">
           <Check className="mr-1.5 size-4" />
-          {saving ? "Saving…" : saveError ? "Retry save" : "Start my day"}
+          {saving ? "Saving…" : saveError ? "Retry save" : `Start my day${reward}`}
         </Button>
       ) : (
         <Button type="button" size="lg" onClick={() => void commitPlan()} disabled={saving} className="h-12">
           <Check className="mr-1.5 size-4" />
-          {saving ? "Saving…" : saveError ? "Retry save" : "Save plan"}
+          {saving ? "Saving…" : saveError ? "Retry save" : `Save plan${reward}`}
         </Button>
       )}
     </>

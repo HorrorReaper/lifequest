@@ -1,14 +1,12 @@
 'use client'
 
 import { useUserStore } from '@/lib/stores/user-store'
-import { CITY_TIER_LABELS } from '@/lib/gamification'
 import { CelebrationOverlay } from '@/components/ui/celebration-overlay'
 
 export function LevelUpOverlay() {
   const pendingLevelUp = useUserStore((s) => s.pendingLevelUp)
   const pendingChallengeDay = useUserStore((s) => s.pendingChallengeDay)
   const pendingStreak = useUserStore((s) => s.pendingStreak)
-  const cityTier = useUserStore((s) => s.cityTier)
   const clearLevelUp = useUserStore((s) => s.clearLevelUp)
 
   // A challenge's last day, or a journal entry that extends the streak, can
@@ -22,8 +20,8 @@ export function LevelUpOverlay() {
       onClose={clearLevelUp}
       eyebrow="Level Up!"
       badge={pendingLevelUp}
-      title={CITY_TIER_LABELS[cityTier]}
-      subtitle="Your city is growing!"
+      title={`You reached level ${pendingLevelUp ?? ''}`.trim()}
+      subtitle="Every habit, plan and entry got you here."
     />
   )
 }

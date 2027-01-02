@@ -2,7 +2,7 @@
 
 import { useRouter } from 'next/navigation'
 import { motion, useReducedMotion } from 'framer-motion'
-import { Building2, Flame, ListChecks } from 'lucide-react'
+import { Backpack, Flame, ListChecks } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CountUp } from '@/components/ui/count-up'
 import {
@@ -42,9 +42,9 @@ const FIRST_ENTRY_STEPS = [
     description: 'Journaling daily is what builds your streak.',
   },
   {
-    icon: Building2,
-    title: 'Your city',
-    description: 'XP and coins from today are already waiting there.',
+    icon: Backpack,
+    title: 'Gear for your avatar',
+    description: 'Spend the coins you earn on your profile.',
   },
 ]
 

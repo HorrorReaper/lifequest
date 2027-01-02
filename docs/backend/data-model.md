@@ -137,7 +137,7 @@ Reward RPCs update the completion record, XP, and coins together.
 
 | Table | Purpose |
 | --- | --- |
-| `xp_events` | XP audit trail with source type/ID and optional `skill_category` |
+| `xp_events` | XP audit trail with source type/ID and optional `skill_category`; a confirmed daily plan is `daily_plan` with the `day_plans` id |
 | `streak_history` | Date-keyed streak history |
 | `city_buildings` | Global building catalog |
 | `user_buildings` | User-owned/placed building instances |

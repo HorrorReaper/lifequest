@@ -2,7 +2,7 @@
 {
   "name": "LifeQuest",
   "short_name": "LifeQuest",
-  "description": "Gamified journaling: earn XP, maintain streaks and build your own virtual city.",
+  "description": "Journal, habits and a plan for your day: earn XP and keep your streak going.",
   "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#f4eee1",

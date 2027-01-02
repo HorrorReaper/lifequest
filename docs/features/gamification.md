@@ -21,9 +21,9 @@ The cumulative XP threshold for a level is:
 round(25 × level² + 25 × level)
 ```
 
-`src/lib/gamification.ts` contains the level helpers. UI code should use the shared helpers rather than reimplementing thresholds.
+`src/lib/gamification.ts` contains the level helpers. UI code should use the shared helpers rather than reimplementing thresholds. Level 1 runs from 0 to 149 XP: `getXpProgress` counts it from 0, not from the formula's 50, so the bar moves with the first XP.
 
-City tiers belong to the hidden City. They are not shown on `/profile`; the level-up overlay (`src/components/ui/level-up-overlay.tsx`) still names the tier. They are:
+The level-up overlay (`src/components/ui/level-up-overlay.tsx`) says "You reached level N". City tiers belong to the hidden City and are not shown in the app. They are:
 
 | Level | Tier |
 | --- | --- |
@@ -55,7 +55,7 @@ See [Data model](../backend/data-model.md) for the `check_in_habit_reward`/`undo
 
 ## Streaks
 
-Journal completion is the primary streak driver; a saved daily plan counts too ([Today Plan · Streak](./planning-tasks-habits.md#streak)). The profile stores current and best streak values, while `streak_history` supports historical display. `last_journal_date` is the last day that counted, whether through an entry or a plan.
+Journal completion is the primary streak driver; a saved daily plan counts too ([Today Plan · Streak](./planning-tasks-habits.md#xp-and-streak)). The profile stores current and best streak values, while `streak_history` supports historical display. `last_journal_date` is the last day that counted, whether through an entry or a plan.
 
 Outside the general entry form (`entry-form.tsx`, which keeps its own copy of these steps), a day is counted through `recordStreakDay` in `src/lib/streak-day.ts`, used by the dashboard's reflection (`saveReflectionEntry`) and the daily planner.
 
@@ -112,6 +112,8 @@ Nine built-in quest definitions derive completion from existing application data
 - Streak.
 - Level.
 - Buildings.
+
+The two City quests (`first_building`, `buildings_5`) are marked `retired` in `src/lib/quests.ts` because the City is hidden: they are only listed for users who already claimed them.
 
 ### Custom quests
 

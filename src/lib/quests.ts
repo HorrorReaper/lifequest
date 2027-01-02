@@ -50,6 +50,8 @@ export interface DefaultQuest {
   progressLabel: string
   progressTarget: number
   getProgress: (stats: QuestStats) => number
+  /** Can no longer be reached (the City is hidden); only shown to those who claimed it. */
+  retired?: boolean
 }
 
 export type QuestStatus = 'claimable' | 'locked' | 'claimed'
@@ -127,6 +129,7 @@ export const DEFAULT_QUESTS: DefaultQuest[] = [
     progressLabel: 'Buildings placed',
     progressTarget: 1,
     getProgress: (s) => s.totalBuildings,
+    retired: true,
   },
   {
     key: 'entries_10',
@@ -160,6 +163,7 @@ export const DEFAULT_QUESTS: DefaultQuest[] = [
     progressLabel: 'Buildings placed',
     progressTarget: 5,
     getProgress: (s) => s.totalBuildings,
+    retired: true,
   },
   {
     key: 'level_5',
@@ -201,7 +205,8 @@ export function annotateDefaultQuests(
   claimedKeys: string[],
   completionTimes: Record<string, string>
 ): DefaultQuestWithStatus[] {
-  return DEFAULT_QUESTS.map(({ getProgress, ...q }) => {
+  const offered = DEFAULT_QUESTS.filter((quest) => !quest.retired || claimedKeys.includes(quest.key))
+  return offered.map(({ getProgress, ...q }) => {
     const progressCurrent = Math.max(0, getProgress(stats))
 
     if (claimedKeys.includes(q.key)) {

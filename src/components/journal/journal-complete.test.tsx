@@ -83,7 +83,7 @@ describe('JournalComplete', () => {
     expect(screen.getByText('Your first reflection is saved')).toBeTruthy()
     expect(screen.getByText('Tasks & habits')).toBeTruthy()
     expect(screen.getByText('Come back tomorrow')).toBeTruthy()
-    expect(screen.getByText('Your city')).toBeTruthy()
+    expect(screen.getByText('Gear for your avatar')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Back to Journal' })).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'See your dashboard' }))
     expect(nav.push).toHaveBeenLastCalledWith('/dashboard?welcome=1')

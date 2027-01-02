@@ -44,7 +44,7 @@ export function carryOverSourceDay({
 }): string | null {
   if (startAt === 'timeline') return null
   if (flow === 'tomorrow') return calendarToday
-  if (flow === 'today' && !plannedAhead) return addDays(planDate, -1)
+  if ((flow === 'today' || flow === 'first') && !plannedAhead) return addDays(planDate, -1)
   return null
 }
 

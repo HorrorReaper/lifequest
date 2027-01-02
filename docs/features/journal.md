@@ -28,7 +28,7 @@ The hour and the day both come from the profile's IANA timezone via `src/lib/dat
 
 ## Templates
 
-System templates are globally readable and protected from user modification. Users can create and edit their own templates.
+System templates are globally readable and protected from user modification. There is one built-in Weekly Review, the one the weekly ritual uses; the older template of the same name is switched off (`is_active = false`, `20270102150000_one_weekly_review.sql`). Users can create and edit their own templates.
 
 The field registry supports:
 
@@ -94,7 +94,7 @@ After saving, `EntryForm` shows `JournalComplete` (`src/components/journal/journ
 | Case | Eyebrow | Title | Extra |
 | --- | --- | --- | --- |
 | New entry (a new Evening Review shows the [Evening recap](#evening-recap) instead) | Reflection saved | {template} complete | `+N XP`; "Back to Journal" and `returnTo` or "Dashboard"; after an Evening Review, the next action first (see below) |
-| First entry (onboarding) | Reflection saved | Your first reflection is saved | `+N XP`; the three cards (Tasks & habits, Come back tomorrow, Your city) and "See your dashboard" (`/dashboard?welcome=1`) |
+| First entry (onboarding) | Reflection saved | Your first reflection is saved | `+N XP`; the three cards (Tasks & habits, Come back tomorrow, Gear for your avatar) and "See your dashboard" (`/dashboard?welcome=1`) |
 | Edit | Changes saved | {template} updated | no XP, no glow, burst or pulse |
 
 The XP pill is left out when the save earned no XP. In white mode and under reduced motion there is no glow and no burst; under reduced motion the ring does not pulse, the XP shows its final value at once and the text appears with a plain fade. The buttons fade in last but can be clicked from the start. A save that earned no XP is announced as "Reflection saved.", an edit as "Changes saved.".

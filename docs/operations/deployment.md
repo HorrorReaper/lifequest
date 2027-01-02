@@ -128,6 +128,8 @@ The prompt library adds `supabase/migrations/20261228120000_prompt_library.sql` 
 
 The streak goal adds `supabase/migrations/20261231120000_streak_goal.sql` (a nullable column on `user_personalization`). It is additive and can be applied before or after the deployment. Without it nobody has a goal, and "Plant my flag" ends in "Your flag could not be saved."; everything else works.
 
+`supabase/migrations/20270102150000_one_weekly_review.sql` switches off the older of two built-in templates called "Weekly Review". It deletes nothing, can be run more than once, and can be applied before or after the deployment. Without it both are offered.
+
 ## Supabase Auth email setup
 
 Sign-up confirmation and password reset depend on settings in the Supabase dashboard that are not in the repository. Do them in this order, so no email ever points at a route that is not deployed yet:

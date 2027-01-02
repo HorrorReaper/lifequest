@@ -83,6 +83,7 @@ describe("planner flows", () => {
     expect(plannerStepsFor("today")).toEqual(["mood", "gratitude", "intention", "priorities", "timeline"]);
     expect(plannerStepsFor("tomorrow")).toEqual(["intention", "priorities", "timeline"]);
     expect(plannerStepsFor("checkin")).toEqual(["mood", "gratitude", "overview"]);
+    expect(plannerStepsFor("first")).toEqual(["priorities", "timeline"]);
   });
 
   it("requires per flow: tomorrow only a main focus, check-in mood and gratitude", () => {
@@ -92,6 +93,8 @@ describe("planner flows", () => {
     };
     expect(furthestStepFor(empty, "tomorrow")).toBe("priorities");
     expect(furthestStepFor(withMain, "tomorrow")).toBe("timeline");
+    expect(furthestStepFor(empty, "first")).toBe("priorities");
+    expect(furthestStepFor(withMain, "first")).toBe("timeline");
     expect(furthestStepFor(empty, "checkin")).toBe("mood");
     expect(furthestStepFor({ ...empty, mood: "good" }, "checkin")).toBe("gratitude");
     expect(furthestStepFor({ ...empty, mood: "good", gratitude: ["Tea"] }, "checkin")).toBe("overview");
@@ -107,6 +110,16 @@ describe("planner flows", () => {
   it("still maps the legacy review step to the timeline and accepts overview", () => {
     expect(resolvePlannerStep("review")).toBe("timeline");
     expect(resolvePlannerStep("overview")).toBe("overview");
+  });
+
+  it("gives someone who never planned a day the short flow, also from the welcome card", () => {
+    const first = { day: "today" as const, metadata: null, plannedBefore: false };
+    expect(plannerEntryFor({ ...first, blocks: [] })).toEqual({ flow: "first", startAt: undefined });
+    expect(plannerEntryFor({ ...first, blocks: [], requestedStep: "ritual" })).toEqual({ flow: "first", startAt: undefined });
+    // Once the day has a plan, the link to the full ritual means the full one.
+    expect(plannerEntryFor({ ...first, blocks: [block] })).toEqual({ flow: "today", startAt: "timeline" });
+    expect(plannerEntryFor({ ...first, blocks: [block], requestedStep: "ritual" })).toEqual({ flow: "today", startAt: undefined });
+    expect(plannerEntryFor({ ...first, day: "tomorrow", blocks: [] })).toEqual({ flow: "tomorrow", startAt: undefined });
   });
 
   it("picks the entry for each case", () => {

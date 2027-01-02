@@ -397,7 +397,7 @@ export function QuestPageClient({ userId, defaultQuests, initialCustomQuests }: 
 
           {claimedSystem.length === 0 && completedCustom.length === 0 && (
             <p className="text-center text-sm text-muted-foreground py-8">
-              No completed quests yet. Start journaling and building your city!
+              No completed quests yet. Your first journal entry completes one.
             </p>
           )}
         </div>

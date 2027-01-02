@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     icon: '/logo.svg',
   },
   description:
-    'Build self-awareness through daily journaling. Earn XP, maintain streaks, and build up your virtual city.',
+    'Build self-awareness through daily journaling. Plan your day, keep your habits, earn XP and build a streak.',
   manifest: '/manifest.json',
 }
 
