@@ -207,10 +207,7 @@ function createInitialValues(
     initial[field.id] = {
       field_id: field.id,
       value_text: null,
-      value_number:
-        field.field_type === 'slider'
-          ? (config?.min as number) ?? 1
-          : null,
+      value_number: null,
       value_boolean: field.field_type === 'checkbox' ? false : null,
       value_json:
         field.field_type === 'checklist'

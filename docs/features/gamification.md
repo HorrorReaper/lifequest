@@ -156,7 +156,7 @@ The RPC should remain the final authority even when the client disables a button
 
 `/learn` is a static lesson catalog backed by `src/lib/lessons.ts`. Each lesson has content and completion criteria. `/learn/[lessonId]` presents the reader and quiz.
 
-Successful completion calls an atomic reward RPC that records the completion and awards XP/coins once.
+Successful completion calls an atomic reward RPC (`complete_lesson_reward`) that records the completion and awards XP/coins once. The function lists every lesson id with its reward and refuses any other, so **a new lesson in `LESSONS` needs a migration that adds it there**; `src/lib/lessons.test.ts` compares the two. When a passed quiz cannot be saved, the reader says so and offers "Save again", which repeats only the saving, not the questions.
 
 Journal-derived learnings are a separate concept. They live in journal insights/the learning library and represent the user's own knowledge rather than authored lessons.
 

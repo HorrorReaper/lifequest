@@ -68,7 +68,7 @@ Insight metadata is stored on journal responses so a saved answer can be marked 
 | `habit_logs` | One user/habit/date completion record; false rows are preserved |
 | `routines` | Named habit groups |
 | `routine_items` | Ordered habit membership in a routine |
-| `goals` | User-owned longer-term goals (admin-only until `20260922120000_open_goals_to_all_users.sql`) |
+| `goals` | User-owned longer-term goals (admin-only until `20260922120000_open_goals_to_all_users.sql`, which production skipped; `20270102120000_new_user_blockers.sql` repeats it) |
 | `productivity_daily_priorities` | Admin top-three task priorities by date |
 | `focus_sessions` | User-owned planned/actual focus sessions shared by Toolbox and admin Productivity |
 | `beta_feedback` | "Send feedback" messages: `category` (`problem`, `idea`, `other`), `message` (1–2000 characters), `page_path` (path only, ≤200), owner `user_id` (defaults to `auth.uid()`). Users can insert their own rows only; there is no select policy, admins read through `admin_beta_feedback` |
@@ -219,7 +219,7 @@ Project tasks reuse `tasks` rather than having a separate task table.
 - `challenge_rule_count` (internal; no client role may execute it)
 - `claim_system_quest_reward`
 - `complete_custom_quest_reward`
-- `complete_lesson_reward`
+- `complete_lesson_reward` (fixed XP and coins per id in `src/lib/lessons.ts`; raises `Unknown lesson id` for any other)
 - `check_in_habit_reward`
 - `undo_habit_check_in_reward`
 

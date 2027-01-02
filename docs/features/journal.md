@@ -40,7 +40,7 @@ The field registry supports:
 | `textarea` | Long response |
 | `markdown` | Long text with formatting and images from https links, written with a toolbar and Write / Preview (see [Diary](#diary)) |
 | `number` | Numeric value, decimals allowed ("72,5" or "72.5"); optional min/max |
-| `slider` | Bounded numeric reflection |
+| `slider` | Bounded numeric reflection; unanswered until a number is picked (see below) |
 | `select` | One option from a configured list |
 | `mood` | Mood selection |
 | `rating` | Star/scale rating |
@@ -51,6 +51,8 @@ The field registry supports:
 | `day_planner` | Define a day plan from the entry |
 | `habit_tracker` | Check configured habits |
 | `learning` | Capture a structured learning |
+
+A slider starts without an answer (`src/components/journal/slider-input.tsx`): the thumb waits hollow in the middle, the readout shows "–", screen readers hear "Not answered yet", and a required slider holds the step until a number is picked. Every value can be picked, including the lowest and the one the thumb waits on. An optional slider left alone is saved as empty, not as its lowest value. Entries saved before January 2027 may hold the lowest value without anyone having chosen it, because the slider used to start there. `src/components/ui/slider.tsx` positions the thumb by percentage only: the journal mounts its steps hidden, and a thumb that has to be measured first stayed invisible.
 
 Template fields carry position, labels, descriptions, required state, and type-specific configuration. The builder supports reordering and editing these definitions.
 

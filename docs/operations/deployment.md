@@ -128,7 +128,11 @@ The prompt library adds `supabase/migrations/20261228120000_prompt_library.sql` 
 
 The streak goal adds `supabase/migrations/20261231120000_streak_goal.sql` (a nullable column on `user_personalization`). It is additive and can be applied before or after the deployment. Without it nobody has a goal, and "Plant my flag" ends in "Your flag could not be saved."; everything else works.
 
+`supabase/migrations/20270102120000_new_user_blockers.sql` opens goals to every user and lets the eight habit lessons be completed. It changes policies and one function, touches no rows, can be run more than once, and can be applied before or after the deployment. Without it, creating a goal fails for everyone but admins (which also blocks the challenge day that counts goals), and those lessons end in "could not be saved".
+
 `supabase/migrations/20270102150000_one_weekly_review.sql` switches off the older of two built-in templates called "Weekly Review". It deletes nothing, can be run more than once, and can be applied before or after the deployment. Without it both are offered.
+
+Two files share the timestamp `20260922120000`; one of them was missed in production that way. Give every new migration a timestamp of its own.
 
 ## Supabase Auth email setup
 
