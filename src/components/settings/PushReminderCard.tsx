@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Loader2, Moon, Share, Sun, type LucideIcon } from 'lucide-react'
+import { Loader2, Moon, Sun, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
+import { IosInstallHint } from '@/components/settings/IosInstallHint'
 import {
   disableReminder,
   enablePush,
@@ -16,7 +17,7 @@ import {
   type PushSupport,
   type ReminderSwitches,
 } from '@/lib/push-client'
-import type { ReminderKind } from '@/lib/push-subscription'
+import { PUSH_BLOCKED_MESSAGE, type ReminderKind } from '@/lib/push-subscription'
 
 /**
  * Morning and evening reminders for this device
@@ -79,7 +80,7 @@ export function PushReminderCard() {
       } else if (result.reason === 'denied') {
         setStatus({
           tone: 'error',
-          text: 'Notifications are blocked for LifeQuest. Allow them in your browser or system settings, then try again.',
+          text: PUSH_BLOCKED_MESSAGE,
         })
       } else if (result.reason === 'not-configured') {
         setStatus({ tone: 'error', text: 'Push notifications are not configured on the server yet.' })
@@ -124,13 +125,7 @@ export function PushReminderCard() {
       </CardHeader>
       <CardContent className="space-y-4">
         {support === 'ios-needs-install' ? (
-          <div className="flex items-start gap-3 rounded-xl border bg-muted/25 p-4 text-sm">
-            <Share className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-            <p className="leading-relaxed text-muted-foreground">
-              On iPhone and iPad, reminders need LifeQuest on your home screen. Tap the Share button, choose
-              &ldquo;Add to Home Screen&rdquo;, then open LifeQuest from there and come back to Settings.
-            </p>
-          </div>
+          <IosInstallHint then="then open LifeQuest from there and come back to Settings." />
         ) : support === 'unsupported' ? (
           <p className="rounded-xl border bg-muted/25 p-4 text-sm text-muted-foreground">
             This browser does not support notifications.

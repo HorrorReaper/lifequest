@@ -1,5 +1,7 @@
 import type { RitualId } from '@/lib/supabase/database.types'
 import { weekdayOf } from '@/lib/dates'
+import type { ReminderKind } from '@/lib/push-subscription'
+import { minutesToTime } from '@/lib/today-plan'
 import {
   WEEKLY_PLAN_TEMPLATE_ID,
   WEEKLY_REVIEW_TEMPLATE_ID,
@@ -174,6 +176,25 @@ export function isRitualWindow(
   if (!setting.enabled) return false
   if (setting.weekday !== null && weekdayOf(today) !== setting.weekday) return false
   return nowMinutes >= setting.fromMinutes
+}
+
+/**
+ * The push reminders the server sends every day with these settings, and the
+ * local time each goes out: the same switches the claim_* functions check
+ * (docs/features/push-notifications.md).
+ */
+export function scheduledReminders(
+  settings: Pick<RitualSettings, 'daily_plan' | 'evening_review'>
+): Array<{ kind: ReminderKind; time: string }> {
+  const { daily_plan: plan, evening_review: review } = settings
+  const reminders: Array<{ kind: ReminderKind; time: string }> = []
+  if (plan.enabled && plan.reminderMinutes !== null) {
+    reminders.push({ kind: 'daily_plan', time: minutesToTime(plan.reminderMinutes) })
+  }
+  if (review.enabled && review.weekday === null && review.templateId !== null) {
+    reminders.push({ kind: 'evening_review', time: minutesToTime(review.fromMinutes) })
+  }
+  return reminders
 }
 
 /**
