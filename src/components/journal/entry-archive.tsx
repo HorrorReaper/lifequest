@@ -229,7 +229,7 @@ export function EntryArchive({ entries, templates }: EntryArchiveProps) {
             ].slice(0, 2)
 
             return (
-              <Link key={entry.id} href={`/journal/${entry.id}`} className="block">
+              <Link key={entry.id} href={`/journal/${entry.id}?from=entries`} className="block">
                 <Card className="border-border/50 transition-all hover:border-primary/30 hover:bg-muted/30">
                   <CardContent className="flex items-center gap-3 p-3">
                     <span className="text-xl">{template?.icon ?? '📓'}</span>

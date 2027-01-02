@@ -6,6 +6,7 @@ import { formatDateOnly } from '@/lib/dates'
 import { adjacentDiaryEntries, DIARY_PATH, diaryTitle, fetchDiaryEntries } from '@/lib/diary'
 import { Button } from '@/components/ui/button'
 import { MarkdownView } from '@/components/ui/markdown-view'
+import { entryEditPath } from '@/lib/journal-entry'
 import { cn } from '@/lib/utils'
 
 interface PageProps {
@@ -80,7 +81,7 @@ export default async function DiaryEntryPage({ params }: PageProps) {
 
         <footer className="mt-8 flex items-center justify-end border-t pt-4">
           <Button asChild variant="outline" className="h-11 rounded-xl">
-            <Link href={`/journal/${entry.id}`}>
+            <Link href={entryEditPath(entry.id)}>
               <PenLine className="size-4" aria-hidden="true" />
               Edit entry
             </Link>

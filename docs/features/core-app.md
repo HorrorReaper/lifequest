@@ -279,7 +279,7 @@ The standard mobile navigation contains:
 4. Library (`/learn`). The tab, the quick action sheet entry and the page title all say "Library" (they used to say Library, Learn and "Lifequest Academy"). It stays highlighted on the pages below it, such as `/learn/tools`.
 5. Profile (`/profile`), drawn as the player's own head with the equipped hat, or hair without one (`AvatarHead`) rather than a generic icon; a ring around the head marks the active tab. It was labelled "Avatar" while the page said "Profile"; both say Profile now, and the page description names the avatar, progress and account. Settings has no tab of its own: it opens from the Settings button on `/profile`, and the Profile tab stays highlighted on `/settings`.
 
-The top bar (level, XP, coins, streak) sits above the page on the same routes. The standard shell is hidden on immersive workflows, including Today Plan, journal entry forms, routine execution, and admin pages. This prevents competing navigation while the user is completing a focused flow.
+The top bar (level, XP, coins, streak) sits above the page on the same routes. The standard shell is hidden on immersive workflows, including Today Plan, journal entry forms (not the page that shows a saved entry), routine execution, and admin pages. This prevents competing navigation while the user is completing a focused flow.
 
 ## Settings
 

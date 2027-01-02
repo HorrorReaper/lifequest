@@ -85,7 +85,7 @@ Journals are filled in one question per step, at every width, inside `StepFlowSh
 - The Metrics block (final step only), an error message and the bonus-XP note sit below the steps, in the same column and at every width (the note is no longer desktop-only). The area only takes space when one of them is shown, so other steps end directly under their field.
 - The saved screen sits in the same shell without a progress bar; its close button goes to `returnTo` or `/journal`. What it shows is described under [Completion page](#completion-page).
 
-The earlier desktop header card (with its required-field meter) and the desktop Cancel button were removed, and the edit page (`src/app/(app)/journal/[entryId]/page.tsx`) no longer has its own "← Back" and date header; the shell's header carries the name and the entry's date. `JournalStepProgress` (`src/components/journal/journal-wizard.tsx`) remains for the landing-page reflection dialog.
+The earlier desktop header card (with its required-field meter) and the desktop Cancel button were removed, and the edit page (`src/app/(app)/journal/[entryId]/edit/page.tsx`) no longer has its own "← Back" and date header; the shell's header carries the name and the entry's date. `JournalStepProgress` (`src/components/journal/journal-wizard.tsx`) remains for the landing-page reflection dialog.
 
 All field components remain mounted and inactive steps are hidden with CSS. This preserves random prompt selection and local child state while moving between steps.
 
@@ -249,7 +249,7 @@ The list at `/journal/metrics` (`src/app/(app)/journal/metrics/page.tsx`) is a s
 
 ### Journal link: a block in the entry form
 
-A metric with a `template_id` is asked for in that template's entries (`src/components/journal/entry-form.tsx`, `src/components/journal/JournalMetricsBlock.tsx`). The link lives on the metric, so no field is added to the template and templates with history or system templates work unchanged. Both entry pages (`src/app/(app)/journal/new/[templateId]/page.tsx` and `src/app/(app)/journal/[entryId]/page.tsx`) load the metrics the template feeds with `fetchJournalMetrics` (`src/lib/metrics.ts`: `fetchLinkedMetrics` plus one `fetchValuesForDate` query for the entry's day) and pass them to `EntryForm` as `linkedMetrics`. A failed read is logged and the form opens without them, so journaling never depends on metrics.
+A metric with a `template_id` is asked for in that template's entries (`src/components/journal/entry-form.tsx`, `src/components/journal/JournalMetricsBlock.tsx`). The link lives on the metric, so no field is added to the template and templates with history or system templates work unchanged. Both entry pages (`src/app/(app)/journal/new/[templateId]/page.tsx` and `src/app/(app)/journal/[entryId]/edit/page.tsx`) load the metrics the template feeds with `fetchJournalMetrics` (`src/lib/metrics.ts`: `fetchLinkedMetrics` plus one `fetchValuesForDate` query for the entry's day) and pass them to `EntryForm` as `linkedMetrics`. A failed read is logged and the form opens without them, so journaling never depends on metrics.
 
 - Block: `JournalMetricsBlock` shows one text input per linked metric (a comma decimal such as `81,6` is accepted) below the template's own fields. It is part of the final step of the wizard (`JournalStepPanel` active on the last step, on phone and desktop alike), not a step of its own. Each input starts with the entry day's value, and when that day already has one the block says `Already logged for this day (81.6 kg). Changing it replaces it.` Typing in the block counts as an unsaved change for the discard prompt, and the inputs are kept in the sessionStorage draft next to the answers (`metricInputs`; drafts saved without them still restore).
 - Entry date: values go to the entry's day, not to today. `/journal/{entryId}` passes `entryDate={entry.entry_date}`, so an entry edited later keeps filing its numbers on its own day; a new entry uses `today`, `dateInTimezone(new Date(), timezone)` resolved at submit with the profile time zone (a value typed at 23:30 in Berlin goes to that Berlin day). An entry opened for a day other than today shows `Saved for Oct 20` in the block. After a failed save, a retry keeps filing metrics under the day the entry was first saved on, even past midnight.
@@ -296,16 +296,31 @@ One diary entry a day, with a title and Markdown, read back on its own page.
 **Pages.**
 
 - `/journal/diary` (`src/app/(app)/journal/diary/page.tsx`): "Diary", "One page for every day.", and "Write today" or "Continue today" (to the Diary template). `DiaryMonthCard` shows a month Monday first: written days filled and linking to their entry, today ringed, later days faded, "N of M days written" (days up to today), and previous/next month (`?month=YYYY-MM`, not past the current month). Under it the entries, newest first, grouped by month (`DiaryEntryCard`: weekday and day, the title or "Untitled", two lines of the text without Markdown (`markdownExcerpt`), and the first https image as a thumbnail (`firstMarkdownImage`)). Without entries: "No diary entries yet".
-- `/journal/diary/[entryId]`: the entry's date, title and `MarkdownView`, the previous and next diary day, and "Edit entry" (the journal's edit page, which leads back with "Open your diary").
+- `/journal/diary/[entryId]`: the entry's date, title and `MarkdownView`, the previous and next diary day, and "Edit entry" (the journal's edit page, `/journal/[entryId]/edit`, which leads back with "Open your diary").
 - The journal home has a "Diary" link next to Insights, Templates and Metrics.
 
 Diary entries are read with `fetchDiaryEntries` (title and body from `journal_responses`). Entries are always for today: past days cannot be written, only edited.
 
-## Archive and editing
+## Archive, reading and editing
 
 - `/journal/entries` provides the full chronological archive.
-- `/journal/[entryId]` loads an existing entry and responses for review/editing. Saving there earns no XP and does not count towards the streak (see [Entry submission](#entry-submission)).
+- `/journal/[entryId]` shows a saved entry as text (see [Reading an entry](#reading-an-entry)). Every link to an entry leads here.
+- `/journal/[entryId]/edit` loads the entry and its responses into the form. "Cancel" on the first step and "Read entry" after saving lead back to the entry; a diary entry leads back to the diary. Saving there earns no XP and does not count towards the streak (see [Entry submission](#entry-submission)).
 - Entries are always filtered to the authenticated owner through both application queries and RLS.
+
+### Reading an entry
+
+`EntryReadingPage` (`src/components/journal/EntryReadingPage.tsx`) shows the date, the template's icon and name, and below them each question in small type with its answer as text. It has no inputs; "Edit" opens the form. The bottom navigation stays, unlike on the form (`isImmersiveRoute` in `src/components/layout/app-shell.tsx`).
+
+`fetchSavedEntry` (`src/lib/journal-entry.ts`) loads the entry for both pages. When the questions or answers cannot be read, the error page shows: an empty form could be saved over the entry. `readingItems` turns the entry into what is shown:
+
+- Unanswered questions are left out, and so are headings with nothing answered below them and the heading that only repeats the template's name.
+- A library prompt (`prompt_text`) or the Daily Reflection's question of that day stands over the first written answer instead of the field's label.
+- `answerContent` covers every field type: a slider reads "7 of 10", a rating shows stars, a checklist shows which items were done, tasks show their due date, a day plan its times, and a habit field the names of the habits checked (a habit deleted since is left out).
+- A marked answer shows its insight type and topics.
+- "Metrics" lists the values of the template's linked metrics for the entry's day, except those fed by one of its own fields.
+
+At the end are the entries written before and after this one (`fetchNeighbourEntries`, by day, then by time), labelled with their date, or with their name when they are from the same day. Diary days are not among them; they have a previous and next day of their own.
 
 ## Important integration points
 

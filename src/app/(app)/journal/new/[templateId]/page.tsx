@@ -2,6 +2,7 @@
 
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { entryEditPath } from '@/lib/journal-entry'
 import { EntryForm } from '@/components/journal/entry-form'
 import { JournalTemplate, TemplateField } from '@/lib/types'
 import type { Database } from '@/lib/supabase/database.types'
@@ -100,7 +101,7 @@ export default async function NewEntryPage({ params, searchParams }: PageProps) 
   const isDiary = templateId === DIARY_TEMPLATE_ID
   if (isDiary) {
     const existing = await findDiaryEntryForDay(supabase as unknown as SupabaseClient, user.id, today)
-    if (existing) redirect(`/journal/${existing}`)
+    if (existing) redirect(entryEditPath(existing))
   }
 
   // The metrics this template asks for, with today's value in the user's time

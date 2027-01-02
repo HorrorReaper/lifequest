@@ -76,7 +76,8 @@ Own layout (`src/app/jarvis/layout.tsx`) without `AppShell`, top bar or bottom n
 | --- | --- |
 | `/journal` | Recommended reflection, links to the journal's sub-pages, template picker, and five recent entries |
 | `/journal/new/[templateId]` | Create a journal entry, one question per step at every width (`StepFlowShell`) |
-| `/journal/[entryId]` | View/edit an existing entry |
+| `/journal/[entryId]` | A saved entry to read, with the previous and next entry; a diary entry redirects to its diary page. `?from=entries` leads back to the archive |
+| `/journal/[entryId]/edit` | The entry in the form it was written in |
 | `/journal/entries` | Complete journal archive |
 | `/journal/diary` | Diary entries with a month overview (`?month=YYYY-MM`) |
 | `/journal/prompts` | [Prompt library](features/prompt-library.md): ten topics |

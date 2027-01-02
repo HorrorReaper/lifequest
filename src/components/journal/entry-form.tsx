@@ -63,6 +63,7 @@ import {
   restoreJournalDraft,
   serializeJournalDraft,
 } from './journal-wizard'
+import { isDuplicateTemplateHeading } from '@/lib/journal-entry'
 
 /** Display-only fields that read as a section title, shown above a step's question. */
 const LIFTED_FIELD_TYPES = new Set<TemplateField['field_type']>(['heading', 'divider'])
@@ -156,22 +157,6 @@ interface TaskInsertClient {
       due_date: string | null
     }>): PromiseLike<{ error: unknown }>
   }
-}
-
-function isDuplicateTemplateHeading(field: TemplateField, template: JournalTemplate) {
-  if (field.field_type !== 'heading') return false
-
-  const heading = field.label.trim().toLocaleLowerCase()
-  const templateName = template.name.trim().toLocaleLowerCase()
-
-  if (heading === templateName) return true
-  if (!heading.endsWith(templateName)) return false
-
-  const prefix = heading.slice(0, -templateName.length).trim()
-  return (
-    prefix === template.icon.trim().toLocaleLowerCase() ||
-    (prefix.length > 0 && [...prefix].length <= 3 && !/[\p{L}\p{N}]/u.test(prefix))
-  )
 }
 
 function learningValueFromField(value: FieldValue | undefined): LearningFieldValue | null {
@@ -1012,7 +997,7 @@ export function EntryForm({
                 disabled={submitting}
               >
                 <ArrowLeft className="mr-1.5 size-4" />
-                {activeStep === 0 ? 'Journal' : 'Back'}
+                {activeStep > 0 ? 'Back' : existingEntryId ? 'Cancel' : 'Journal'}
               </Button>
               {/* Separate keys, so these are two elements, never one <button> whose
                   type flips. With one, tapping Next on the second-to-last step
