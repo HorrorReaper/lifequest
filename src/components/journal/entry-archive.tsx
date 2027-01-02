@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SearchInput } from '@/components/ui/search-input'
 import { Card, CardContent } from '@/components/ui/card'
+import { formatDateOnly } from '@/lib/dates'
+import { entryExcerpt } from '@/lib/entry-excerpt'
 import { insightTypeLabel, isInsightType } from '@/lib/insights'
-import type { InsightType } from '@/lib/types'
+import type { FieldType, InsightType } from '@/lib/types'
 
 export interface JournalArchiveTemplate {
   id: string
@@ -23,7 +25,11 @@ export interface JournalArchiveResponse {
   value_json: unknown | null
   insight_type: InsightType | null
   topic_tags: string[]
-  template_fields?: { label: string | null } | null
+  template_fields?: {
+    label: string | null
+    field_type?: FieldType | null
+    sort_order?: number | null
+  } | null
 }
 
 export interface JournalArchiveEntry {
@@ -57,7 +63,7 @@ function responseToText(response: JournalArchiveResponse) {
 }
 
 function formatEntryDate(date: string) {
-  return new Date(date).toLocaleDateString('en-US', {
+  return formatDateOnly(date, {
     weekday: 'short',
     month: 'short',
     day: 'numeric',
@@ -220,6 +226,7 @@ export function EntryArchive({ entries, templates }: EntryArchiveProps) {
         <div className="space-y-2">
           {filteredEntries.map((entry) => {
             const template = entry.journal_templates
+            const excerpt = entryExcerpt(entry.journal_responses)
             const insightTypes = [
               ...new Set(
                 (entry.journal_responses ?? [])
@@ -230,13 +237,18 @@ export function EntryArchive({ entries, templates }: EntryArchiveProps) {
 
             return (
               <Link key={entry.id} href={`/journal/${entry.id}?from=entries`} className="block">
-                <Card className="border-border/50 transition-all hover:border-primary/30 hover:bg-muted/30">
+                <Card className="border-border/50 py-0 transition-all hover:border-primary/30 hover:bg-muted/30">
                   <CardContent className="flex items-center gap-3 p-3">
                     <span className="text-xl">{template?.icon ?? '📓'}</span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">
+                      <p className="truncate text-sm font-semibold">
                         {entry.prompt_text ?? template?.name ?? 'Journal Entry'}
                       </p>
+                      {excerpt && (
+                        <p data-slot="entry-excerpt" className="truncate text-sm">
+                          {excerpt}
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground">
                         {formatEntryDate(entry.entry_date)}
                       </p>

@@ -20,7 +20,7 @@ Primary implementation areas:
 - The recommended template for the current part of the day as a large card (`src/components/journal/recommended-reflection.tsx`) with a "Start · +N XP" button. The line above the name reads "Recommended now", or "Reflect again" when that kind of reflection was already written today. The card also says how many kinds of reflection are saved today, and is left out when there is no active template.
 - Five tiles for the sub-pages (`src/components/journal/journal-section-nav.tsx`): Diary, Prompts (the [prompt library](./prompt-library.md)), Insights, Metrics and Templates.
 - All other active system and user templates as tiles (`src/components/journal/template-picker.tsx`), then "New template". The recommended template is not repeated here, and the "Journal Prompt" template is left out because it needs a prompt from the library. Descriptions show from the `sm` breakpoint up.
-- The five most recent entries as rows (`src/components/journal/entry-timeline.tsx`) with the entry's date, its first answer (an answer to a library prompt has the prompt as its title) and up to two insight labels. "View all" opens the archive.
+- The five most recent entries as rows (`src/components/journal/entry-timeline.tsx`) with the entry's date, its first written answer (`entryExcerpt` in `src/lib/entry-excerpt.ts`, see [Archive](#archive-reading-and-editing); an answer to a library prompt has the prompt as its title) and up to two insight labels. "View all" opens the archive.
 
 The current recommendation rule prefers a morning template before noon and an evening template after 17:00, with free writing as the middle-of-day fallback. If the preferred template has already been completed, the UI can indicate that it is a repeat.
 
@@ -303,7 +303,7 @@ Diary entries are read with `fetchDiaryEntries` (title and body from `journal_re
 
 ## Archive, reading and editing
 
-- `/journal/entries` provides the full chronological archive.
+- `/journal/entries` provides the full chronological archive. Each row shows the title, one line of the first written answer and the date. `entryExcerpt` (`src/lib/entry-excerpt.ts`) takes the first filled text, markdown (without its markup) or learning answer in the order of the questions. It passes over a mood or a choice, because "good" does not tell one entry from another; an entry with no written answer has no such line.
 - `/journal/[entryId]` shows a saved entry as text (see [Reading an entry](#reading-an-entry)). Every link to an entry leads here.
 - `/journal/[entryId]/edit` loads the entry and its responses into the form. "Cancel" on the first step and "Read entry" after saving lead back to the entry; a diary entry leads back to the diary. Saving there earns no XP and does not count towards the streak (see [Entry submission](#entry-submission)).
 - Entries are always filtered to the authenticated owner through both application queries and RLS.
