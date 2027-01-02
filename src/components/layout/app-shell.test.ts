@@ -11,8 +11,12 @@ describe('isImmersiveRoute', () => {
     expect(isImmersiveRoute('/learn/tools/vision')).toBe(false)
   })
   it('hides the nav while an entry is being written', () => {
-    expect(isImmersiveRoute(`/journal/${ENTRY_ID}`)).toBe(true)
+    expect(isImmersiveRoute(`/journal/${ENTRY_ID}/edit`)).toBe(true)
     expect(isImmersiveRoute(`/journal/new/${TEMPLATE_ID}`)).toBe(true)
+  })
+
+  it('keeps the nav while an entry is being read', () => {
+    expect(isImmersiveRoute(`/journal/${ENTRY_ID}`)).toBe(false)
   })
 
   it('keeps the nav on every named journal page', () => {

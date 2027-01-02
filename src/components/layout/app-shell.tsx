@@ -30,7 +30,8 @@ function isRecordId(segment: string | undefined) {
 }
 
 /**
- * Writing or reading one journal entry, which takes the whole screen.
+ * Writing or editing one journal entry, which takes the whole screen. Reading
+ * one keeps the nav.
  *
  * Recognised by the id in the path, not by a list of the pages that are not
  * entries. That list was the bug: it named `entries` and `templates`, so
@@ -45,7 +46,7 @@ function isJournalEntryRoute(pathname: string) {
     return isRecordId(segments[2])
   }
 
-  return segments.length === 2 && isRecordId(segments[1])
+  return segments.length === 3 && isRecordId(segments[1]) && segments[2] === 'edit'
 }
 
 export function isImmersiveRoute(pathname: string) {
