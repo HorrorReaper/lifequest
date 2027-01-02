@@ -233,7 +233,7 @@ export function HabitsSection({ userId, today, habits }: HabitsSectionProps) {
                     aria-pressed={checked}
                     style={wave.style}
                     className={cn(
-                      'flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 text-left transition-colors disabled:cursor-default disabled:opacity-60 sm:min-h-12',
+                      'flex min-h-14 w-full cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 text-left transition-colors disabled:cursor-default disabled:opacity-60 sm:min-h-12',
                       checked
                         ? allDone
                           ? DAY_COMPLETE_ROW_CLASS
@@ -263,7 +263,7 @@ export function HabitsSection({ userId, today, habits }: HabitsSectionProps) {
                     </span>
                     <span
                       className={cn(
-                        'min-w-0 flex-1 truncate text-lg sm:text-base',
+                        'line-clamp-2 min-w-0 flex-1 break-words text-lg leading-snug sm:text-base',
                         checked && 'text-muted-foreground line-through'
                       )}
                     >

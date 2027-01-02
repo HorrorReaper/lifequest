@@ -202,7 +202,7 @@ A metric is a number the user tracks over time: a name, an optional unit (at mos
 ### Creating a metric
 
 - The + menu's `Metric` entry goes to `/journal/metrics?new=1`, which opens `MetricCreateDialog` on mount. The page keys `MetricCreateLauncher` (`src/components/metrics/MetricCreateLauncher.tsx`) on that param, like `src/app/(app)/habits/page.tsx`, so the + menu reopens the dialog from this page too, and `?new=1` is removed from the address (`history.replaceState`) when the dialog closes.
-- The launcher is also the `+ New` button in the header of `/journal/metrics` once there is a metric, and `MetricEmptyState` (`variant="empty"`, `Create your first metric`) in place of the list while there is none. The same empty state replaces the dashboard scorecard when the user has no metrics.
+- The launcher is also the `+ New` button in the header of `/journal/metrics` once there is a metric, and `MetricEmptyState` (`variant="empty"`, `Create your first metric`) in place of the list while there is none. On the dashboard, "Track a number" opens the same dialog while the user has no metrics (see [When you're ready](./core-app.md#when-youre-ready)).
 - `MetricCreateDialog` asks for a name (1-60 characters) and an optional unit (at most 12), then goes to `/journal/metrics/{id}?created=1`, where `MetricCreatedHint` (`Almost there.` with `Set a target`, `Ask in journal` and `Later`) is shown. The first two open the settings on the target or the journal link; `Later` hides the hint and replaces the URL without `created` (keeping `from=home`).
 
 ### Logging a value
