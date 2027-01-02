@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Welcome to LifeQuest</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#f4eee1;">
+    <div style="display:none;max-height:0;overflow:hidden;">Confirm your email address and your trail begins.</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f4eee1" style="background-color:#f4eee1;">
+      <tr>
+        <td align="center" style="padding:40px 16px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+            <tr>
+              <td align="center" style="padding:0 0 24px;font-family:Georgia,'Times New Roman',serif;font-size:24px;line-height:32px;font-weight:bold;color:#26543f;">LifeQuest</td>
+            </tr>
+            <tr>
+              <td bgcolor="#f9f7f1" style="padding:36px 28px;background-color:#f9f7f1;border:1px solid #d8cec0;border-radius:16px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:26px;color:#2f261e;">
+                <h1 style="margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:28px;line-height:36px;font-weight:bold;color:#2f261e;">Welcome to LifeQuest</h1>
+                <p style="margin:0 0 28px;">One tap and your trail begins. Confirm your email address, and we'll set up your first day together.</p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                  <tr>
+                    <td align="center" bgcolor="#26543f" style="background-color:#26543f;border-radius:12px;">
+                      <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;padding:14px 28px;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;font-weight:bold;color:#f9f7f1;text-decoration:none;">Confirm my email</a>
+                    </td>
+                  </tr>
+                </table>
+                <p style="margin:28px 0 0;font-size:14px;line-height:22px;color:#6c5e51;">Button not working? Copy this link into your browser:<br><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email" style="color:#26543f;word-break:break-all;">{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&amp;type=email</a></p>
+              </td>
+            </tr>
+            <tr>
+              <td align="center" style="padding:24px 20px 0;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:20px;color:#6c5e51;">You got this email because someone signed up for LifeQuest with this address. If that wasn't you, just ignore it.</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>
