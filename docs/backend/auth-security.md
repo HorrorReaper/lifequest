@@ -29,33 +29,17 @@ Where the user lands:
 
 Any other verification error goes to `/login?error=auth_callback_failed`. `/auth/callback` also sends Supabase's `error_code=otp_expired` (an expired link from the default template) to `/login?error=link_expired` instead of the generic message.
 
-Links only point at `/auth/confirm` once the templates below are pasted into Supabase (Authentication → Email Templates). They use `{{ .SiteURL }}`, so the Site URL must be the production origin.
+Supabase sends these emails, not the app. The templates are in `supabase/templates/` and take effect only once their content is pasted into Supabase (Authentication → Email Templates), again after every change. Until then Supabase keeps sending the previous version. They use `{{ .SiteURL }}`, so the Site URL must be the production origin.
 
-Confirm signup (subject: `Confirm your LifeQuest account`):
+| Supabase template | File | Subject |
+| --- | --- | --- |
+| Confirm signup | `supabase/templates/confirm-signup.html` | `Confirm your email to start your trail` |
+| Reset password | `supabase/templates/reset-password.html` | `Reset your LifeQuest password` |
+| Magic link | `supabase/templates/magic-link.html` | `Your LifeQuest sign-in link` |
 
-```html
-<h2>Confirm your email</h2>
-<p>Welcome to LifeQuest. Confirm your email address to start your trail:</p>
-<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email">Confirm my email</a></p>
-<p>If you did not sign up for LifeQuest, you can ignore this email.</p>
-```
+The app does not send magic links today; that template only matters if this changes.
 
-Reset password (subject: `Reset your LifeQuest password`):
-
-```html
-<h2>Reset your password</h2>
-<p>Someone asked to reset the password of your LifeQuest account. Choose a new one here:</p>
-<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">Choose a new password</a></p>
-<p>If you did not ask for this, ignore this email. Your password stays the same.</p>
-```
-
-Magic link (subject: `Your LifeQuest sign-in link`). The app does not send magic links today; the template only matters if that changes:
-
-```html
-<h2>Sign in to LifeQuest</h2>
-<p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=magiclink">Sign in</a></p>
-<p>If you did not ask for this, you can ignore this email.</p>
-```
+All three share one frame in the Trail theme's colours: the LifeQuest name, a card with one button, the same link as text, and why the email arrived. Styles are inline and the layout uses tables, because mail apps ignore much of CSS. There are no images, since many mail apps block them. A change to the frame goes into all three files. `src/lib/auth-email-templates.test.ts` checks the links and variables.
 
 The app does not offer email changes or invites either, so those templates can stay as they are.
 

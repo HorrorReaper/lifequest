@@ -13,7 +13,8 @@ lifequest/
 │   ├── lib/                 Domain logic, data helpers, Supabase clients/types
 │   └── proxy.ts             Session/onboarding middleware entry
 ├── supabase/
-│   └── migrations/          Additive Postgres/RLS/RPC migrations
+│   ├── migrations/          Additive Postgres/RLS/RPC migrations
+│   └── templates/           Auth emails, pasted into the Supabase dashboard
 ├── eslint.config.mjs        ESLint configuration
 ├── next.config.ts           Next.js configuration
 ├── package.json             Runtime/dev dependencies and scripts

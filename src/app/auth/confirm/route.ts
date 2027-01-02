@@ -4,8 +4,8 @@
 // password, magic link, change email). The link carries a one-time token hash,
 // which is verified here directly. Unlike the PKCE code handled by
 // /auth/callback, it does not need a cookie from the browser that asked for the
-// email, so the link works on any device. The template text lives in
-// docs/backend/auth-security.md.
+// email, so the link works on any device. The templates live in
+// supabase/templates/.
 
 import type { EmailOtpType } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
