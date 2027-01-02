@@ -37,6 +37,7 @@ export function LessonReader({ lesson, alreadyCompleted }: LessonReaderProps) {
   const [submitted, setSubmitted] = useState(false)
   const [passed, setPassed] = useState(false)
   const [completing, setCompleting] = useState(false)
+  const [completionFailed, setCompletionFailed] = useState(false)
   const [done, setDone] = useState(alreadyCompleted)
   const [addedSuggestions, setAddedSuggestions] = useState<string[]>([])
   const [addingSuggestion, setAddingSuggestion] = useState<string | null>(null)
@@ -67,28 +68,27 @@ export function LessonReader({ lesson, alreadyCompleted }: LessonReaderProps) {
     })
   }
 
+  const allCorrect = lesson.quiz.every((q, i) => answers[i] === q.correctIndex)
+
+  async function saveCompletion() {
+    setCompleting(true)
+    setCompletionFailed(false)
+    try {
+      await getCurrentUserId()
+      await completeLessonQuiz(supabase, lesson, { addXp, setCoins })
+      setPassed(true)
+      setDone(true)
+    } catch (err) {
+      console.error('Could not complete the lesson', err)
+      setCompletionFailed(true)
+    } finally {
+      setCompleting(false)
+    }
+  }
+
   async function handleSubmit() {
     setSubmitted(true)
-    const allCorrect = lesson.quiz.every((q, i) => answers[i] === q.correctIndex)
-
-    if (allCorrect) {
-      if (alreadyCompleted) {
-        setPassed(true)
-      } else {
-        setCompleting(true)
-        try {
-          const { data: userData } = await supabase.auth.getUser()
-          const user = userData?.user
-          if (user) {
-            await completeLessonQuiz(supabase, lesson, { addXp, setCoins })
-            setPassed(true)
-            setDone(true)
-          }
-        } finally {
-          setCompleting(false)
-        }
-      }
-    }
+    if (allCorrect) await saveCompletion()
   }
 
   function handleRetry() {
@@ -100,7 +100,7 @@ export function LessonReader({ lesson, alreadyCompleted }: LessonReaderProps) {
   async function getCurrentUserId() {
     const { data } = await supabase.auth.getUser()
     const userId = data?.user?.id
-    if (!userId) throw new Error('You need to be signed in to add this.')
+    if (!userId) throw new Error('You need to be signed in to do this.')
     return userId
   }
 
@@ -199,8 +199,14 @@ export function LessonReader({ lesson, alreadyCompleted }: LessonReaderProps) {
       <div className="max-w-2xl mx-auto p-4 sm:p-8 space-y-5">
         {/* Header */}
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" className="px-2" onClick={() => router.push('/learn')}>
-            <ChevronLeft className="size-4" />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="px-2"
+            aria-label="Back to lessons"
+            onClick={() => router.push('/learn')}
+          >
+            <ChevronLeft aria-hidden="true" className="size-4" />
           </Button>
           <div className="flex-1 min-w-0">
             <p className="text-xs text-muted-foreground truncate">{lesson.title}</p>
@@ -320,6 +326,12 @@ export function LessonReader({ lesson, alreadyCompleted }: LessonReaderProps) {
 
                   {!alreadyCompleted && !passed && (
                     <div className="space-y-2">
+                      {completionFailed && (
+                        <p role="alert" className="text-sm text-destructive">
+                          Every answer is right, but the lesson could not be saved. Check your
+                          connection and try again.
+                        </p>
+                      )}
                       {!submitted ? (
                         <Button
                           className="w-full"
@@ -327,6 +339,10 @@ export function LessonReader({ lesson, alreadyCompleted }: LessonReaderProps) {
                           disabled={!allAnswered || completing}
                         >
                           Submit Quiz
+                        </Button>
+                      ) : allCorrect ? (
+                        <Button className="w-full" onClick={saveCompletion} disabled={completing}>
+                          {completing ? 'Saving…' : 'Save again'}
                         </Button>
                       ) : (
                         <Button className="w-full" variant="outline" onClick={handleRetry}>

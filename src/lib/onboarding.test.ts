@@ -20,10 +20,10 @@ const template = (over: Partial<OnboardingTemplate>): OnboardingTemplate => ({
 })
 
 describe('isValidAge', () => {
-  it('takes whole numbers from 13 to 120', () => {
-    expect(isValidAge('13')).toBe(true)
+  it('takes whole numbers from 16 to 120', () => {
+    expect(isValidAge('16')).toBe(true)
     expect(isValidAge('120')).toBe(true)
-    expect(isValidAge('12')).toBe(false)
+    expect(isValidAge('15')).toBe(false)
     expect(isValidAge('121')).toBe(false)
     expect(isValidAge('2a')).toBe(false)
     expect(isValidAge('')).toBe(false)
@@ -38,7 +38,7 @@ describe('birthYearFromAge', () => {
 
 describe('ageGreeting', () => {
   it('calls anyone under 40 in their prime and tells everyone older it is never too late', () => {
-    expect(ageGreeting(13)).toBe("You're in your prime!")
+    expect(ageGreeting(16)).toBe("You're in your prime!")
     expect(ageGreeting(39)).toBe("You're in your prime!")
     expect(ageGreeting(40)).toBe('Never too late to start!')
     expect(ageGreeting(87)).toBe('Never too late to start!')

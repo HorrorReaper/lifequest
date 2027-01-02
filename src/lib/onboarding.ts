@@ -32,10 +32,11 @@ export const QUESTION_STEPS: readonly OnboardingStep[] = ONBOARDING_STEPS.filter
 )
 
 /**
- * The range an age is accepted in. The floor is the usual minimum age for an
- * account rather than anything this app enforces elsewhere.
+ * The range an age is accepted in. The floor is the minimum age the terms and
+ * the privacy policy state (16, the age of digital consent in Germany); change
+ * all three together.
  */
-export const MIN_AGE = 13
+export const MIN_AGE = 16
 export const MAX_AGE = 120
 
 export function isValidAge(value: string): boolean {
