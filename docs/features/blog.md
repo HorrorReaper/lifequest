@@ -61,4 +61,5 @@ A draft shows in development and in Vercel previews (`VERCEL_ENV=preview`), mark
 - Each article has its own title, description, canonical address, Open Graph and Twitter image, and `BlogPosting` data for search results.
 - `/sitemap.xml` (`src/app/sitemap.ts`) lists `/`, `/privacy`, `/terms`, the [public prompt pages](./prompt-library.md#for-visitors), `/blog` once an article is published, and every published article with its last change. `/robots.txt` (`src/app/robots.ts`) allows everything except `/api/` and names the sitemap.
 - Absolute addresses use `SITE_URL` in `src/lib/site.ts` (`https://uselifequest.com`), so a preview deployment never claims to be the original.
+- `/`, `/privacy` and `/terms` name their canonical address too (`alternates.canonical` in each page's metadata), so a variant such as `/?ref=...` counts as the same page. Every new public page sets its own. It never goes in `src/app/layout.tsx`: all pages without one would inherit it and name the homepage as their original.
 - To have the pages indexed sooner, submit the sitemap once in Google Search Console.

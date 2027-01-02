@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { SITE_URL } from '@/lib/site'
 
 export const metadata: Metadata = {
   title: 'Terms of Service | LifeQuest',
   description: 'Terms governing use of the LifeQuest application.',
+  alternates: { canonical: `${SITE_URL}/terms` },
 }
 
 const sectionClass = 'space-y-3 border-t border-border/60 pt-6'
