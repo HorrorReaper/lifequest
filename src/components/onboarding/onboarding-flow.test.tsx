@@ -137,9 +137,9 @@ describe('OnboardingFlow', () => {
     fireEvent.click(primary())
     expect(heading()).toBe('How old are you?')
 
-    fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '12' } })
+    fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '15' } })
     fireEvent.click(primary())
-    expect(screen.getByRole('alert').textContent).toBe('Enter an age between 13 and 120.')
+    expect(screen.getByRole('alert').textContent).toBe('Enter an age between 16 and 120.')
     fireEvent.change(screen.getByLabelText('Your age'), { target: { value: '30' } })
     fireEvent.click(primary())
 

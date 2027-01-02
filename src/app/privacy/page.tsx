@@ -18,7 +18,7 @@ export default function PrivacyPage() {
             LifeQuest
           </Link>
           <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Privacy Policy</h1>
-          <p className="text-sm text-muted-foreground">Last updated: December 27, 2026</p>
+          <p className="text-sm text-muted-foreground">Last updated: January 2, 2027</p>
           <p className="text-base leading-7 text-muted-foreground">
             This policy explains what LifeQuest processes when you use the application, why it is needed, and which choices you have. LifeQuest is operated by Patrick Eger in Germany.
           </p>
@@ -28,7 +28,7 @@ export default function PrivacyPage() {
           <section className={sectionClass}>
             <h2 className="text-xl font-semibold">1. Data we process</h2>
             <ul className={listClass}>
-              <li>Account information such as your email address, display name, avatar, timezone, and authentication identifiers.</li>
+              <li>Account information such as your email address, display name, avatar, timezone, and authentication identifiers, and your approximate year of birth, which we work out from the age you enter when you set up your account.</li>
               <li>What you say you want help with, such as managing stress and anxiety or becoming more fit, and your answers to the follow-up questions about it, if you answer these optional questions, and the streak goal you pick, if you set one.</li>
               <li>Content you choose to create, including journal responses, learnings, tasks, habits, routines, goals, plans, quests, and city progress.</li>
               <li>Technical and security information generated while operating the service, such as timestamps, browser details, IP address, and error or request logs maintained by our infrastructure providers.</li>
